@@ -1,24 +1,22 @@
+
 import { get, post, put, del } from './client.js';
 import { seleccionarApi, modoDemostracion } from './mode.js';
 import {
-    obtenerColeccion,
-    crearRegistro,
-    actualizarRegistro,
-    eliminarRegistro,
-    registrarEntradaCompra,
-    registrarSalidaVenta,
+    obtenerColeccion, crearRegistro, actualizarRegistro,
+    eliminarRegistro, registrarEntradaCompra, registrarSalidaVenta,
 } from '../mocks/inventarioStore.js';
 
-// Selección del modo de funcionamiento compartido.
+// Configuración compartida y notificaciones de inventario.
 export const modoInventarioMock = modoDemostracion;
 export const EVENTO_INVENTARIO = 'origenes:insumos-actualizados';
 
-// Notifica a los componentes que deben consultar nuevamente las existencias.
 export function notificarCambioInventario() {
-    window.dispatchEvent(new Event(EVENTO_INVENTARIO));
+    if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event(EVENTO_INVENTARIO));
+    }
 }
 
-// Notifica únicamente después de una operación exitosa.
+// Notifica únicamente cuando la operación termina correctamente.
 function conNotificacion(operacion) {
     return async (...args) => {
         const resultado = await operacion(...args);
@@ -27,18 +25,69 @@ function conNotificacion(operacion) {
     };
 }
 
-// Operaciones pendientes de implementación en el backend.
 function operacionPendiente(operacion) {
     return async () => {
-        throw new Error(`La operación "${operacion}" todavía no está disponible en la API real.`);
+        throw new Error(
+            `La operación "${operacion}" todavía no está disponible en la API real.`
+        );
     };
+}
+
+// ==================== NORMALIZACIÓN ====================
+
+function normalizarNumero(valor, campo) {
+    const numero = Number(valor);
+
+    if (valor == null || valor === '' ||
+        !Number.isFinite(numero) || numero < 0) {
+        throw new Error(`El campo ${campo} contiene un valor inválido.`);
+    }
+
+    return numero;
+}
+
+// Adapta los nombres y cantidades recibidos del backend.
+function normalizarInsumo(insumo) {
+    const name = insumo.ingredientName ?? insumo.name;
+
+    if (typeof name !== 'string' || !name.trim()) {
+        throw new Error('El insumo recibido no tiene un nombre válido.');
+    }
+
+    return {
+        ...insumo,
+        name,
+        quantity: normalizarNumero(insumo.quantity, 'quantity'),
+        minimumQuantity: normalizarNumero(
+            insumo.minimumQuantity, 'minimumQuantity'
+        ),
+    };
+}
+
+function normalizarProducto(producto) {
+    return {
+        ...producto,
+        nombre: producto.name ?? producto.nombre,
+        precio: normalizarNumero(
+            producto.price ?? producto.precio, 'price'
+        ),
+        activo: producto.active ?? producto.activo ?? true,
+    };
+}
+
+function normalizarLista(datos, normalizar) {
+    if (!Array.isArray(datos)) {
+        throw new Error('La respuesta del servidor no contiene una lista válida.');
+    }
+
+    return datos.map(normalizar);
 }
 
 // ==================== INSUMOS ====================
 
 export const listarInsumos = seleccionarApi(
-    () => get('/inventory'),
-    () => obtenerColeccion('insumos')
+    async () => normalizarLista(await get('/inventory'), normalizarInsumo),
+    () => normalizarLista(obtenerColeccion('insumos'), normalizarInsumo)
 );
 
 export const crearInsumo = conNotificacion(seleccionarApi(
@@ -60,7 +109,7 @@ export const eliminarInsumo = conNotificacion(seleccionarApi(
 
 export const listarProductos = seleccionarApi(
     operacionPendiente('Consultar productos'),
-    () => obtenerColeccion('productos')
+    () => normalizarLista(obtenerColeccion('productos'), normalizarProducto)
 );
 
 export const crearProducto = conNotificacion(seleccionarApi(
@@ -103,13 +152,15 @@ export const eliminarReceta = conNotificacion(seleccionarApi(
 // ==================== MOVIMIENTOS ====================
 
 // En modo real, el backend modifica las existencias.
-// El frontend únicamente notifica que deben consultarse nuevamente.
+// En modo mock, se actualiza el almacenamiento local.
 export const actualizarInventarioPorCompra = conNotificacion(seleccionarApi(
     () => undefined,
     compra => registrarEntradaCompra(compra)
 ));
 
+// El identificador de venta permite evitar descuentos duplicados.
 export const actualizarInventarioPorVenta = conNotificacion(seleccionarApi(
     () => undefined,
-    (detalles, sucursalId) => registrarSalidaVenta(detalles, sucursalId)
+    (detalles, sucursalId, ventaId = null) =>
+        registrarSalidaVenta(detalles, sucursalId, ventaId)
 ));

@@ -1,16 +1,11 @@
-
 import { useEffect, useState } from 'react';
 import {
     Alert, Button, Form, FormGroup, Input, Label,
 } from 'reactstrap';
+import { modoInventarioMock } from '../../api/inventario.js';
 
-// Categorías compatibles con el catálogo del POS.
 const CATEGORIAS = [
-    'Cafés',
-    'Bebidas frías',
-    'Alimentos',
-    'Postres',
-    'Empacados',
+    'Cafés', 'Bebidas frías', 'Alimentos', 'Postres', 'Empacados',
 ];
 
 const FORMULARIO_INICIAL = {
@@ -19,16 +14,16 @@ const FORMULARIO_INICIAL = {
     categoria: '',
     tipo: 'elaborado',
     activo: true,
+    stock: '0',
 };
 
-// Formulario reutilizable para registrar y editar productos.
 export default function ProductoForm({
     producto, onSubmit, onCancel, loading = false,
 }) {
     const [formulario, setFormulario] = useState(FORMULARIO_INICIAL);
     const [error, setError] = useState('');
 
-    // Carga los datos del producto seleccionado o reinicia el formulario.
+    // Carga los datos del producto cuando se está editando.
     useEffect(() => {
         setFormulario(producto ? {
             nombre: producto.nombre ?? '',
@@ -36,14 +31,14 @@ export default function ProductoForm({
             categoria: producto.categoria ?? '',
             tipo: producto.tipo ?? 'elaborado',
             activo: producto.activo ?? true,
+            stock: String(producto.stock ?? 0),
         } : { ...FORMULARIO_INICIAL });
 
         setError('');
     }, [producto]);
 
-    // Actualiza los campos de texto, selección y estado.
-    const cambiarCampo = ({ target }) => {
-        const { name, value, type, checked } = target;
+    function cambiarCampo(evento) {
+        const { name, value, type, checked } = evento.target;
 
         setFormulario(actual => ({
             ...actual,
@@ -51,21 +46,23 @@ export default function ProductoForm({
         }));
 
         setError('');
-    };
+    }
 
-    // Valida y prepara los datos antes de enviarlos a la API.
-    const enviarFormulario = async (event) => {
-        event.preventDefault();
+    // Valida los datos antes de enviarlos al servicio.
+    async function manejarSubmit(evento) {
+        evento.preventDefault();
         setError('');
 
         const nombre = formulario.nombre.trim();
         const precio = Number(formulario.precio);
+        const stock = Number(formulario.stock);
 
         if (!nombre) {
             return setError('El nombre del producto es obligatorio.');
         }
 
-        if (!formulario.precio.trim() || !Number.isFinite(precio) || precio < 0) {
+        if (!formulario.precio.trim() ||
+            !Number.isFinite(precio) || precio < 0) {
             return setError('Ingresa un precio válido.');
         }
 
@@ -77,37 +74,69 @@ export default function ProductoForm({
             return setError('Selecciona un tipo de producto válido.');
         }
 
-        try {
-            await onSubmit({ ...formulario, nombre, precio });
-        } catch (err) {
-            setError(err.message || 'No se pudo guardar el producto.');
+        const datos = {
+            nombre,
+            precio,
+            categoria: formulario.categoria,
+            tipo: formulario.tipo,
+            activo: formulario.activo,
+        };
+
+        // El stock directo de empacados está disponible en modo mock.
+        if (formulario.tipo === 'empacado' && modoInventarioMock) {
+            if (!formulario.stock.trim() ||
+                !Number.isSafeInteger(stock) || stock < 0) {
+                return setError(
+                    'Las existencias deben ser un número entero no negativo.'
+                );
+            }
+
+            datos.stock = stock;
         }
-    };
+
+        try {
+            await onSubmit(datos);
+        } catch (error) {
+            setError(error.message || 'No se pudo guardar el producto.');
+        }
+    }
 
     return (
-        <Form onSubmit={enviarFormulario}>
+        <Form onSubmit={manejarSubmit}>
+            <h5>{producto ? 'Editar producto' : 'Nuevo producto'}</h5>
+
             {error && <Alert color="danger">{error}</Alert>}
 
             <FormGroup>
-                <Label for="product-name">Nombre del producto</Label>
-                <Input id="product-name" name="nombre"
-                    value={formulario.nombre} onChange={cambiarCampo}
-                    maxLength={150} disabled={loading} />
+                <Label for="nombre">Nombre del producto</Label>
+                <Input
+                    id="nombre" name="nombre"
+                    value={formulario.nombre}
+                    onChange={cambiarCampo}
+                    disabled={loading} required
+                />
             </FormGroup>
 
             <FormGroup>
-                <Label for="product-price">Precio de venta ($)</Label>
-                <Input id="product-price" name="precio" type="number"
-                    min="0" step="0.01" value={formulario.precio}
-                    onChange={cambiarCampo} disabled={loading} />
+                <Label for="precio">Precio ($)</Label>
+                <Input
+                    id="precio" name="precio" type="number"
+                    min="0" step="0.01"
+                    value={formulario.precio}
+                    onChange={cambiarCampo}
+                    disabled={loading} required
+                />
             </FormGroup>
 
             <FormGroup>
-                <Label for="product-category">Categoría</Label>
-                <Input id="product-category" name="categoria" type="select"
-                    value={formulario.categoria} onChange={cambiarCampo}
-                    disabled={loading}>
-                    <option value="">Selecciona una categoría</option>
+                <Label for="categoria">Categoría</Label>
+                <Input
+                    id="categoria" name="categoria" type="select"
+                    value={formulario.categoria}
+                    onChange={cambiarCampo}
+                    disabled={loading} required
+                >
+                    <option value="">Seleccionar categoría</option>
                     {CATEGORIAS.map(categoria => (
                         <option key={categoria} value={categoria}>
                             {categoria}
@@ -117,30 +146,60 @@ export default function ProductoForm({
             </FormGroup>
 
             <FormGroup>
-                <Label for="product-type">Tipo de producto</Label>
-                <Input id="product-type" name="tipo" type="select"
-                    value={formulario.tipo} onChange={cambiarCampo}
-                    disabled={loading}>
+                <Label for="tipo">Tipo de producto</Label>
+                <Input
+                    id="tipo" name="tipo" type="select"
+                    value={formulario.tipo}
+                    onChange={cambiarCampo}
+                    disabled={loading}
+                >
                     <option value="elaborado">Elaborado</option>
-                    <option value="empacado">Empacado / De reventa</option>
+                    <option value="empacado">Empacado</option>
                 </Input>
             </FormGroup>
 
+            {/* Los empacados no necesitan recetas para controlar su stock. */}
+            {formulario.tipo === 'empacado' && modoInventarioMock && (
+                <FormGroup>
+                    <Label for="stock">Existencias (unidades)</Label>
+                    <Input
+                        id="stock" name="stock" type="number"
+                        min="0" step="1"
+                        value={formulario.stock}
+                        onChange={cambiarCampo}
+                        disabled={loading} required
+                    />
+                    <small className="text-muted">
+                        Cantidad disponible para la venta.
+                    </small>
+                </FormGroup>
+            )}
+
+            {formulario.tipo === 'elaborado' && (
+                <Alert color="info">
+                    Las existencias se controlan mediante los
+                    ingredientes de la receta.
+                </Alert>
+            )}
+
             <FormGroup switch>
-                <Input id="product-active" name="activo" type="switch"
-                    checked={formulario.activo} onChange={cambiarCampo}
-                    disabled={loading} />
-                <Label for="product-active" check>Producto activo</Label>
+                <Input
+                    id="activo" name="activo" type="switch"
+                    checked={formulario.activo}
+                    onChange={cambiarCampo}
+                    disabled={loading}
+                />
+                <Label check for="activo">Producto activo</Label>
             </FormGroup>
 
-            <div className="d-flex gap-2 mt-3">
+            <div className="d-flex gap-2">
                 <Button color="primary" type="submit" disabled={loading}>
-                    {loading ? 'Guardando...' : producto
-                        ? 'Guardar cambios' : 'Registrar producto'}
+                    {loading ? 'Guardando...' : 'Guardar'}
                 </Button>
-
-                <Button color="secondary" outline type="button"
-                    onClick={onCancel} disabled={loading}>
+                <Button
+                    color="secondary" type="button"
+                    onClick={onCancel} disabled={loading}
+                >
                     Cancelar
                 </Button>
             </div>

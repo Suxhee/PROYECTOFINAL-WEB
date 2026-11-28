@@ -2,58 +2,112 @@ import { insumos } from './insumos.js';
 import { productos } from './productos.js';
 import { recetas } from './recetas.js';
 
-// Identifica el catálogo para evitar asociaciones incorrectas.
-const versionCatalogo = encodeURIComponent(JSON.stringify(
-    productos.map(({ id, nombre }) => [id, nombre])
-));
+// Identifica la versión del catálogo compartido.
+const versionCatalogo = encodeURIComponent(
+    JSON.stringify(productos.map(({ id, nombre }) => [id, nombre]))
+);
 
-// Almacenamiento actualizado con los identificadores del POS.
-const COLECCIONES = {
-    insumos: { clave: 'origenes_inventario_insumos_v3', iniciales: insumos },
-    productos: { clave: `origenes_inventario_productos_v2_${versionCatalogo}`, iniciales: productos },
-    recetas: { clave: `origenes_inventario_recetas_v3_${versionCatalogo}`, iniciales: recetas },
-};
-
+const CLAVE = `origenes_inventario_v4_${versionCatalogo}`;
 const mismoId = (a, b) => String(a) === String(b);
 
-// Consulta y persistencia de las colecciones simuladas.
+// Almacenamiento conjunto para guardar los movimientos en una sola operación.
+function obtenerEstado() {
+    const guardado = localStorage.getItem(CLAVE);
+
+    if (guardado !== null) {
+        const estado = JSON.parse(guardado);
+
+        if (!['insumos', 'productos', 'recetas', 'movimientos']
+            .every(nombre => Array.isArray(estado[nombre]))) {
+            throw new Error('Los datos del inventario no son válidos.');
+        }
+
+        return estado;
+    }
+
+    return {
+        insumos: structuredClone(insumos),
+        productos: productos.map(producto => ({
+            ...producto,
+            ...(producto.tipo === 'empacado' && {
+                stock: producto.stock ??
+                    (producto.nombre === 'Agua embotellada' ? 10 : 0),
+            }),
+        })),
+        recetas: structuredClone(recetas),
+        movimientos: [],
+    };
+}
+
+function guardarEstado(estado) {
+    localStorage.setItem(CLAVE, JSON.stringify(estado));
+}
+
 export function obtenerColeccion(nombre) {
-    const coleccion = COLECCIONES[nombre];
-    if (!coleccion) throw new Error('La colección solicitada no existe.');
+    const estado = obtenerEstado();
 
-    const guardados = localStorage.getItem(coleccion.clave);
-    if (guardados === null) return structuredClone(coleccion.iniciales);
+    if (!Array.isArray(estado[nombre])) {
+        throw new Error('La colección solicitada no existe.');
+    }
 
-    const datos = JSON.parse(guardados);
-    if (!Array.isArray(datos)) throw new Error(`Los datos de ${nombre} no son válidos.`);
-    return datos;
+    return estado[nombre];
 }
 
 export function guardarColeccion(nombre, datos) {
-    const coleccion = COLECCIONES[nombre];
-    if (!coleccion || !Array.isArray(datos)) {
+    const estado = obtenerEstado();
+
+    if (!Array.isArray(estado[nombre]) || !Array.isArray(datos)) {
         throw new Error('No se puede guardar la colección.');
     }
-    localStorage.setItem(coleccion.clave, JSON.stringify(datos));
+
+    estado[nombre] = datos;
+    guardarEstado(estado);
 }
 
-// Valida las relaciones entre productos, recetas e insumos.
-function validarRegistro(nombre, datos, id = null) {
+// Validaciones generales de cantidades.
+function cantidadPositiva(valor) {
+    const cantidad = Number(valor);
+
+    if (!Number.isFinite(cantidad) || cantidad <= 0) {
+        throw new Error('La cantidad debe ser mayor que cero.');
+    }
+
+    return cantidad;
+}
+
+function cantidadEntera(valor, permitirCero = false) {
+    const cantidad = Number(valor);
+
+    if (valor == null || valor === '' ||
+        !Number.isSafeInteger(cantidad) ||
+        cantidad < (permitirCero ? 0 : 1)) {
+        throw new Error('La cantidad debe ser un número entero válido.');
+    }
+
+    return cantidad;
+}
+
+// Protege las relaciones entre productos, insumos y recetas.
+function validarRegistro(nombre, datos, estado, id = null) {
     if (nombre === 'productos' && datos.tipo === 'empacado') {
-        const tieneRecetas = obtenerColeccion('recetas').some(
+        const tieneRecetas = estado.recetas.some(
             receta => mismoId(receta.productoId, id)
         );
 
         if (tieneRecetas) {
-            throw new Error('Elimina los ingredientes de la receta antes de cambiar el tipo del producto.');
+            throw new Error(
+                'Elimina los ingredientes antes de cambiar el tipo del producto.'
+            );
         }
+
+        datos.stock = cantidadEntera(datos.stock ?? 0, true);
     }
 
     if (nombre === 'recetas') {
-        const producto = obtenerColeccion('productos').find(
+        const producto = estado.productos.find(
             item => mismoId(item.id, datos.productoId)
         );
-        const insumo = obtenerColeccion('insumos').find(
+        const insumo = estado.insumos.find(
             item => mismoId(item.id, datos.insumoId)
         );
 
@@ -61,54 +115,72 @@ function validarRegistro(nombre, datos, id = null) {
             throw new Error('Selecciona un producto elaborado válido.');
         }
 
-        if (!insumo) throw new Error('El insumo seleccionado no existe.');
-
-        const cantidad = Number(datos.cantidad);
-        if (!Number.isFinite(cantidad) || cantidad < 0.001) {
-            throw new Error('La cantidad del ingrediente no es válida.');
+        if (!insumo) {
+            throw new Error('El insumo seleccionado no existe.');
         }
 
-        const duplicado = obtenerColeccion('recetas').some(receta =>
+        if (cantidadPositiva(datos.cantidad) < 0.001) {
+            throw new Error('La cantidad mínima del ingrediente es 0.001.');
+        }
+
+        const duplicado = estado.recetas.some(receta =>
             mismoId(receta.productoId, datos.productoId) &&
             mismoId(receta.insumoId, datos.insumoId) &&
             !mismoId(receta.id, id)
         );
 
-        if (duplicado) throw new Error('Este ingrediente ya pertenece a la receta.');
+        if (duplicado) {
+            throw new Error('Este ingrediente ya pertenece a la receta.');
+        }
     }
 }
 
-// Operaciones de creación, actualización y eliminación.
+// ==================== OPERACIONES CRUD ====================
+
 export function crearRegistro(nombre, datos) {
-    const registros = obtenerColeccion(nombre);
-    validarRegistro(nombre, datos);
+    const estado = obtenerEstado();
+    const registros = estado[nombre];
+
+    if (!Array.isArray(registros)) {
+        throw new Error('La colección solicitada no existe.');
+    }
 
     let id = Date.now();
     while (registros.some(item => mismoId(item.id, id))) id++;
 
     const nuevo = { ...datos, id };
-    guardarColeccion(nombre, [...registros, nuevo]);
+    validarRegistro(nombre, nuevo, estado);
+
+    registros.push(nuevo);
+    guardarEstado(estado);
+
     return nuevo;
 }
 
 export function actualizarRegistro(nombre, id, datos) {
-    const registros = obtenerColeccion(nombre);
-    const existente = registros.find(item => mismoId(item.id, id));
+    const estado = obtenerEstado();
+    const registros = estado[nombre];
+    const indice = registros.findIndex(item => mismoId(item.id, id));
 
-    if (!existente) throw new Error('El registro que deseas actualizar no existe.');
+    if (indice === -1) {
+        throw new Error('El registro que deseas actualizar no existe.');
+    }
 
-    const actualizado = { ...existente, ...datos, id: existente.id };
-    validarRegistro(nombre, actualizado, id);
+    const actualizado = {
+        ...registros[indice], ...datos, id: registros[indice].id,
+    };
 
-    guardarColeccion(nombre, registros.map(item =>
-        mismoId(item.id, id) ? actualizado : item
-    ));
+    validarRegistro(nombre, actualizado, estado, id);
+
+    registros[indice] = actualizado;
+    guardarEstado(estado);
 
     return actualizado;
 }
 
 export function eliminarRegistro(nombre, id) {
-    const registros = obtenerColeccion(nombre);
+    const estado = obtenerEstado();
+    const registros = estado[nombre];
 
     if (!registros.some(item => mismoId(item.id, id))) {
         throw new Error('El registro que deseas eliminar no existe.');
@@ -116,32 +188,22 @@ export function eliminarRegistro(nombre, id) {
 
     if (nombre === 'insumos' || nombre === 'productos') {
         const campo = nombre === 'insumos' ? 'insumoId' : 'productoId';
-        const asociado = obtenerColeccion('recetas').some(
-            receta => mismoId(receta[campo], id)
-        );
 
-        if (asociado) {
-            throw new Error('No puedes eliminar un registro asociado a una receta.');
+        if (estado.recetas.some(receta => mismoId(receta[campo], id))) {
+            throw new Error(
+                'No puedes eliminar un registro asociado a una receta.'
+            );
         }
     }
 
-    guardarColeccion(nombre, registros.filter(item => !mismoId(item.id, id)));
+    estado[nombre] = registros.filter(item => !mismoId(item.id, id));
+    guardarEstado(estado);
 }
 
-// Valida cantidades utilizadas en los movimientos.
-function cantidadPositiva(valor) {
-    const cantidad = Number(valor);
+// ==================== MOVIMIENTOS ====================
 
-    if (!Number.isFinite(cantidad) || cantidad <= 0) {
-        throw new Error('La cantidad del movimiento debe ser mayor que cero.');
-    }
-
-    return cantidad;
-}
-
-// Aplica todos los movimientos antes de guardar las existencias.
-// Si alguno falla, no se guarda ningún cambio.
-export function aplicarMovimientos(movimientos, sucursalId, tipo) {
+// Modifica el estado temporal sin guardar hasta validar todo.
+function modificarInsumos(estado, movimientos, sucursalId, tipo) {
     if (!Array.isArray(movimientos) || !movimientos.length) {
         throw new Error('No hay movimientos de inventario.');
     }
@@ -150,11 +212,9 @@ export function aplicarMovimientos(movimientos, sucursalId, tipo) {
         throw new Error('El tipo de movimiento no es válido.');
     }
 
-    const registros = obtenerColeccion('insumos');
-
     for (const movimiento of movimientos) {
         const cantidad = cantidadPositiva(movimiento.cantidad);
-        const insumo = registros.find(item =>
+        const insumo = estado.insumos.find(item =>
             mismoId(item.id, movimiento.insumoId) &&
             mismoId(item.branchId, sucursalId)
         );
@@ -170,8 +230,7 @@ export function aplicarMovimientos(movimientos, sucursalId, tipo) {
         }
 
         const resultado = tipo === 'entrada'
-            ? stock + cantidad
-            : stock - cantidad;
+            ? stock + cantidad : stock - cantidad;
 
         if (resultado < -0.000000001) {
             throw new Error(`Stock insuficiente de ${insumo.name}.`);
@@ -179,53 +238,111 @@ export function aplicarMovimientos(movimientos, sucursalId, tipo) {
 
         insumo.quantity = Math.max(0, Math.round(resultado * 1000) / 1000);
     }
-
-    guardarColeccion('insumos', registros);
-    return registros;
 }
 
-// Aumenta existencias según los detalles de una compra.
+export function aplicarMovimientos(movimientos, sucursalId, tipo) {
+    const estado = obtenerEstado();
+
+    modificarInsumos(estado, movimientos, sucursalId, tipo);
+    guardarEstado(estado);
+
+    return estado.insumos;
+}
+
+// Evita repetir operaciones que tengan una referencia identificable.
+function movimientoDuplicado(estado, tipo, referencia, sucursalId) {
+    return referencia != null && estado.movimientos.some(movimiento =>
+        movimiento.tipo === tipo &&
+        mismoId(movimiento.referencia, referencia) &&
+        mismoId(movimiento.sucursalId, sucursalId)
+    );
+}
+
+function registrarMovimiento(estado, tipo, referencia, sucursalId) {
+    if (referencia != null) {
+        estado.movimientos.push({
+            tipo, referencia, sucursalId,
+            fecha: new Date().toISOString(),
+        });
+    }
+
+    guardarEstado(estado);
+}
+
+// Aumenta las existencias según los paquetes de una compra.
 export function registrarEntradaCompra(compra) {
-    if (!Array.isArray(compra.detalles)) {
+    const estado = obtenerEstado();
+    const { id, sucursalId, detalles } = compra;
+
+    if (movimientoDuplicado(estado, 'compra', id, sucursalId)) {
+        return estado.insumos;
+    }
+
+    if (!Array.isArray(detalles) || !detalles.length) {
         throw new Error('Los detalles de la compra no son válidos.');
     }
 
-    const movimientos = compra.detalles.map(detalle => ({
+    const movimientos = detalles.map(detalle => ({
         insumoId: detalle.insumoId,
         cantidad: cantidadPositiva(detalle.cantidadPaquete) *
             cantidadPositiva(detalle.unidadesPaquete),
     }));
 
-    return aplicarMovimientos(movimientos, compra.sucursalId, 'entrada');
+    modificarInsumos(estado, movimientos, sucursalId, 'entrada');
+    registrarMovimiento(estado, 'compra', id, sucursalId);
+
+    return estado.insumos;
 }
 
-// Descuenta los ingredientes de los productos elaborados vendidos.
-export function registrarSalidaVenta(detalles, sucursalId) {
+// Descuenta directamente el stock de un producto empacado.
+function descontarEmpacado(producto, cantidad) {
+    const stock = cantidadEntera(producto.stock ?? 0, true);
+
+    if (stock < cantidad) {
+        throw new Error(`Stock insuficiente de ${producto.nombre}.`);
+    }
+
+    producto.stock = stock - cantidad;
+}
+
+// Procesa productos elaborados y empacados en una misma venta.
+export function registrarSalidaVenta(detalles, sucursalId, ventaId = null) {
+    const estado = obtenerEstado();
+
+    if (movimientoDuplicado(estado, 'venta', ventaId, sucursalId)) {
+        return estado.insumos;
+    }
+
     if (!Array.isArray(detalles) || !detalles.length) {
         throw new Error('La venta no contiene productos.');
     }
 
-    const listaProductos = obtenerColeccion('productos');
-    const listaRecetas = obtenerColeccion('recetas');
+    if (!estado.insumos.some(item => mismoId(item.branchId, sucursalId))) {
+        throw new Error('La sucursal seleccionada no existe.');
+    }
+
     const movimientos = [];
 
     for (const detalle of detalles) {
-        const cantidad = cantidadPositiva(detalle.cantidad);
-        const producto = listaProductos.find(
+        const cantidad = cantidadEntera(detalle.cantidad);
+        const producto = estado.productos.find(
             item => mismoId(item.id, detalle.productoId)
         );
 
-        if (!producto) throw new Error('El producto no existe.');
+        if (!producto || producto.activo === false) {
+            throw new Error('El producto no existe o está inactivo.');
+        }
 
         if (producto.tipo === 'empacado') {
-            throw new Error('El descuento de productos empacados requiere su propio control de existencias.');
+            descontarEmpacado(producto, cantidad);
+            continue;
         }
 
         if (producto.tipo !== 'elaborado') {
             throw new Error('El tipo de producto no es válido.');
         }
 
-        const ingredientes = listaRecetas.filter(
+        const ingredientes = estado.recetas.filter(
             receta => mismoId(receta.productoId, producto.id)
         );
 
@@ -233,13 +350,17 @@ export function registrarSalidaVenta(detalles, sucursalId) {
             throw new Error(`${producto.nombre} no tiene una receta registrada.`);
         }
 
-        ingredientes.forEach(ingrediente => {
-            movimientos.push({
-                insumoId: ingrediente.insumoId,
-                cantidad: cantidadPositiva(ingrediente.cantidad) * cantidad,
-            });
-        });
+        ingredientes.forEach(ingrediente => movimientos.push({
+            insumoId: ingrediente.insumoId,
+            cantidad: cantidadPositiva(ingrediente.cantidad) * cantidad,
+        }));
     }
 
-    return aplicarMovimientos(movimientos, sucursalId, 'salida');
+    if (movimientos.length) {
+        modificarInsumos(estado, movimientos, sucursalId, 'salida');
+    }
+
+    registrarMovimiento(estado, 'venta', ventaId, sucursalId);
+
+    return estado.insumos;
 }
