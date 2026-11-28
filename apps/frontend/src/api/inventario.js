@@ -1,24 +1,24 @@
 import { get, post, put, del } from './client.js';
 import { seleccionarApi, modoDemostracion } from './mode.js';
-
 import {
     obtenerColeccion,
     crearRegistro,
     actualizarRegistro,
     eliminarRegistro,
+    registrarEntradaCompra,
+    registrarSalidaVenta,
 } from '../mocks/inventarioStore.js';
 
-// Utiliza el selector de modo compartido por el frontend.
+// Selección del modo de funcionamiento compartido.
 export const modoInventarioMock = modoDemostracion;
-
-// Evento que permite actualizar los componentes de inventario.
 export const EVENTO_INVENTARIO = 'origenes:insumos-actualizados';
 
+// Notifica a los componentes que deben consultar nuevamente las existencias.
 export function notificarCambioInventario() {
     window.dispatchEvent(new Event(EVENTO_INVENTARIO));
 }
 
-// Notifica los cambios únicamente después de una operación exitosa.
+// Notifica únicamente después de una operación exitosa.
 function conNotificacion(operacion) {
     return async (...args) => {
         const resultado = await operacion(...args);
@@ -27,12 +27,10 @@ function conNotificacion(operacion) {
     };
 }
 
-// Identifica las operaciones cuyo endpoint real aún no está disponible.
+// Operaciones pendientes de implementación en el backend.
 function operacionPendiente(operacion) {
     return async () => {
-        throw new Error(
-            `La operación "${operacion}" todavía no está disponible en la API real.`
-        );
+        throw new Error(`La operación "${operacion}" todavía no está disponible en la API real.`);
     };
 }
 
@@ -100,4 +98,18 @@ export const actualizarReceta = conNotificacion(seleccionarApi(
 export const eliminarReceta = conNotificacion(seleccionarApi(
     operacionPendiente('Eliminar receta'),
     id => eliminarRegistro('recetas', id)
+));
+
+// ==================== MOVIMIENTOS ====================
+
+// En modo real, el backend modifica las existencias.
+// El frontend únicamente notifica que deben consultarse nuevamente.
+export const actualizarInventarioPorCompra = conNotificacion(seleccionarApi(
+    () => undefined,
+    compra => registrarEntradaCompra(compra)
+));
+
+export const actualizarInventarioPorVenta = conNotificacion(seleccionarApi(
+    () => undefined,
+    (detalles, sucursalId) => registrarSalidaVenta(detalles, sucursalId)
 ));

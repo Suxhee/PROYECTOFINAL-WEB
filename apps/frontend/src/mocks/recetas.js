@@ -1,31 +1,42 @@
+
 import { productos } from './productos.js';
 import { insumos } from './insumos.js';
 
-// Recetas de demostración. Las cantidades no representan
-// las recetas oficiales del restaurante.
+// Recetas de demostración compatibles con los ingredientes del POS.
 const recetasBase = [
-    { producto: 'Latte Grande', insumo: 'Café en grano', cantidad: 0.018 },
-    { producto: 'Latte Grande', insumo: 'Leche', cantidad: 0.250 },
-    { producto: 'Cappuccino', insumo: 'Café en grano', cantidad: 0.018 },
-    { producto: 'Cappuccino', insumo: 'Leche', cantidad: 0.150 },
-    { producto: 'Americano', insumo: 'Café en grano', cantidad: 0.018 },
-    { producto: 'Espresso', insumo: 'Café en grano', cantidad: 0.018 },
-    { producto: 'Pupusas de maíz', insumo: 'Maíz', cantidad: 0.250 },
+    {
+        producto: 'Latte Grande',
+        ingredientes: [[1, 18], [2, 250], [3, 1], [4, 1], [5, 1]],
+    },
+    {
+        producto: 'Cappuccino',
+        ingredientes: [[1, 18], [2, 150], [3, 1], [4, 1], [5, 1]],
+    },
+    {
+        producto: 'Americano',
+        ingredientes: [[1, 18], [6, 200], [3, 1], [4, 1], [5, 1]],
+    },
+    {
+        producto: 'Espresso',
+        ingredientes: [[1, 18], [6, 30], [3, 1], [4, 1], [5, 1]],
+    },
 ];
 
-// Relaciona las recetas con el catálogo disponible,
-// evitando asociaciones incorrectas por identificadores.
-export const recetas = recetasBase.flatMap((receta, indice) => {
-    const producto = productos.find(item => item.nombre === receta.producto);
-    const insumo = insumos.find(item => item.name === receta.insumo);
+// Relaciona las recetas con el catálogo disponible.
+// Cada ingrediente contiene el identificador del insumo y su cantidad.
+export const recetas = recetasBase.flatMap(({ producto, ingredientes }) => {
+    const productoActual = productos.find(item => item.nombre === producto);
+    if (!productoActual) return [];
 
-    if (!producto || !insumo) return [];
+    return ingredientes.flatMap(([insumoId, cantidad]) => {
+        const insumo = insumos.find(item => item.id === insumoId);
+        if (!insumo) return [];
 
-    return [{
-        id: indice + 1,
-        productoId: producto.id,
-        insumoId: insumo.id,
-        cantidad: receta.cantidad,
-        unidad: insumo.unit,
-    }];
-});
+        return [{
+            productoId: productoActual.id,
+            insumoId,
+            cantidad,
+            unidad: insumo.unit,
+        }];
+    });
+}).map((receta, indice) => ({ id: indice + 1, ...receta }));

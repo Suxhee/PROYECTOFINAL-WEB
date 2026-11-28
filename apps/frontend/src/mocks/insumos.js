@@ -1,19 +1,25 @@
-// Insumos de demostración utilizados cuando VITE_USE_MOCK=true.
-// Las cantidades y los mínimos son datos simulados para realizar pruebas.
+
+// Insumos de demostración compatibles con los identificadores,
+// unidades y existencias iniciales utilizados por el POS.
+// Los mínimos de stock son valores simulados para las pruebas.
 
 export const insumos = [
-    { id: 1, branchId: 1, name: 'Maíz', quantity: 25, minimumQuantity: 8, unit: 'lb' },
-    { id: 2, branchId: 1, name: 'Quesillo', quantity: 12, minimumQuantity: 5, unit: 'lb' },
-    { id: 3, branchId: 1, name: 'Frijoles', quantity: 3, minimumQuantity: 5, unit: 'lb' },
-    { id: 4, branchId: 1, name: 'Café en grano', quantity: 10, minimumQuantity: 3, unit: 'kg' },
-    { id: 5, branchId: 1, name: 'Leche', quantity: 20, minimumQuantity: 5, unit: 'L' },
-    { id: 6, branchId: 1, name: 'Azúcar', quantity: 8, minimumQuantity: 2, unit: 'kg' },
-    { id: 7, branchId: 1, name: 'Chocolate en polvo', quantity: 2, minimumQuantity: 3, unit: 'kg' },
-    { id: 8, branchId: 1, name: 'Matcha en polvo', quantity: 1, minimumQuantity: 0.5, unit: 'kg' },
-    { id: 9, branchId: 1, name: 'Harina', quantity: 15, minimumQuantity: 5, unit: 'kg' },
-    { id: 10, branchId: 1, name: 'Huevos', quantity: 30, minimumQuantity: 10, unit: 'unidad' },
-    { id: 11, branchId: 1, name: 'Mantequilla', quantity: 4, minimumQuantity: 2, unit: 'kg' },
-    { id: 12, branchId: 1, name: 'Pollo', quantity: 0, minimumQuantity: 2, unit: 'kg' },
-    { id: 13, branchId: 1, name: 'Pan', quantity: 20, minimumQuantity: 5, unit: 'unidad' },
-    { id: 14, branchId: 1, name: 'Hielo', quantity: 10, minimumQuantity: 3, unit: 'kg' },
+    { id: 1, branchId: 1, name: 'Cafe', quantity: 180, minimumQuantity: 50, unit: 'g' },
+    { id: 2, branchId: 1, name: 'Leche', quantity: 1000, minimumQuantity: 300, unit: 'ml' },
+    { id: 3, branchId: 1, name: 'Vasos', quantity: 20, minimumQuantity: 5, unit: 'unidad' },
+    { id: 4, branchId: 1, name: 'Tapaderas', quantity: 20, minimumQuantity: 5, unit: 'unidad' },
+    { id: 5, branchId: 1, name: 'Etiquetas', quantity: 20, minimumQuantity: 5, unit: 'unidad' },
+    { id: 6, branchId: 1, name: 'Agua', quantity: 3000, minimumQuantity: 500, unit: 'ml' },
+
+    // Insumos adicionales para administrar otros productos del catálogo.
+    { id: 7, branchId: 1, name: 'Azúcar', quantity: 8000, minimumQuantity: 2000, unit: 'g' },
+    { id: 8, branchId: 1, name: 'Chocolate en polvo', quantity: 2000, minimumQuantity: 3000, unit: 'g' },
+    { id: 9, branchId: 1, name: 'Matcha en polvo', quantity: 1000, minimumQuantity: 500, unit: 'g' },
+    { id: 10, branchId: 1, name: 'Harina', quantity: 15000, minimumQuantity: 5000, unit: 'g' },
+    { id: 11, branchId: 1, name: 'Huevos', quantity: 30, minimumQuantity: 10, unit: 'unidad' },
+    { id: 12, branchId: 1, name: 'Mantequilla', quantity: 4000, minimumQuantity: 2000, unit: 'g' },
+    { id: 13, branchId: 1, name: 'Pollo', quantity: 0, minimumQuantity: 2000, unit: 'g' },
+    { id: 14, branchId: 1, name: 'Pan', quantity: 20, minimumQuantity: 5, unit: 'unidad' },
+    { id: 15, branchId: 1, name: 'Hielo', quantity: 10000, minimumQuantity: 3000, unit: 'g' },
 ];
+
