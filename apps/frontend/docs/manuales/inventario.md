@@ -151,6 +151,13 @@ específicos.
 3. Modifica los datos necesarios.
 4. Presiona Guardar.
 
+En modo demostración, modifica las existencias de un empacado
+solo cuando sea necesario. Si no cambias ese campo, el formulario
+no envía nuevamente su cantidad.
+
+En modo real, las existencias de empacados son administradas por
+el servidor y no se editan desde este formulario.
+
 ### 4.5. Activar o desactivar un producto
 
 1. Presiona Editar en el producto correspondiente.
@@ -337,7 +344,9 @@ sobre el resultado de las operaciones.
 - Desactivar los productos que no estarán disponibles
   temporalmente.
 
-## 10. Modo demostración
+## 10. Modos de funcionamiento
+
+### 10.1. Modo demostración
 
 El sistema dispone de un modo demostración que permite
 utilizar las funcionalidades simuladas del inventario.
@@ -354,8 +363,23 @@ En este modo:
 El modo demostración no debe utilizarse como almacenamiento
 definitivo de las operaciones reales del restaurante.
 
-La disponibilidad de las funcionalidades en modo real
-depende de la integración con el servidor del sistema.
+### 10.2. Modo real
+
+En este modo, las consultas y operaciones de registro, edición
+y eliminación se envían al servidor del sistema.
+
+- Los datos dependen de las respuestas del servidor.
+- Las existencias de empacados son administradas por el backend.
+- Si una operación no está disponible, el sistema informa del error.
+- No se cambia automáticamente a datos simulados ante un error.
+
+Las conexiones están preparadas, pero algunas rutas y estructuras
+de datos todavía requieren confirmación. La disponibilidad de las
+funcionalidades en modo real depende de la integración con el
+servidor del sistema.
+
+La actualización de existencias desde compras y ventas también
+requiere que esos módulos estén integrados con inventario.
 
 ## 11. Glosario
 

@@ -1,4 +1,3 @@
-
 import { get, post, put, del } from './client.js';
 import { seleccionarApi, modoDemostracion } from './mode.js';
 import {
@@ -6,17 +5,24 @@ import {
     eliminarRegistro, registrarEntradaCompra, registrarSalidaVenta,
 } from '../mocks/inventarioStore.js';
 
-// Configuración compartida y notificaciones de inventario.
+// Rutas base de la API. La ruta de productos está prevista,
+// pero todavía no se encuentra registrada en el backend.
+const RUTAS = {
+    insumos: '/inventory',
+    productos: '/products',
+    recetas: '/recipes',
+};
+
 export const modoInventarioMock = modoDemostracion;
 export const EVENTO_INVENTARIO = 'origenes:insumos-actualizados';
 
+// Notifica a los componentes cuando cambia el inventario.
 export function notificarCambioInventario() {
     if (typeof window !== 'undefined') {
         window.dispatchEvent(new Event(EVENTO_INVENTARIO));
     }
 }
 
-// Notifica únicamente cuando la operación termina correctamente.
 function conNotificacion(operacion) {
     return async (...args) => {
         const resultado = await operacion(...args);
@@ -25,28 +31,18 @@ function conNotificacion(operacion) {
     };
 }
 
-function operacionPendiente(operacion) {
-    return async () => {
-        throw new Error(
-            `La operación "${operacion}" todavía no está disponible en la API real.`
-        );
-    };
-}
-
-// ==================== NORMALIZACIÓN ====================
-
+// Valida los valores numéricos recibidos.
 function normalizarNumero(valor, campo) {
     const numero = Number(valor);
 
-    if (valor == null || valor === '' ||
-        !Number.isFinite(numero) || numero < 0) {
+    if (valor == null || valor === '' || !Number.isFinite(numero) || numero < 0) {
         throw new Error(`El campo ${campo} contiene un valor inválido.`);
     }
 
     return numero;
 }
 
-// Adapta los nombres y cantidades recibidos del backend.
+// Adaptación de insumos recibidos del backend.
 function normalizarInsumo(insumo) {
     const name = insumo.ingredientName ?? insumo.name;
 
@@ -58,107 +54,134 @@ function normalizarInsumo(insumo) {
         ...insumo,
         name,
         quantity: normalizarNumero(insumo.quantity, 'quantity'),
-        minimumQuantity: normalizarNumero(
-            insumo.minimumQuantity, 'minimumQuantity'
-        ),
+        minimumQuantity: normalizarNumero(insumo.minimumQuantity, 'minimumQuantity'),
     };
 }
 
+// Convierte los datos del backend al formato del frontend.
 function normalizarProducto(producto) {
     return {
         ...producto,
         nombre: producto.name ?? producto.nombre,
-        precio: normalizarNumero(
-            producto.price ?? producto.precio, 'price'
-        ),
+        precio: normalizarNumero(producto.price ?? producto.precio, 'price'),
         activo: producto.active ?? producto.activo ?? true,
+        categoria: producto.category ?? producto.categoria,
+        tipo: producto.type ?? producto.tipo,
+    };
+}
+
+function normalizarReceta(receta) {
+    return {
+        ...receta,
+        productoId: receta.productId ?? receta.productoId,
+        insumoId: receta.inventoryId ?? receta.insumoId,
+        cantidad: normalizarNumero(receta.quantity ?? receta.cantidad, 'quantity'),
+        unidad: receta.unit ?? receta.unidad,
+    };
+}
+
+// Adaptadores para enviar información al backend.
+// Los campos adicionales de productos y recetas son contratos previstos.
+function prepararProducto(producto) {
+    return {
+        name: producto.nombre,
+        price: producto.precio,
+        active: producto.activo,
+        category: producto.categoria,
+        type: producto.tipo,
+        ...(producto.stock !== undefined && { stock: producto.stock }),
+    };
+}
+
+function prepararReceta(receta) {
+    return {
+        productId: receta.productoId,
+        inventoryId: receta.insumoId,
+        quantity: receta.cantidad,
+        unit: receta.unidad,
     };
 }
 
 function normalizarLista(datos, normalizar) {
-    if (!Array.isArray(datos)) {
+    const lista = Array.isArray(datos) ? datos : datos?.data;
+
+    if (!Array.isArray(lista)) {
         throw new Error('La respuesta del servidor no contiene una lista válida.');
     }
 
-    return datos.map(normalizar);
+    return lista.map(normalizar);
 }
 
-// ==================== INSUMOS ====================
-
+// Gestión de insumos.
 export const listarInsumos = seleccionarApi(
-    async () => normalizarLista(await get('/inventory'), normalizarInsumo),
+    async () => normalizarLista(await get(RUTAS.insumos), normalizarInsumo),
     () => normalizarLista(obtenerColeccion('insumos'), normalizarInsumo)
 );
 
 export const crearInsumo = conNotificacion(seleccionarApi(
-    insumo => post('/inventory', insumo),
+    insumo => post(RUTAS.insumos, insumo),
     insumo => crearRegistro('insumos', insumo)
 ));
 
 export const actualizarInsumo = conNotificacion(seleccionarApi(
-    (id, insumo) => put(`/inventory/${id}`, insumo),
+    (id, insumo) => put(`${RUTAS.insumos}/${id}`, insumo),
     (id, insumo) => actualizarRegistro('insumos', id, insumo)
 ));
 
 export const eliminarInsumo = conNotificacion(seleccionarApi(
-    id => del(`/inventory/${id}`),
+    id => del(`${RUTAS.insumos}/${id}`),
     id => eliminarRegistro('insumos', id)
 ));
 
-// ==================== PRODUCTOS ====================
-
+// Gestión de productos.
 export const listarProductos = seleccionarApi(
-    operacionPendiente('Consultar productos'),
+    async () => normalizarLista(await get(RUTAS.productos), normalizarProducto),
     () => normalizarLista(obtenerColeccion('productos'), normalizarProducto)
 );
 
 export const crearProducto = conNotificacion(seleccionarApi(
-    operacionPendiente('Registrar producto'),
+    producto => post(RUTAS.productos, prepararProducto(producto)),
     producto => crearRegistro('productos', producto)
 ));
 
 export const actualizarProducto = conNotificacion(seleccionarApi(
-    operacionPendiente('Actualizar producto'),
+    (id, producto) => put(`${RUTAS.productos}/${id}`, prepararProducto(producto)),
     (id, producto) => actualizarRegistro('productos', id, producto)
 ));
 
 export const eliminarProducto = conNotificacion(seleccionarApi(
-    operacionPendiente('Eliminar producto'),
+    id => del(`${RUTAS.productos}/${id}`),
     id => eliminarRegistro('productos', id)
 ));
 
-// ==================== RECETAS ====================
-
+// Gestión de recetas.
 export const listarRecetas = seleccionarApi(
-    () => get('/recipes'),
-    () => obtenerColeccion('recetas')
+    async () => normalizarLista(await get(RUTAS.recetas), normalizarReceta),
+    () => normalizarLista(obtenerColeccion('recetas'), normalizarReceta)
 );
 
 export const crearReceta = conNotificacion(seleccionarApi(
-    operacionPendiente('Registrar receta'),
+    receta => post(RUTAS.recetas, prepararReceta(receta)),
     receta => crearRegistro('recetas', receta)
 ));
 
 export const actualizarReceta = conNotificacion(seleccionarApi(
-    operacionPendiente('Actualizar receta'),
+    (id, receta) => put(`${RUTAS.recetas}/${id}`, prepararReceta(receta)),
     (id, receta) => actualizarRegistro('recetas', id, receta)
 ));
 
 export const eliminarReceta = conNotificacion(seleccionarApi(
-    operacionPendiente('Eliminar receta'),
+    id => del(`${RUTAS.recetas}/${id}`),
     id => eliminarRegistro('recetas', id)
 ));
 
-// ==================== MOVIMIENTOS ====================
-
 // En modo real, el backend modifica las existencias.
-// En modo mock, se actualiza el almacenamiento local.
+// El frontend únicamente notifica que debe consultar los datos nuevamente.
 export const actualizarInventarioPorCompra = conNotificacion(seleccionarApi(
     () => undefined,
     compra => registrarEntradaCompra(compra)
 ));
 
-// El identificador de venta permite evitar descuentos duplicados.
 export const actualizarInventarioPorVenta = conNotificacion(seleccionarApi(
     () => undefined,
     (detalles, sucursalId, ventaId = null) =>
