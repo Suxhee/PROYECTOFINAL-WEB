@@ -1,489 +1,370 @@
-import { useEffect, useMemo, useState } from "react";
+
+import { useCallback, useEffect, useState } from 'react';
 import {
-    Alert,
-    Button,
-    Form,
-    FormGroup,
-    Input,
-    Label,
-    Spinner,
-    Table,
+    Alert, Badge, Button, Card, CardBody, Form,
+    FormGroup, Input, Label, Spinner, Table,
 } from 'reactstrap';
 
-// Servicios para consultar el catálogo y administrar las recetas.
 import {
-    listarInsumos,
-    listarProductos,
-    listarRecetas,
-    crearReceta,
-    actualizarReceta,
-    eliminarReceta,
-    EVENTO_INVENTARIO,
+    listarInsumos, listarProductos, listarRecetas,
+    crearReceta, actualizarReceta, eliminarReceta,
+    EVENTO_INVENTARIO, modoInventarioMock,
 } from '../../api/inventario.js';
 
-//Valores iniciales del formulario.
 const FORMULARIO_INICIAL = {
     productoId: '',
     insumoId: '',
     cantidad: '',
 };
 
+// Administración de los ingredientes necesarios para elaborar productos.
 export default function RecetaEditor() {
-    //Estado de las recetas y del formulario.
-    const [listaRecetas, setListaRecetas] = useState([]);
-    const [formulario, setFormulario] = useState(FORMULARIO_INICIAL);
-    const [recetaEditando, setRecetaEditando] = useState(null);
-    const [error, setError] = useState('');
-    const [mensaje, setMensaje] = useState('');
-    const [guardando, setGuardando] = useState(false);
-    // Almacena el catálogo actualizado de productos e insumos.
     const [productos, setProductos] = useState([]);
     const [insumos, setInsumos] = useState([]);
-    
-    // Controla la consulta inicial de los datos.
+    const [listaRecetas, setListaRecetas] = useState([]);
+
+    const [formulario, setFormulario] = useState(FORMULARIO_INICIAL);
+    const [recetaEditando, setRecetaEditando] = useState(null);
+    const [filtroProducto, setFiltroProducto] = useState('');
+
     const [loading, setLoading] = useState(true);
+    const [guardando, setGuardando] = useState(false);
     const [errorCarga, setErrorCarga] = useState('');
+    const [error, setError] = useState('');
+    const [mensaje, setMensaje] = useState('');
 
-    // Consulta los productos, insumos y recetas desde la API.
-    useEffect(() => {
-    let activo = true;
-
-    async function cargarDatos() {
+    // Consulta simultáneamente los datos necesarios para las recetas.
+    const cargarDatos = useCallback(async () => {
         setLoading(true);
         setErrorCarga('');
 
         try {
-            // Realiza las tres consultas de forma simultánea.
-            const [
-                productosActuales,
-                insumosActuales,
-                recetasActuales,
-            ] = await Promise.all([
-                listarProductos(),
-                listarInsumos(),
-                listarRecetas(),
+            const datos = await Promise.all([
+                listarProductos(), listarInsumos(), listarRecetas(),
             ]);
 
-            // Comprueba el formato de las respuestas.
-            if (
-                !Array.isArray(productosActuales) ||
-                !Array.isArray(insumosActuales) ||
-                !Array.isArray(recetasActuales)
-            ) {
-                throw new Error(
-                    'Los datos recibidos no tienen un formato válido.'
-                );
+            if (!datos.every(Array.isArray)) {
+                throw new Error('Los datos recibidos no tienen un formato válido.');
             }
 
-            if (activo) {
-                setProductos(productosActuales);
-                setInsumos(insumosActuales);
-                setListaRecetas(recetasActuales);
-            }
-        } catch (error) {
-            if (activo) {
-                setErrorCarga(
-                    `No se pudieron cargar los datos: ${error.message}`
-                );
-            }
+            setProductos(datos[0]);
+            setInsumos(datos[1]);
+            setListaRecetas(datos[2]);
+        } catch (err) {
+            setErrorCarga(err.message || 'No se pudieron cargar las recetas.');
         } finally {
-            if (activo) {
-                setLoading(false);
-            }
+            setLoading(false);
         }
-    }
-
-    cargarDatos();
-
-    // Actualiza el catálogo cuando se modifican las existencias.
-    window.addEventListener(
-        EVENTO_INVENTARIO,
-        cargarDatos
-    );
-
-    window.addEventListener('storage', cargarDatos);
-    window.addEventListener('focus', cargarDatos);
-
-    return () => {
-        activo = false;
-
-        window.removeEventListener(
-            EVENTO_INVENTARIO,
-            cargarDatos
-        );
-
-        window.removeEventListener('storage', cargarDatos);
-        window.removeEventListener('focus', cargarDatos);
-    };
     }, []);
 
-    // Busca el producto correspondiente a cada ingrediente.
-    const recetasConDatos = useMemo(() => {
-        return listaRecetas.map((receta) => {
-            const producto = productos.find(
-                (item) => Number(item.id) === Number(receta.productoId)
-            );
+    // Actualiza los datos cuando se producen cambios en inventario.
+    useEffect(() => {
+        cargarDatos();
 
-            const insumo = insumos.find(
-                (item) => Number(item.id) === Number(receta.insumoId)
-            );
+        const eventos = [EVENTO_INVENTARIO, 'storage', 'focus'];
 
-            return {
-                ...receta,
-                nombreProducto: producto?.nombre || 'Producto no encontrado',
-                nombreInsumo: insumo?.name || 'Insumo no encontrado',
-                unidad: insumo?.unit || receta.unidad || '',
-            };
-        });
-   }, [listaRecetas, productos, insumos]);
+        eventos.forEach(evento => window.addEventListener(evento, cargarDatos));
 
-    // Actualiza los campos del formulario.
-    function manejarCambio(evento) {
-        const { name, value } = evento.target;
+        return () => {
+            eventos.forEach(evento => window.removeEventListener(evento, cargarDatos));
+        };
+    }, [cargarDatos]);
 
-        setFormulario((actual) => ({
+    const productosElaborados = productos.filter(
+        producto => producto.tipo === 'elaborado'
+    );
+
+    const insumoSeleccionado = insumos.find(
+        insumo => String(insumo.id) === formulario.insumoId
+    );
+
+    const recetasFiltradas = listaRecetas.filter(receta =>
+        !filtroProducto || String(receta.productoId) === filtroProducto
+    );
+
+    const manejarCambio = ({ target }) => {
+        setFormulario(actual => ({
             ...actual,
-            [name]: value,
+            [target.name]: target.value,
         }));
 
         setError('');
         setMensaje('');
-    }
+    };
 
-    
-// Registra o actualiza un ingrediente de una receta.
-async function manejarSubmit(evento) {
-    evento.preventDefault();
+    const cancelarEdicion = () => {
+        setFormulario({ ...FORMULARIO_INICIAL });
+        setRecetaEditando(null);
+        setError('');
+    };
 
-    setError('');
-    setMensaje('');
+    // Valida las referencias, cantidades e ingredientes duplicados.
+    const manejarSubmit = async (event) => {
+        event.preventDefault();
+        setError('');
+        setMensaje('');
 
-    const productoId = Number(formulario.productoId);
-    const insumoId = Number(formulario.insumoId);
-    const cantidad = Number(formulario.cantidad);
-
-    // Comprueba que el producto y el insumo existan.
-    const productoSeleccionado = productos.find(
-        (item) => Number(item.id) === productoId
-    );
-
-    const insumoSeleccionado = insumos.find(
-        (item) => Number(item.id) === insumoId
-    );
-
-    if (!productoSeleccionado || !insumoSeleccionado) {
-        setError('Selecciona un producto y un insumo válidos.');
-        return;
-    }
-
-    // Valida la cantidad necesaria del ingrediente.
-    if (!Number.isFinite(cantidad) || cantidad < 0.001) {
-        setError('La cantidad mínima permitida es 0.001.');
-        return;
-    }
-
-    // Evita registrar dos veces el mismo ingrediente
-    // dentro de la receta de un producto.
-    const duplicado = listaRecetas.some(
-        (receta) =>
-            Number(receta.productoId) === productoId &&
-            Number(receta.insumoId) === insumoId &&
-            Number(receta.id) !== Number(recetaEditando)
-    );
-
-    if (duplicado) {
-        setError(
-            'Este insumo ya está registrado en la receta del producto.'
+        const producto = productosElaborados.find(
+            item => String(item.id) === formulario.productoId
         );
-        return;
-    }
 
-    setGuardando(true);
+        const cantidad = Number(formulario.cantidad);
 
-    try {
-        const datosReceta = {
-            productoId,
-            insumoId,
-            cantidad,
-            unidad: insumoSeleccionado.unit,
-        };
-
-        // Selecciona la operación según el estado del formulario.
-        if (recetaEditando !== null) {
-            await actualizarReceta(
-                recetaEditando,
-                datosReceta
-            );
-        } else {
-            await crearReceta(datosReceta);
+        if (!producto || !insumoSeleccionado) {
+            return setError('Selecciona un producto elaborado y un insumo válido.');
         }
 
-        // Consulta nuevamente las recetas registradas.
-        setListaRecetas(await listarRecetas());
+        if (!formulario.cantidad.trim() || !Number.isFinite(cantidad) || cantidad < 0.001) {
+            return setError('Ingresa una cantidad mayor o igual a 0.001.');
+        }
 
-        setFormulario(FORMULARIO_INICIAL);
-        setRecetaEditando(null);
-
-        setMensaje(
-            'El ingrediente de la receta se guardó correctamente.'
+        const duplicado = listaRecetas.some(receta =>
+            String(receta.productoId) === formulario.productoId &&
+            String(receta.insumoId) === formulario.insumoId &&
+            String(receta.id) !== String(recetaEditando)
         );
-    } catch (error) {
-        setError(
-            `No se pudo guardar la receta: ${error.message}`
-        );
-    } finally {
-        setGuardando(false);
-    }
-}
 
-    
+        if (duplicado) {
+            return setError('Este ingrediente ya pertenece a la receta.');
+        }
 
-    // Carga un ingrediente existente para modificarlo.
-    function editarReceta(receta) {
+        setGuardando(true);
+
+        try {
+            const datos = {
+                productoId: producto.id,
+                insumoId: insumoSeleccionado.id,
+                cantidad,
+                unidad: insumoSeleccionado.unit,
+            };
+
+            if (recetaEditando !== null) {
+                await actualizarReceta(recetaEditando, datos);
+            } else {
+                await crearReceta(datos);
+            }
+
+            setMensaje('Ingrediente guardado correctamente.');
+            cancelarEdicion();
+            await cargarDatos();
+        } catch (err) {
+            setError(err.message || 'No se pudo guardar el ingrediente.');
+        } finally {
+            setGuardando(false);
+        }
+    };
+
+    // Recupera los datos del ingrediente seleccionado.
+    const editarReceta = (receta) => {
+        setRecetaEditando(receta.id);
         setFormulario({
             productoId: String(receta.productoId),
             insumoId: String(receta.insumoId),
             cantidad: String(receta.cantidad),
         });
-
-        setRecetaEditando(receta.id);
         setError('');
         setMensaje('');
-    }
+    };
 
-    
-    // Elimina un ingrediente después de solicitar confirmación.
-    async function manejarEliminarReceta(id) {
-    const confirmar = window.confirm(
-        '¿Deseas eliminar este ingrediente de la receta?'
-    );
+    const manejarEliminarReceta = async (id) => {
+        if (!window.confirm('¿Deseas eliminar este ingrediente?')) return;
 
-    if (!confirmar) return;
+        setGuardando(true);
+        setError('');
+        setMensaje('');
 
-    setGuardando(true);
-    setError('');
-    setMensaje('');
+        try {
+            await eliminarReceta(id);
 
-    try {
-        await eliminarReceta(id);
+            if (recetaEditando === id) cancelarEdicion();
 
-        // Recupera las recetas actualizadas.
-        setListaRecetas(await listarRecetas());
-
-        if (recetaEditando === id) {
-            cancelarEdicion();
+            setMensaje('Ingrediente eliminado correctamente.');
+            await cargarDatos();
+        } catch (err) {
+            setError(err.message || 'No se pudo eliminar el ingrediente.');
+        } finally {
+            setGuardando(false);
         }
-
-        setMensaje(
-            'El ingrediente se eliminó correctamente.'
-        );
-    } catch (error) {
-        setError(
-            `No se pudo eliminar el ingrediente: ${error.message}`
-        );
-    } finally {
-        setGuardando(false);
-     }
-    }
-
-
-    // Limpia el formulario y cancela una edición.
-    function cancelarEdicion() {
-        setFormulario(FORMULARIO_INICIAL);
-        setRecetaEditando(null);
-        setError('');
-        setMensaje('');
-    }
-
-    // Muestra un indicador mientras se consultan los datos.
-    if (loading) {
-        return (
-        <div className="text-center my-4">
-            <Spinner color="primary" />
-            <p className="text-secondary mt-2">
-                Cargando datos de recetas...
-            </p>
-        </div>
-        );
-    }
-    
-    // Informa los errores de consulta sin recurrir a mocks.
-    if (errorCarga) {
-        return (
-        <Alert color="danger">
-            {errorCarga}
-        </Alert>
-        );
-    }
+    };
 
     return (
         <div>
-            {/* Encabezado de la sección. */}
-            <div className="mb-4">
-                <h4>Editor de recetas</h4>
-                <p className="text-muted">
-                    Asocia los insumos necesarios para preparar cada producto.
-                </p>
+            <div className="d-flex justify-content-between align-items-center mb-3">
+                <h4>Gestión de recetas</h4>
+                <Badge color={modoInventarioMock ? 'info' : 'primary'}>
+                    {modoInventarioMock ? 'Modo demostración' : 'Modo API real'}
+                </Badge>
             </div>
 
-            {/* Formulario para registrar o editar ingredientes. */}
-            <div className="card mb-4">
-                <div className="card-body">
-                    <h5 className="card-title">
-                        {recetaEditando !== null
-                            ? 'Editar ingrediente'
-                            : 'Agregar ingrediente a una receta'}
-                    </h5>
+            {mensaje && <Alert color="success">{mensaje}</Alert>}
+            {error && <Alert color="danger">{error}</Alert>}
 
-                    <Form onSubmit={manejarSubmit}>
-                        <FormGroup>
-                            <Label for="productoId">Producto</Label>
-                            <Input
-                                id="productoId"
-                                name="productoId"
-                                type="select"
-                                value={formulario.productoId}
-                                onChange={manejarCambio}
-                                required
-                            >
-                                <option value="">Selecciona un producto</option>
+            <Alert color="info">
+                Las recetas se asignan únicamente a productos elaborados.
+            </Alert>
 
-                                {productos.map((producto) => (
-                                    <option key={producto.id} value={producto.id}>
-                                        {producto.nombre}
-                                    </option>
-                                ))}
-                            </Input>
-                        </FormGroup>
-
-                        <FormGroup>
-                            <Label for="insumoId">Insumo</Label>
-                            <Input
-                                id="insumoId"
-                                name="insumoId"
-                                type="select"
-                                value={formulario.insumoId}
-                                onChange={manejarCambio}
-                                required
-                            >
-                                <option value="">Selecciona un insumo</option>
-
-                                {insumos.map((insumo) => (
-                                    <option key={insumo.id} value={insumo.id}>
-                                        {insumo.name} ({insumo.unit})
-                                    </option>
-                                ))}
-                            </Input>
-                        </FormGroup>
-
-                        <FormGroup>
-                            <Label for="cantidad">Cantidad necesaria</Label>
-                            <Input
-                                id="cantidad"
-                                name="cantidad"
-                                type="number"
-                                min="0.001"
-                                step="0.001"
-                                placeholder="Ej. 0.250"
-                                value={formulario.cantidad}
-                                onChange={manejarCambio}
-                                required
-                            />
-                            <small className="text-muted">
-                                La unidad se obtiene automáticamente del insumo seleccionado.
-                            </small>
-                        </FormGroup>
-
-                        {error && <Alert color="danger">{error}</Alert>}
-                        {mensaje && <Alert color="success">{mensaje}</Alert>}
-
-                        <div className="d-flex gap-2 flex-wrap">
-                            <Button
-                                color="primary"
-                                type="submit"
-                                disabled={guardando}
-                            >
-                                {guardando ? (
-                                    <Spinner size="sm" />
-                                ) : (
-                                    recetaEditando !== null
-                                        ? 'Guardar cambios'
-                                        : 'Agregar ingrediente'
-                                )}
-                            </Button>
-
-                            {recetaEditando !== null && (
-                                <Button
-                                    color="secondary"
-                                    type="button"
-                                    onClick={cancelarEdicion}
-                                >
-                                    Cancelar
-                                </Button>
-                            )}
-                        </div>
-                    </Form>
-                </div>
-            </div>
-
-            {/* Tabla que muestra todos los ingredientes registrados. */}
-            <div className="card">
-                <div className="card-body">
-                    <h5 className="card-title">Ingredientes registrados</h5>
-
-                    {recetasConDatos.length === 0 ? (
-                        <Alert color="info">
-                            Todavía no hay ingredientes registrados en las recetas.
+            {loading ? (
+                <div className="text-center py-4"><Spinner /></div>
+            ) : errorCarga ? (
+                <Alert color="danger">
+                    {errorCarga}
+                    <Button color="danger" outline size="sm" className="ms-2"
+                        onClick={cargarDatos}>Reintentar</Button>
+                </Alert>
+            ) : (
+                <>
+                    {!productosElaborados.length && (
+                        <Alert color="warning">
+                            No hay productos clasificados como elaborados.
                         </Alert>
-                    ) : (
-                        <div className="table-responsive">
-                            <Table striped hover responsive>
-                                <thead>
-                                    <tr>
-                                        <th>Producto</th>
-                                        <th>Insumo</th>
-                                        <th>Cantidad</th>
-                                        <th>Unidad</th>
-                                        <th>Acciones</th>
-                                    </tr>
-                                </thead>
-
-                                <tbody>
-                                    {recetasConDatos.map((receta) => (
-                                        <tr key={receta.id}>
-                                            <td>{receta.nombreProducto}</td>
-                                            <td>{receta.nombreInsumo}</td>
-                                            <td>{receta.cantidad}</td>
-                                            <td>{receta.unidad}</td>
-                                            <td>
-                                                <div className="d-flex gap-2">
-                                                    <Button
-                                                        color="warning"
-                                                        size="sm"
-                                                        onClick={() => editarReceta(receta)}
-                                                    >
-                                                        Editar
-                                                    </Button>
-
-                                                    <Button
-                                                        color="danger"
-                                                        size="sm"
-                                                       onClick={() => manejarEliminarReceta(receta.id)}
-                                                       disabled={guardando}
-                                                    >
-                                                        Eliminar
-                                                    </Button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </Table>
-                        </div>
                     )}
-                </div>
-            </div>
+
+                    {!insumos.length && (
+                        <Alert color="warning">
+                            Registra insumos antes de crear una receta.
+                        </Alert>
+                    )}
+
+                    <Card className="mb-4">
+                        <CardBody>
+                            <h5>{recetaEditando !== null
+                                ? 'Editar ingrediente' : 'Agregar ingrediente'}</h5>
+
+                            <Form onSubmit={manejarSubmit}>
+                                <div className="row">
+                                    <FormGroup className="col-md-6">
+                                        <Label for="receta-producto">Producto elaborado</Label>
+                                        <Input id="receta-producto" name="productoId" type="select"
+                                            value={formulario.productoId}
+                                            onChange={manejarCambio} disabled={guardando}>
+                                            <option value="">Selecciona un producto</option>
+                                            {productosElaborados.map(producto => (
+                                                <option key={producto.id} value={producto.id}>
+                                                    {producto.nombre}
+                                                    {producto.activo === false ? ' (Inactivo)' : ''}
+                                                </option>
+                                            ))}
+                                        </Input>
+                                    </FormGroup>
+
+                                    <FormGroup className="col-md-6">
+                                        <Label for="receta-insumo">Insumo</Label>
+                                        <Input id="receta-insumo" name="insumoId" type="select"
+                                            value={formulario.insumoId}
+                                            onChange={manejarCambio} disabled={guardando}>
+                                            <option value="">Selecciona un insumo</option>
+                                            {insumos.map(insumo => (
+                                                <option key={insumo.id} value={insumo.id}>
+                                                    {insumo.name}
+                                                </option>
+                                            ))}
+                                        </Input>
+                                    </FormGroup>
+
+                                    <FormGroup className="col-md-6">
+                                        <Label for="receta-cantidad">Cantidad por producto</Label>
+                                        <Input id="receta-cantidad" name="cantidad" type="number"
+                                            min="0.001" step="0.001" value={formulario.cantidad}
+                                            onChange={manejarCambio} disabled={guardando} />
+                                    </FormGroup>
+
+                                    <FormGroup className="col-md-6">
+                                        <Label for="receta-unidad">Unidad de medida</Label>
+                                        <Input id="receta-unidad"
+                                            value={insumoSeleccionado?.unit || ''}
+                                            placeholder="Selecciona un insumo" readOnly />
+                                    </FormGroup>
+                                </div>
+
+                                <div className="d-flex gap-2">
+                                    <Button color="primary" type="submit"
+                                        disabled={guardando || !productosElaborados.length || !insumos.length}>
+                                        {guardando ? 'Guardando...' : recetaEditando !== null
+                                            ? 'Guardar cambios' : 'Agregar ingrediente'}
+                                    </Button>
+
+                                    {recetaEditando !== null && (
+                                        <Button color="secondary" outline type="button"
+                                            onClick={cancelarEdicion} disabled={guardando}>
+                                            Cancelar
+                                        </Button>
+                                    )}
+                                </div>
+                            </Form>
+                        </CardBody>
+                    </Card>
+
+                    <h5>Ingredientes registrados</h5>
+
+                    <FormGroup>
+                        <Label for="filtro-receta">Filtrar por producto</Label>
+                        <Input id="filtro-receta" type="select" value={filtroProducto}
+                            onChange={e => setFiltroProducto(e.target.value)}>
+                            <option value="">Todos los productos</option>
+                            {productos.map(producto => (
+                                <option key={producto.id} value={producto.id}>
+                                    {producto.nombre}
+                                </option>
+                            ))}
+                        </Input>
+                    </FormGroup>
+
+                    {/* Relaciona los identificadores con los nombres del catálogo. */}
+                    <Table responsive hover striped className="align-middle">
+                        <thead>
+                            <tr>
+                                <th>Producto</th>
+                                <th>Insumo</th>
+                                <th>Cantidad</th>
+                                <th>Unidad</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {!recetasFiltradas.length && (
+                                <tr>
+                                    <td colSpan={5} className="text-center text-muted">
+                                        No hay ingredientes registrados.
+                                    </td>
+                                </tr>
+                            )}
+
+                            {recetasFiltradas.map(receta => {
+                                const producto = productos.find(
+                                    item => String(item.id) === String(receta.productoId)
+                                );
+
+                                const insumo = insumos.find(
+                                    item => String(item.id) === String(receta.insumoId)
+                                );
+
+                                return (
+                                    <tr key={receta.id}>
+                                        <td>{producto?.nombre || 'Producto no encontrado'}</td>
+                                        <td>{insumo?.name || 'Insumo no encontrado'}</td>
+                                        <td>{receta.cantidad}</td>
+                                        <td>{receta.unidad || insumo?.unit || 'Sin unidad'}</td>
+                                        <td>
+                                            <div className="d-flex gap-2">
+                                                <Button color="primary" outline size="sm"
+                                                    onClick={() => editarReceta(receta)}
+                                                    disabled={guardando}>
+                                                    Editar
+                                                </Button>
+                                                <Button color="danger" outline size="sm"
+                                                    onClick={() => manejarEliminarReceta(receta.id)}
+                                                    disabled={guardando}>
+                                                    Eliminar
+                                                </Button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </Table>
+                </>
+            )}
         </div>
     );
 }
-

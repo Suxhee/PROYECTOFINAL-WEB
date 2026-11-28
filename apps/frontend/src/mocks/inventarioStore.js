@@ -3,24 +3,29 @@ import { insumos } from './insumos.js';
 import { productos } from './productos.js';
 import { recetas } from './recetas.js';
 
-// Define las colecciones utilizadas por el módulo de inventario.
-// Conserva las claves anteriores para mantener los datos registrados.
+// Identifica el catálogo base para evitar reutilizar recetas
+// asociadas a productos de un catálogo diferente.
+const versionCatalogo = encodeURIComponent(JSON.stringify(
+    productos.map(({ id, nombre }) => [id, nombre])
+));
+
+// Claves independientes para los datos de demostración.
 const COLECCIONES = {
     insumos: {
-        clave: 'origenes_inventario_insumos',
+        clave: 'origenes_inventario_insumos_v2',
         iniciales: insumos,
     },
     productos: {
-        clave: 'origenes_inventario_productos',
+        clave: `origenes_inventario_productos_v2_${versionCatalogo}`,
         iniciales: productos,
     },
     recetas: {
-        clave: 'origenes_inventario_recetas',
+        clave: `origenes_inventario_recetas_v2_${versionCatalogo}`,
         iniciales: recetas,
     },
 };
 
-// Recupera los registros guardados en el navegador.
+// Consulta los registros guardados o devuelve los datos iniciales.
 export function obtenerColeccion(nombre) {
     const coleccion = COLECCIONES[nombre];
 
@@ -30,7 +35,6 @@ export function obtenerColeccion(nombre) {
 
     const guardados = localStorage.getItem(coleccion.clave);
 
-    // Utiliza los datos iniciales si todavía no existen registros guardados.
     if (guardados === null) {
         return structuredClone(coleccion.iniciales);
     }
@@ -38,15 +42,13 @@ export function obtenerColeccion(nombre) {
     const datos = JSON.parse(guardados);
 
     if (!Array.isArray(datos)) {
-        throw new Error(
-            `Los datos almacenados de ${nombre} no son válidos.`
-        );
+        throw new Error(`Los datos de ${nombre} no son válidos.`);
     }
 
     return datos;
 }
 
-// Guarda los registros actualizados de una colección.
+// Guarda una colección en el almacenamiento del navegador.
 export function guardarColeccion(nombre, datos) {
     const coleccion = COLECCIONES[nombre];
 
@@ -54,54 +56,95 @@ export function guardarColeccion(nombre, datos) {
         throw new Error('No se puede guardar la colección.');
     }
 
-    localStorage.setItem(
-        coleccion.clave,
-        JSON.stringify(datos)
-    );
+    localStorage.setItem(coleccion.clave, JSON.stringify(datos));
 }
 
-// Registra un elemento nuevo con un identificador único.
+// Compara identificadores numéricos o de texto.
+const mismoId = (a, b) => String(a) === String(b);
+
+// Valida las relaciones antes de guardar un registro.
+function validarRegistro(nombre, datos, id = null) {
+    if (nombre === 'productos' && datos.tipo === 'empacado') {
+        const tieneRecetas = obtenerColeccion('recetas').some(
+            receta => mismoId(receta.productoId, id)
+        );
+
+        if (tieneRecetas) {
+            throw new Error(
+                'Elimina los ingredientes de la receta antes de cambiar el tipo del producto.'
+            );
+        }
+    }
+
+    if (nombre === 'recetas') {
+        const producto = obtenerColeccion('productos').find(
+            item => mismoId(item.id, datos.productoId)
+        );
+
+        const insumo = obtenerColeccion('insumos').find(
+            item => mismoId(item.id, datos.insumoId)
+        );
+
+        if (!producto || producto.tipo !== 'elaborado') {
+            throw new Error('Selecciona un producto elaborado válido.');
+        }
+
+        if (!insumo) {
+            throw new Error('El insumo seleccionado no existe.');
+        }
+
+        const cantidad = Number(datos.cantidad);
+
+        if (!Number.isFinite(cantidad) || cantidad < 0.001) {
+            throw new Error('La cantidad del ingrediente no es válida.');
+        }
+
+        const duplicado = obtenerColeccion('recetas').some(receta =>
+            mismoId(receta.productoId, datos.productoId) &&
+            mismoId(receta.insumoId, datos.insumoId) &&
+            !mismoId(receta.id, id)
+        );
+
+        if (duplicado) {
+            throw new Error('Este ingrediente ya pertenece a la receta.');
+        }
+    }
+}
+
+// Registra un elemento con un identificador único.
 export function crearRegistro(nombre, datos) {
     const registros = obtenerColeccion(nombre);
 
+    validarRegistro(nombre, datos);
+
     let id = Date.now();
 
-    while (registros.some((item) => Number(item.id) === id)) {
+    while (registros.some(item => mismoId(item.id, id))) {
         id++;
     }
 
-    const nuevo = {
-        ...datos,
-        id,
-    };
+    const nuevo = { ...datos, id };
 
     guardarColeccion(nombre, [...registros, nuevo]);
 
     return nuevo;
 }
 
-// Actualiza un registro conservando sus propiedades existentes.
+// Actualiza un registro conservando su identificador original.
 export function actualizarRegistro(nombre, id, datos) {
     const registros = obtenerColeccion(nombre);
-
-    const existente = registros.find(
-        (item) => Number(item.id) === Number(id)
-    );
+    const existente = registros.find(item => mismoId(item.id, id));
 
     if (!existente) {
         throw new Error('El registro que deseas actualizar no existe.');
     }
 
-    const actualizado = {
-        ...existente,
-        ...datos,
-        id: existente.id,
-    };
+    const actualizado = { ...existente, ...datos, id: existente.id };
 
-    const nuevos = registros.map((item) =>
-        Number(item.id) === Number(id)
-            ? actualizado
-            : item
+    validarRegistro(nombre, actualizado, id);
+
+    const nuevos = registros.map(item =>
+        mismoId(item.id, id) ? actualizado : item
     );
 
     guardarColeccion(nombre, nuevos);
@@ -109,59 +152,36 @@ export function actualizarRegistro(nombre, id, datos) {
     return actualizado;
 }
 
-
-// Elimina un registro sin dejar referencias inválidas en las recetas.
+// Elimina registros protegiendo las relaciones con las recetas.
 export function eliminarRegistro(nombre, id) {
     const registros = obtenerColeccion(nombre);
 
-    // Comprueba que el registro exista antes de eliminarlo.
-    const existe = registros.some(
-        (item) => Number(item.id) === Number(id)
-    );
-
-    if (!existe) {
-        throw new Error(
-            'El registro que deseas eliminar no existe.'
-        );
+    if (!registros.some(item => mismoId(item.id, id))) {
+        throw new Error('El registro que deseas eliminar no existe.');
     }
 
-    // Protege los insumos utilizados en alguna receta.
     if (nombre === 'insumos') {
-        const recetas = obtenerColeccion('recetas');
-
-        const tieneRecetas = recetas.some(
-            (receta) =>
-                Number(receta.insumoId) === Number(id)
+        const asociado = obtenerColeccion('recetas').some(
+            receta => mismoId(receta.insumoId, id)
         );
 
-        if (tieneRecetas) {
-            throw new Error(
-                'No puedes eliminar este insumo porque está asociado a una receta.'
-            );
+        if (asociado) {
+            throw new Error('No puedes eliminar un insumo asociado a una receta.');
         }
     }
 
-    // Protege los productos que tienen ingredientes registrados.
     if (nombre === 'productos') {
-        const recetas = obtenerColeccion('recetas');
-
-        const tieneRecetas = recetas.some(
-            (receta) =>
-                Number(receta.productoId) === Number(id)
+        const asociado = obtenerColeccion('recetas').some(
+            receta => mismoId(receta.productoId, id)
         );
 
-        if (tieneRecetas) {
-            throw new Error(
-                'No puedes eliminar este producto porque tiene una receta asociada.'
-            );
+        if (asociado) {
+            throw new Error('No puedes eliminar un producto que tiene una receta.');
         }
     }
 
-    // Elimina el registro únicamente si no existen dependencias.
-    const nuevos = registros.filter(
-        (item) => Number(item.id) !== Number(id)
+    guardarColeccion(
+        nombre,
+        registros.filter(item => !mismoId(item.id, id))
     );
-
-    guardarColeccion(nombre, nuevos);
 }
-
