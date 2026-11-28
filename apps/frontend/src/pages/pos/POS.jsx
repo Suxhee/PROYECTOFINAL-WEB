@@ -1,6 +1,9 @@
-
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { Alert } from 'reactstrap';
+
+import useCajaEstado from '../../hooks/useCajaEstado.js';
+import { registrarVentaCajaSimulada } from '../../api/caja.js';
+import { modoDemostracion } from '../../api/mode.js';
 
 import ProductGrid from './components/ProductGrid.jsx';
 import Cart from './components/Cart.jsx';
@@ -13,7 +16,6 @@ import {
   insumosPOS,
   recetasPOS,
   empacadosPOS,
-  cajaPOS
 } from '../../mocks/pos.js';
 
 import { calcularTotales } from '../../utils/impuestos.js';
@@ -23,7 +25,6 @@ import {
   validarCarrito,
   obtenerAlternativas,
   descontarExistencias,
-  validarCaja
 } from '../../utils/validaciones.js';
 
 import './pos.css';
@@ -31,6 +32,21 @@ import './pos.css';
 
 
 export default function POS() {
+
+  // consultar el estado compartido de caja
+  const {
+  caja,
+  abierta,
+  cargando,
+  error,
+  refrescar
+  } = useCajaEstado();
+
+  // guardar el turno en el que se inicia el cobro
+  const turnoCobro = useRef(null);
+
+  // evitar que una venta se registre dos veces
+  const bloqueoVenta = useRef(false);
 
   // guardar los productos del pedido
   const [carrito, setCarrito] = useState([]);
@@ -66,8 +82,7 @@ export default function POS() {
 
   // calcular la disponibilidad con las existencias actuales
   const catalogo =
-    import.meta.env.VITE_USE_MOCK === 'true'
-
+    modoDemostracion
       ? productos.map(producto => ({
 
           ...producto,
@@ -105,6 +120,7 @@ export default function POS() {
 
   // agregar un producto validando las existencias
   const agregarProducto = (producto) => {
+    if (bloqueoVenta.current) return;
 
     setMensaje('');
 
@@ -183,6 +199,7 @@ export default function POS() {
 
   // disminuir la cantidad de un producto
   const disminuirCantidad = (productoId) => {
+    if (bloqueoVenta.current) return;
 
     setCarrito(carritoActual =>
       carritoActual
@@ -208,6 +225,7 @@ export default function POS() {
 
   // eliminar un producto del pedido
   const eliminarProducto = (productoId) => {
+    if (bloqueoVenta.current) return;
 
     setCarrito(carritoActual =>
       carritoActual.filter(
@@ -222,6 +240,7 @@ export default function POS() {
 
   // eliminar todos los productos del pedido
   const vaciarCarrito = () => {
+    if (bloqueoVenta.current) return;
 
     setCarrito([]);
 
@@ -232,6 +251,7 @@ export default function POS() {
 
   // abrir o cerrar el modal de pago
   const toggleModalPago = () => {
+    if (bloqueoVenta.current) return;
     setModalPago(estadoActual => !estadoActual);
   };
 
@@ -240,80 +260,112 @@ export default function POS() {
     setModalRecibo(false);
   };
 
+  // comprobar el estado actual de caja
+  const validarTurno = () => {
+
+  if (cargando) {
+    return 'Consultando el estado de caja.';
+  }
+
+  if (error) {
+    return error;
+  }
+
+  if (abierta !== true || caja?.id == null) {
+    return 'Debes tener una caja abierta para realizar ventas.';
+  }
+
+  return '';
+
+  };
+
+  
   // validar el pedido antes de iniciar el cobro
   const iniciarCobro = () => {
 
-    if (carrito.length === 0 || total <= 0) {
-      return;
+    if (
+    bloqueoVenta.current ||
+    carrito.length === 0 ||
+    total <= 0
+    ) {
+    return;
     }
 
     // comprobar que la caja este abierta
-    const resultadoCaja = validarCaja(cajaPOS);
+    const mensajeCaja = validarTurno();
 
-    if (!resultadoCaja.valido) {
+    if (mensajeCaja) {
 
-      cerrarAlertaStock();
-      setMensaje(resultadoCaja.mensaje);
+    cerrarAlertaStock();
+    setMensaje(mensajeCaja);
 
-      return;
+    return;
 
     }
 
     // comprobar las existencias del pedido
     const resultado = validarCarrito(
-      carrito,
-      insumos,
-      recetasPOS,
-      empacados
+    carrito,
+    insumos,
+    recetasPOS,
+    empacados
     );
 
     if (!resultado.valido) {
 
-      cerrarAlertaStock();
-      setMensaje(resultado.errores.join(' '));
+    cerrarAlertaStock();
+    setMensaje(resultado.errores.join(' '));
 
-      return;
+    return;
 
     }
 
-    setMensaje('');
-    setVentaConfirmada(null);
-    cerrarAlertaStock();
+  setMensaje('');
+  setVentaConfirmada(null);
+  cerrarAlertaStock();
 
-    setModalPago(true);
+  // guardar el turno actual
+  turnoCobro.current = caja.id;
+
+  setModalPago(true);
 
   };
 
   // recibir los datos del pago
-  const confirmarVenta = (datosPago) => {
+  const confirmarVenta = async (datosPago) => {
 
-    if (carrito.length === 0 || total <= 0) {
+    if (
+      !modalPago ||
+      bloqueoVenta.current ||
+      carrito.length === 0 ||
+      total <= 0
+    ) {
       return;
     }
 
     // comprobar que estamos usando datos simulados
-    if (import.meta.env.VITE_USE_MOCK !== 'true') {
-
+    if (!modoDemostracion) {
       setModalPago(false);
-
       setMensaje(
         'El registro de ventas todavía no está conectado.'
       );
-
       return;
-
     }
 
     // comprobar nuevamente que la caja este abierta
-    const resultadoCaja = validarCaja(cajaPOS);
+    const mensajeCaja = validarTurno();
 
-    if (!resultadoCaja.valido) {
-
+    if (mensajeCaja) {
       setModalPago(false);
-      setMensaje(resultadoCaja.mensaje);
-
+      setMensaje(mensajeCaja);
       return;
+    }
 
+    // comprobar que el turno no haya cambiado
+    if (turnoCobro.current !== caja.id) {
+      setModalPago(false);
+      setMensaje('El turno cambió. Vuelve a iniciar el cobro.');
+      return;
     }
 
     // validar y calcular el descuento de existencias
@@ -326,12 +378,9 @@ export default function POS() {
 
     // detener la venta si no hay suficientes existencias
     if (!resultado.valido) {
-
       setModalPago(false);
       setMensaje(resultado.errores.join(' '));
-
       return;
-
     }
 
     // preparar la informacion de la venta
@@ -339,7 +388,7 @@ export default function POS() {
 
       correlativo: String(correlativo).padStart(6, '0'),
 
-      cajaId: cajaPOS.id,
+      cajaId: turnoCobro.current,
 
       fecha: new Date().toISOString(),
 
@@ -354,6 +403,31 @@ export default function POS() {
       pago: datosPago
 
     };
+
+    // evitar confirmaciones duplicadas
+    bloqueoVenta.current = true;
+
+    // registrar el ingreso en caja
+    try {
+
+      await registrarVentaCajaSimulada({
+        turnoId: venta.cajaId,
+        total: venta.total,
+        metodoPago: datosPago.metodoPago
+      });
+
+    } catch (err) {
+
+      setMensaje(
+        err.message || 'No se pudo registrar el ingreso en caja.'
+      );
+
+      setModalPago(false);
+      void refrescar();
+
+      return;
+
+    }
 
     // actualizar las existencias despues de vender
     setInsumos(resultado.insumos);
@@ -383,13 +457,11 @@ export default function POS() {
     // guardar la venta confirmada
     setVentaConfirmada(venta);
 
-    // aumentar el numero de la siguiente venta
+    // aumentar el correlativo
     setCorrelativo(numeroActual => numeroActual + 1);
 
-    // cerrar el formulario de pago
+    // cerrar el formulario y limpiar el pedido
     setModalPago(false);
-
-    // limpiar el pedido
     setCarrito([]);
 
     cerrarAlertaStock();
@@ -399,6 +471,9 @@ export default function POS() {
 
   // abrir el recibo al cerrar el formulario de pago
   const mostrarRecibo = () => {
+
+    bloqueoVenta.current = false;
+    turnoCobro.current = null;
 
     if (ventaConfirmada) {
       setModalRecibo(true);
