@@ -23,5 +23,21 @@ permite previsualizar ese build.
 | `VITE_USE_MOCK` | Habilita datos de demostración en módulos que los implementen | `true` |
 
 Las variables `VITE_*` se publican en el bundle del navegador: no guardar
-secretos en ellas. Los mocks de cada módulo se muestran solo si
-`VITE_USE_MOCK=true`. Al desactivarlo, integra los endpoints mediante `src/api/`.
+secretos en ellas. En Caja y RRHH, `VITE_USE_MOCK=true` activa los datos
+simulados y `VITE_USE_MOCK=false` activa las peticiones HTTP mediante `src/api/`.
+Los errores HTTP no activan automáticamente los mocks.
+
+## Probar Caja y RRHH sin backend
+
+Desde la raíz, después de `npm install` y de copiar `apps/frontend/.env.example`
+a `apps/frontend/.env`, ejecutar:
+
+```sh
+npm run dev --workspace=origenes-sv-frontend
+npm test --workspace=origenes-sv-frontend
+```
+
+Las pruebas automatizadas pueden ejecutarse en otra terminal sin iniciar el
+servidor de desarrollo. El modo de demostración utiliza `VITE_USE_MOCK=true`.
+El modo real requiere que el backend implemente los endpoints del contrato.
+Consultar `docs/caja-rrhh.md` y `docs/api.md`.
