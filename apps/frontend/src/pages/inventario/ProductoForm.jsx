@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Form, FormGroup, Input, Label } from 'reactstrap';
+import { Alert, Button, Form, FormGroup, Input, Label, Row, Col } from 'reactstrap';
 import { modoInventarioMock } from '../../api/inventario.js';
 
 const CATEGORIAS = [
@@ -100,47 +100,59 @@ export default function ProductoForm({
 
     return (
         <Form onSubmit={manejarSubmit}>
-            <h5>{producto ? 'Editar producto' : 'Registrar producto'}</h5>
+            <h3 className="mb-3">{producto ? 'Editar producto' : 'Nuevo producto'}</h3>
 
             {error && <Alert color="danger">{error}</Alert>}
 
-            <FormGroup>
-                <Label for="nombreProducto">Nombre</Label>
-                <Input id="nombreProducto" name="nombre"
-                    value={formulario.nombre} onChange={cambiarCampo}
-                    required disabled={loading} />
-            </FormGroup>
+            {/* Campos adaptables al ancho de pantalla. */}
+            <Row>
+                <Col xs={12} md={12}>
+                    <FormGroup>
+                        <Label for="nombreProducto">Nombre</Label>
+                        <Input id="nombreProducto" name="nombre"
+                            value={formulario.nombre} onChange={cambiarCampo}
+                            required disabled={loading} />
+                    </FormGroup>
+                </Col>
 
-            <FormGroup>
-                <Label for="precioProducto">Precio ($)</Label>
-                <Input id="precioProducto" name="precio" type="number"
-                    min="0" step="0.01" value={formulario.precio}
-                    onChange={cambiarCampo} required disabled={loading} />
-            </FormGroup>
+                <Col xs={12} md={6}>
+                    <FormGroup>
+                        <Label for="precioProducto">Precio ($)</Label>
+                        <Input id="precioProducto" name="precio" type="number"
+                            min="0" step="0.01" value={formulario.precio}
+                            onChange={cambiarCampo} required disabled={loading} />
+                    </FormGroup>
+                </Col>
 
-            <FormGroup>
-                <Label for="categoriaProducto">Categoría</Label>
-                <Input id="categoriaProducto" name="categoria" type="select"
-                    value={formulario.categoria} onChange={cambiarCampo}
-                    required disabled={loading}>
-                    <option value="">Seleccionar categoría</option>
-                    {CATEGORIAS.map(categoria => (
-                        <option key={categoria} value={categoria}>
-                            {categoria}
-                        </option>
-                    ))}
-                </Input>
-            </FormGroup>
+                <Col xs={12} md={6}>
+                    <FormGroup>
+                        <Label for="categoriaProducto">Categoría</Label>
+                        <Input id="categoriaProducto" name="categoria" type="select"
+                            value={formulario.categoria} onChange={cambiarCampo}
+                            required disabled={loading}>
+                            <option value="">Seleccionar categoría</option>
+                            {CATEGORIAS.map(categoria => (
+                                <option key={categoria} value={categoria}>
+                                    {categoria}
+                                </option>
+                            ))}
+                        </Input>
+                    </FormGroup>
+                </Col>
 
-            <FormGroup>
-                <Label for="tipoProducto">Tipo de producto</Label>
-                <Input id="tipoProducto" name="tipo" type="select"
-                    value={formulario.tipo} onChange={cambiarCampo}
-                    disabled={loading}>
-                    <option value="elaborado">Elaborado</option>
-                    <option value="empacado">Empacado</option>
-                </Input>
-            </FormGroup>
+                <Col xs={12} md={6}>
+                    <FormGroup>
+                        <Label for="tipoProducto">Tipo de producto</Label>
+                        <Input id="tipoProducto" name="tipo" type="select"
+                            value={formulario.tipo} onChange={cambiarCampo}
+                            disabled={loading}>
+                            <option value="elaborado">Elaborado</option>
+                            <option value="empacado">Empacado</option>
+                        </Input>
+                    </FormGroup>
+                </Col>
+
+            </Row>
 
             {formulario.tipo === 'empacado' && modoInventarioMock && (
                 <FormGroup>
@@ -170,12 +182,12 @@ export default function ProductoForm({
                 <Label for="estadoProducto" check>Producto activo</Label>
             </FormGroup>
 
-            <div className="d-flex gap-2 mt-3">
+            <div className="d-flex flex-wrap justify-content-end gap-2 mt-3">
                 <Button color="primary" type="submit" disabled={loading}>
                     {loading ? 'Guardando...' : 'Guardar'}
                 </Button>
 
-                <Button color="secondary" type="button"
+                <Button color="secondary" outline type="button"
                     onClick={onCancel} disabled={loading}>
                     Cancelar
                 </Button>

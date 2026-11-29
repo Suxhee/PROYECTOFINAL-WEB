@@ -1,0 +1,402 @@
+
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500&display=swap');
+
+/* Identidad visual de Orígenes SV */
+.inventario-page {
+    --font-heading: 'Fraunces', serif;
+    --font-body: 'DM Sans', sans-serif;
+
+    --color-primary: #302B28;
+    --color-secondary: #E39184;
+    --color-accent: #D07E57;
+    --color-ochre: #A86D2D;
+    --color-background: #F6EEE3;
+    --color-surface: #FFFFFF;
+    --color-text: #302B28;
+    --color-text-muted: #716761;
+    --color-border: #E5D9CE;
+    --color-success: #52734D;
+    --color-warning: #A86D2D;
+    --color-danger: #B54040;
+
+    min-height: 85vh;
+    padding: 24px;
+    background: var(--color-background);
+    color: var(--color-text);
+    font-family: var(--font-body);
+    font-size: 14px;
+}
+
+/* Encabezados y jerarquía tipográfica */
+.inventario-page h1,
+.inventario-page h2,
+.inventario-page h3,
+.inventario-page h4,
+.inventario-page h5,
+.inventario-page h6 {
+    font-family: var(--font-heading);
+    color: var(--color-text);
+    font-weight: 600;
+}
+
+.inventario-page h1 {
+    font-size: 32px;
+    font-weight: 700;
+}
+
+.inventario-page h2,
+.inventario-page h3 {
+    font-size: 24px;
+}
+
+.inventario-page h4,
+.inventario-page h5,
+.inventario-page h6 {
+    font-size: 22px;
+}
+
+.inventario-header {
+    margin-bottom: 20px;
+}
+
+.inventario-eyebrow {
+    margin-bottom: 12px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+}
+
+.inventario-description {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 14px;
+}
+
+.inventario-page .text-secondary,
+.inventario-page .text-muted {
+    color: var(--color-text-muted) !important;
+}
+
+.inventario-page small {
+    font-size: 13px;
+}
+
+/* Aviso del modo demostración */
+.inventario-demo {
+    padding: 12px 16px;
+    margin-bottom: 20px;
+    background: #EADBC5;
+    border-left: 3px solid var(--color-ochre);
+    border-radius: 5px;
+    font-size: 13px;
+}
+
+/* Indicadores generales del inventario */
+.inventario-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.inventario-stat {
+    padding: 18px;
+    border: 1px solid var(--color-border);
+    border-radius: 9px;
+    background: var(--color-surface);
+}
+
+.inventario-stat--coral {
+    background: var(--color-secondary);
+    border-color: var(--color-secondary);
+}
+
+.inventario-stat--dark {
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    color: var(--color-surface);
+}
+
+.inventario-stat-label {
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.inventario-stat-value {
+    margin: 6px 0;
+    font-family: var(--font-body);
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.inventario-stat-description {
+    font-size: 12px;
+    opacity: 0.85;
+}
+
+/* Navegación interna */
+.inventario-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 6px;
+    margin-bottom: 20px;
+    background: #E8DCCD;
+    border-radius: 8px;
+}
+
+.inventario-page .inventario-nav .btn {
+    padding: 9px 16px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--color-text);
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.inventario-page .inventario-nav .btn:hover {
+    background: var(--color-background);
+}
+
+.inventario-page .inventario-nav .btn.active {
+    background: var(--color-primary);
+    color: var(--color-surface);
+    font-weight: 600;
+}
+
+/* Tarjetas y contenedores */
+.inventario-page .card {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    box-shadow: none;
+}
+
+.inventario-page .card-body {
+    padding: 20px;
+}
+
+/* Botones y acciones */
+.inventario-page .btn {
+    font-family: var(--font-body);
+    font-size: 14px;
+    font-weight: 600;
+    border-radius: 5px;
+}
+
+.inventario-page .btn-primary {
+    --bs-btn-color: #FFFFFF;
+    --bs-btn-bg: var(--color-primary);
+    --bs-btn-border-color: var(--color-primary);
+    --bs-btn-hover-color: #FFFFFF;
+    --bs-btn-hover-bg: #49413C;
+    --bs-btn-hover-border-color: #49413C;
+    --bs-btn-active-bg: #49413C;
+    --bs-btn-active-border-color: #49413C;
+    --bs-btn-disabled-bg: var(--color-primary);
+    --bs-btn-disabled-border-color: var(--color-primary);
+}
+
+.inventario-page .btn-secondary,
+.inventario-page .btn-outline-primary {
+    --bs-btn-color: var(--color-text);
+    --bs-btn-bg: var(--color-secondary);
+    --bs-btn-border-color: var(--color-secondary);
+    --bs-btn-hover-color: var(--color-text);
+    --bs-btn-hover-bg: #D98174;
+    --bs-btn-hover-border-color: #D98174;
+    --bs-btn-active-color: var(--color-text);
+    --bs-btn-active-bg: #D98174;
+    --bs-btn-active-border-color: #D98174;
+}
+
+.inventario-page .btn-outline-secondary {
+    --bs-btn-color: var(--color-text);
+    --bs-btn-border-color: var(--color-border);
+    --bs-btn-hover-color: var(--color-text);
+    --bs-btn-hover-bg: var(--color-background);
+    --bs-btn-hover-border-color: var(--color-accent);
+}
+
+.inventario-page .btn-outline-danger {
+    --bs-btn-color: var(--color-danger);
+    --bs-btn-border-color: var(--color-danger);
+    --bs-btn-hover-color: #FFFFFF;
+    --bs-btn-hover-bg: var(--color-danger);
+    --bs-btn-hover-border-color: var(--color-danger);
+}
+
+/* Formularios y campos de búsqueda */
+.inventario-page .form-control,
+.inventario-page .form-select {
+    min-height: 38px;
+    border: 1px solid #D5CDC4;
+    border-radius: 5px;
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    font-family: var(--font-body);
+    font-size: 14px;
+}
+
+.inventario-page .form-control:focus,
+.inventario-page .form-select:focus {
+    border-color: var(--color-ochre);
+    box-shadow: 0 0 0 3px rgba(168, 109, 45, 0.12);
+}
+
+.inventario-page .form-control::placeholder {
+    color: var(--color-text-muted);
+    opacity: 0.8;
+}
+
+.inventario-page .form-label {
+    font-size: 13px;
+    font-weight: 500;
+}
+
+/* Tablas de registros */
+.inventario-page .table {
+    --bs-table-color: var(--color-text);
+    --bs-table-bg: var(--color-surface);
+    --bs-table-border-color: var(--color-border);
+    --bs-table-striped-bg: #FBF8F4;
+    --bs-table-hover-bg: #FAF5EF;
+
+    font-size: 14px;
+    vertical-align: middle;
+}
+
+.inventario-page .table thead th {
+    background: var(--color-background);
+    color: var(--color-text);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 12px;
+    white-space: nowrap;
+}
+
+.inventario-page .table tbody td {
+    padding: 12px;
+    vertical-align: middle;
+}
+
+/* Etiquetas de estado */
+.inventario-page .badge {
+    padding: 6px 10px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.inventario-page .badge.bg-success {
+    background: #E4EDDF !important;
+    color: var(--color-success) !important;
+}
+
+.inventario-page .badge.bg-warning {
+    background: #F2E4CD !important;
+    color: #80501F !important;
+}
+
+.inventario-page .badge.bg-danger {
+    background: #F6DEDA !important;
+    color: var(--color-danger) !important;
+}
+
+.inventario-page .badge.bg-secondary {
+    background: #E8DCCD !important;
+    color: var(--color-text) !important;
+}
+
+.inventario-page .badge.bg-info,
+.inventario-page .badge.bg-primary {
+    background: #F5D9D2 !important;
+    color: var(--color-text) !important;
+}
+
+/* Mensajes y alertas */
+.inventario-page .alert {
+    border: 0;
+    border-left: 3px solid;
+    border-radius: 5px;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.inventario-page .alert-info,
+.inventario-page .alert-warning {
+    background: #EADBC5;
+    border-left-color: var(--color-ochre);
+    color: var(--color-text);
+}
+
+.inventario-page .alert-success {
+    background: #E4EDDF;
+    border-left-color: var(--color-success);
+    color: var(--color-success);
+}
+
+.inventario-page .alert-danger {
+    background: #F6DEDA;
+    border-left-color: var(--color-danger);
+    color: var(--color-danger);
+}
+
+/* Estados vacíos */
+.inventario-empty {
+    padding: 32px 16px;
+    border: 1px dashed #CFC3B7;
+    border-radius: 8px;
+    text-align: center;
+    color: var(--color-text-muted);
+}
+
+/* Accesibilidad y adaptación a pantallas pequeñas */
+.inventario-page .btn:focus-visible {
+    outline: 2px solid var(--color-ochre);
+    outline-offset: 3px;
+}
+
+@media (max-width: 768px) {
+    .inventario-page {
+        padding: 16px;
+    }
+
+    .inventario-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .inventario-stat:last-child {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 576px) {
+    .inventario-page {
+        padding: 12px;
+    }
+
+    .inventario-page h1 {
+        font-size: 30px;
+    }
+
+    .inventario-page h2,
+    .inventario-page h3 {
+        font-size: 22px;
+    }
+
+    .inventario-stats {
+        grid-template-columns: 1fr;
+    }
+
+    .inventario-nav .btn {
+        flex: 1 1 calc(50% - 6px);
+    }
+
+    .inventario-page .card-body {
+        padding: 14px;
+    }
+}
