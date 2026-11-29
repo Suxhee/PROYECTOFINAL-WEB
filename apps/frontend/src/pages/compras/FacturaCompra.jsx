@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Row, Col, Button, Table, Input } from "reactstrap";
+import { Row, Col, Button, Input, Label } from "reactstrap";
 import { modoDemostracion } from "../../api/mode.js";
 
 import FormField from "../../components/ui/FormField.jsx";
@@ -371,7 +371,7 @@ export default function FacturaCompra() {
     <section>
       <h2 className="h4 mb-3">Registro de compra</h2>
 
-      <form onSubmit={manejarEnvio} noValidate>
+      <form onSubmit={manejarEnvio} noValidate aria-busy={guardando}>
         {inventario.error && (
           <AlertMessage color="danger">
             No se pudo consultar el inventario: {inventario.error}
@@ -425,7 +425,7 @@ export default function FacturaCompra() {
               required
             >
               <option value="factura">Factura</option>
-              <option value="ccf">Comprobante de Crédito Fiscal</option>
+              <option value="ccf">Crédito Fiscal (CCF)</option>
             </FormField>
           </Col>
 
@@ -516,7 +516,7 @@ export default function FacturaCompra() {
             </Col>
           )}
         </Row>
-        <div className="d-flex justify-content-between align-items-center mt-4 mb-3">
+        <div className="compras-barra mt-4 mb-3">
           <h3 className="h5 mb-0">Detalle de compra</h3>
 
           <Button
@@ -530,25 +530,16 @@ export default function FacturaCompra() {
           </Button>
         </div>
 
-        <Table responsive bordered hover>
-          <thead>
-            <tr>
-              <th>Insumo</th>
-              <th>Paquetes</th>
-              <th>Cantidad por paquete (unidad del insumo)</th>
-              <th>Costo por paquete</th>
-              <th>Subtotal</th>
-              <th>Acción</th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {detalles.map((detalle) => (
-              <tr key={detalle.id}>
-                <td>
+        <div className="compras-partidas">
+          {detalles.map((detalle, indice) => (
+            <fieldset key={detalle.id} className="compras-partida">
+              <legend>Insumo {indice + 1}</legend>
+              <div className="compras-partida-campos">
+                <div>
+                  <Label for={`compra-insumo-${detalle.id}`}>Insumo</Label>
                   <Input
                     type="select"
-                    aria-label="Insumo"
+                    id={`compra-insumo-${detalle.id}`}
                     value={detalle.insumoId}
                     onChange={(event) =>
                       actualizarDetalle(
@@ -574,12 +565,13 @@ export default function FacturaCompra() {
                       </option>
                     ))}
                   </Input>
-                </td>
+                </div>
 
-                <td>
+                <div>
+                  <Label for={`compra-paquetes-${detalle.id}`}>Paquetes</Label>
                   <Input
                     type="number"
-                    aria-label="Cantidad de paquetes"
+                    id={`compra-paquetes-${detalle.id}`}
                     min="1"
                     step="1"
                     value={detalle.cantidadPaquete}
@@ -591,12 +583,13 @@ export default function FacturaCompra() {
                       )
                     }
                   />
-                </td>
+                </div>
 
-                <td>
+                <div>
+                  <Label for={`compra-unidades-${detalle.id}`}>Unidades por paquete</Label>
                   <Input
                     type="number"
-                    aria-label="Unidades por paquete"
+                    id={`compra-unidades-${detalle.id}`}
                     min="1"
                     step="1"
                     value={detalle.unidadesPaquete}
@@ -608,12 +601,13 @@ export default function FacturaCompra() {
                       )
                     }
                   />
-                </td>
+                </div>
 
-                <td>
+                <div>
+                  <Label for={`compra-costo-${detalle.id}`}>Costo por paquete</Label>
                   <Input
                     type="number"
-                    aria-label="Costo por paquete"
+                    id={`compra-costo-${detalle.id}`}
                     min="0.01"
                     step="0.01"
                     value={detalle.costoPaquete}
@@ -625,28 +619,32 @@ export default function FacturaCompra() {
                       )
                     }
                   />
-                </td>
+                </div>
 
-                <td className="align-middle">
-                  {formatearMoneda(calcularSubtotalDetalle(detalle))}
-                </td>
+                <div className="compras-partida-subtotal">
+                  <span>Subtotal</span>
+                  <strong>
+                    {formatearMoneda(calcularSubtotalDetalle(detalle))}
+                  </strong>
+                </div>
 
-                <td>
+                <div className="compras-partida-accion">
                   <Button
                     type="button"
                     color="danger"
                     outline
                     size="sm"
                     disabled={detalles.length === 1}
+                    aria-label={`Eliminar insumo ${indice + 1}`}
                     onClick={() => eliminarDetalle(detalle.id)}
                   >
                     Eliminar
                   </Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
+                </div>
+              </div>
+            </fieldset>
+          ))}
+        </div>
         {cargandoHistorial && (
           <p className="text-muted small mt-3">
             Consultando historial de precios...
@@ -679,8 +677,8 @@ export default function FacturaCompra() {
           </section>
         )}
         <Row className="justify-content-end mt-4">
-          <Col md={5} lg={4}>
-            <div className="border rounded p-3 bg-light">
+          <Col md={7} lg={5}>
+            <div className="compras-resumen">
               <h3 className="h5 mb-3">Resumen de compra</h3>
 
               <div className="d-flex justify-content-between mb-2">
@@ -695,12 +693,10 @@ export default function FacturaCompra() {
 
               <hr />
 
-              <div className="d-flex justify-content-between fw-bold fs-5">
+              <div className="compras-total">
                 <span>Total:</span>
                 <span>{formatearMoneda(total)}</span>
               </div>
-
-              {/* NUEVO CÓDIGO B8.7 */}
 
               <hr />
 
@@ -724,7 +720,7 @@ export default function FacturaCompra() {
             </div>
           </Col>
         </Row>
-        <div className="d-flex justify-content-end mt-4">
+        <div className="compras-registrar mt-4">
           <Button
             type="submit"
             color="primary"

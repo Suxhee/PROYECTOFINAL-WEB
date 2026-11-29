@@ -1,0 +1,328 @@
+﻿@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:wght@500;600;700&display=swap');
+
+.compras,
+.compras-dialogo {
+  --compras-primary: #302b28;
+  --compras-secondary: #e39184;
+  --compras-accent: #d07e57;
+  --compras-ochre: #a86d2d;
+  --compras-background: #f6eee3;
+  --compras-surface: #fff;
+  --compras-text: #302b28;
+  --compras-muted: #716761;
+  --compras-border: #e5d9ce;
+  --compras-success: #52734d;
+  --compras-warning: #a86d2d;
+  --compras-danger: #b54040;
+  --compras-heading: Fraunces, Georgia, serif;
+  --bs-body-color: var(--compras-text);
+  --bs-border-color: var(--compras-border);
+  --bs-secondary-color: var(--compras-muted);
+  --bs-secondary-rgb: 113, 103, 97;
+  --bs-success-rgb: 82, 115, 77;
+  --bs-danger-rgb: 181, 64, 64;
+  --bs-warning-rgb: 104, 66, 28;
+  color: var(--compras-text);
+  font-family: 'DM Sans', system-ui, sans-serif;
+}
+
+.compras {
+  margin-inline: auto;
+  max-width: 90rem;
+  padding: clamp(.625rem, 2.5vw, 2rem);
+  background: var(--compras-background);
+  border-radius: 1rem;
+}
+
+.compras > header {
+  padding: clamp(.875rem, 3vw, 2rem);
+  border-block-start: .3rem solid var(--compras-accent);
+  border-radius: .75rem;
+  background: var(--compras-primary);
+}
+
+.compras > header h1 {
+  color: var(--compras-surface);
+  font-size: clamp(1.65rem, 3.6vw, 2.75rem);
+}
+
+.compras > header p {
+  --bs-secondary-rgb: 246, 238, 227;
+}
+
+.compras :is(h1, h2, h3),
+.compras-dialogo .modal-title {
+  font-family: var(--compras-heading);
+  font-weight: 600;
+}
+
+.compras .compras-pestanas {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .375rem;
+  margin-block-end: 1rem;
+  padding: .375rem;
+  border: 1px solid var(--compras-border);
+  border-radius: .75rem;
+  background: var(--compras-surface);
+}
+
+.compras-pestanas .nav-link {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: .7rem .45rem;
+  border: 0;
+  border-radius: .5rem;
+  color: var(--compras-primary);
+  font-weight: 700;
+}
+
+.compras-pestanas .nav-link:hover {
+  background: var(--compras-background);
+}
+
+.compras-pestanas .nav-link.active {
+  color: var(--compras-primary);
+  background: var(--compras-secondary);
+}
+
+.compras-panel {
+  min-width: 0;
+  padding: clamp(.75rem, 2.5vw, 1.75rem);
+  border: 1px solid var(--compras-border);
+  border-radius: .75rem;
+  background: var(--compras-surface);
+  overflow-wrap: anywhere;
+}
+
+.compras-barra,
+.compras-registrar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem;
+}
+
+.compras-barra { justify-content: space-between; }
+.compras-registrar { justify-content: flex-end; }
+
+:is(.compras, .compras-dialogo) :focus-visible {
+  outline: 2px solid var(--compras-primary);
+  outline-offset: 2px;
+}
+
+:is(.compras, .compras-dialogo) :is(.form-control, .form-select, .form-check-input):focus {
+  border-color: var(--compras-ochre);
+  box-shadow: 0 0 0 .2rem rgb(168 109 45 / 20%);
+}
+
+:is(.compras, .compras-dialogo) :is(.form-control, .form-select) {
+  min-width: 0;
+  min-height: 2.75rem;
+  border-color: #8d8177;
+}
+
+:is(.compras, .compras-dialogo) .is-invalid { border-color: var(--compras-danger); }
+
+:is(.compras, .compras-dialogo) .form-check-input:checked {
+  background-color: var(--compras-primary);
+  border-color: var(--compras-primary);
+}
+
+:is(.compras, .compras-dialogo) :is(.form-label, .form-check-label) {
+  font-weight: 600;
+}
+
+:is(.compras, .compras-dialogo) .btn {
+  min-height: 2.75rem;
+  border-radius: .5rem;
+  font-weight: 700;
+}
+
+:is(.compras, .compras-dialogo) :is(.btn-primary, .btn-outline-primary) {
+  --bs-btn-color: var(--compras-primary);
+  --bs-btn-border-color: var(--compras-primary);
+  --bs-btn-hover-color: var(--compras-primary);
+  --bs-btn-hover-bg: var(--compras-secondary);
+  --bs-btn-hover-border-color: var(--compras-primary);
+  --bs-btn-active-color: var(--compras-primary);
+  --bs-btn-active-bg: var(--compras-accent);
+  --bs-btn-active-border-color: var(--compras-primary);
+  --bs-btn-focus-shadow-rgb: 48, 43, 40;
+}
+
+:is(.compras, .compras-dialogo) .btn-primary {
+  --bs-btn-color: var(--compras-surface);
+  --bs-btn-bg: var(--compras-primary);
+  --bs-btn-disabled-bg: var(--compras-primary);
+  --bs-btn-disabled-border-color: var(--compras-primary);
+}
+
+.compras .table-responsive {
+  border: 1px solid var(--compras-border);
+  border-radius: .625rem;
+}
+
+.compras .table {
+  --bs-table-color: var(--compras-text);
+  --bs-table-striped-bg: #fbf7f2;
+  --bs-table-hover-bg: var(--compras-background);
+  --bs-table-border-color: var(--compras-border);
+  margin: 0;
+  vertical-align: middle;
+}
+
+.compras .table th {
+  background: var(--compras-background);
+  white-space: nowrap;
+}
+
+.compras .table :is(th, td) { padding: .75rem; }
+.compras .table td { overflow-wrap: normal; }
+.compras .table tbody tr:last-child td { border-bottom: 0; }
+
+.compras .table td[colspan] {
+  background: #fbf7f2;
+  font-weight: 500;
+}
+
+.compras .badge {
+  border-radius: 1rem;
+  padding: .4rem .65rem;
+  font-size: .8125rem;
+}
+
+.compras .badge.bg-primary { background-color: var(--compras-primary) !important; }
+.compras .badge.bg-warning { color: var(--compras-primary); background-color: #f1d4ad !important; }
+.compras .badge.bg-info { color: var(--compras-primary); background-color: #f4d7d0 !important; }
+
+.compras-filtros {
+  padding-block-start: .85rem;
+  border-radius: .625rem;
+  background: #fbf7f2;
+}
+
+.compras-indicadores .card {
+  border-color: var(--compras-border);
+  border-block-start: .25rem solid var(--compras-accent);
+  border-radius: .625rem;
+  background: #fbf7f2;
+}
+
+.compras-indicadores .card p,
+.compras-partida-subtotal,
+.compras-resumen { font-variant-numeric: tabular-nums; }
+
+:is(.compras, .compras-dialogo) .alert {
+  border-inline-start-width: .25rem;
+  border-radius: .625rem;
+}
+
+:is(.compras, .compras-dialogo) .alert-danger {
+  --bs-alert-color: #772b2b;
+  --bs-alert-bg: #fcf0ed;
+  --bs-alert-border-color: var(--compras-danger);
+}
+
+:is(.compras, .compras-dialogo) .alert-success {
+  --bs-alert-color: #355231;
+  --bs-alert-bg: #eff5eb;
+  --bs-alert-border-color: var(--compras-success);
+}
+
+:is(.compras, .compras-dialogo) .alert-warning {
+  --bs-alert-color: #68421c;
+  --bs-alert-bg: #fcf4e6;
+  --bs-alert-border-color: var(--compras-warning);
+}
+
+.compras .alert-info {
+  --bs-alert-color: var(--compras-primary);
+  --bs-alert-bg: #fbefec;
+  --bs-alert-border-color: var(--compras-accent);
+}
+
+.compras div[role='status']:has(.spinner-border) {
+  margin-block: .75rem;
+  padding: .875rem;
+  border-radius: .625rem;
+  background: var(--compras-background);
+  color: var(--compras-primary);
+}
+
+.compras-partidas { display: grid; gap: .875rem; }
+
+.compras-partida {
+  padding: 1rem;
+  border: 1px solid var(--compras-border);
+  border-radius: .625rem;
+  background: #fbf7f2;
+}
+
+.compras-partida legend {
+  float: none;
+  width: auto;
+  margin: 0;
+  padding-inline: .375rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.compras-partida-campos {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)) auto auto;
+  align-items: end;
+  gap: .75rem;
+}
+
+.compras-partida-subtotal {
+  display: grid;
+  gap: .35rem;
+  padding-block-end: .45rem;
+}
+
+.compras-resumen {
+  padding: 1rem;
+  border: 1px solid var(--compras-border);
+  border-radius: .75rem;
+  background: var(--compras-background);
+}
+
+.compras-resumen > div { gap: .75rem; }
+
+.compras-total {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: .65rem;
+  border-radius: .5rem;
+  color: var(--compras-surface);
+  background: var(--compras-primary);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.compras-dialogo .modal-content { border-radius: .875rem; }
+.compras-dialogo .modal-header { background: var(--compras-background); border-radius: .875rem .875rem 0 0; }
+
+@media (max-width: 1199.98px) {
+  .compras-partida-campos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .compras-partida-campos > :first-child { grid-column: span 2; }
+  .compras-partida-accion { justify-self: end; }
+}
+
+@media (max-width: 767.98px) {
+  .compras > header { margin-bottom: 1rem !important; }
+  .compras .table td:first-child { min-width: 8.5rem; }
+  .compras .compras-pestanas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .compras-partida-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .compras-partida-campos > :first-child { grid-column: 1 / -1; }
+  .compras-partida { padding: .625rem; }
+}
+
+@media (max-width: 399.98px) {
+  .compras-partida-campos { grid-template-columns: minmax(0, 1fr); }
+  .compras-partida-accion,
+  .compras-registrar .btn { width: 100%; }
+}

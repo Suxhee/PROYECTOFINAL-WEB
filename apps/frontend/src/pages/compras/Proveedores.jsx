@@ -172,7 +172,7 @@ export default function Proveedores() {
 
   return (
     <section>
-      <div className="d-flex justify-content-between align-items-center mb-3">
+      <div className="compras-barra mb-3">
         <h2 className="h4 mb-0">Listado de proveedores</h2>
 
         <Button
@@ -210,11 +210,14 @@ export default function Proveedores() {
         isOpen={modalAbierto}
         toggle={cerrarModal}
         size="lg"
+        wrapClassName="compras-dialogo"
+        labelledBy="compras-proveedor-titulo"
+        trapFocus
         centered
         backdrop={guardando ? 'static' : true}
         keyboard={!guardando}
       >
-        <ModalHeader toggle={guardando ? undefined : cerrarModal}>
+        <ModalHeader id="compras-proveedor-titulo" toggle={guardando ? undefined : cerrarModal}>
           {proveedorSeleccionado
             ? 'Editar proveedor'
             : 'Registrar proveedor'}

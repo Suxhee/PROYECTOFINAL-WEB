@@ -129,7 +129,7 @@ export default function ListadoCompras() {
     <section>
       <h2 className="h4 mb-3">Historial de compras</h2>
 
-      <Row className="mb-3">
+      <Row className="compras-filtros mb-3">
         <Col md={6} lg={4}>
           <FormField
             id="filtro-proveedor"

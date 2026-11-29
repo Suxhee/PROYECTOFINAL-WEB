@@ -186,7 +186,7 @@ export default function ProveedorForm({
         </Label>
       </FormGroup>
 
-      <div className="d-flex justify-content-end gap-2">
+      <div className="d-flex flex-wrap justify-content-end gap-2">
         <Button
           type="button"
           color="secondary"

@@ -145,7 +145,7 @@ const cantidadProximosVencimientos = proximosVencimientos.length;
   return (
     <section>
       <h2 className="h4 mb-3">Cuentas por pagar</h2>
-  <Row className="mb-4">
+  <Row className="compras-indicadores mb-4">
   <Col xs={12} md={4} className="mb-3">
     <Card className="h-100">
       <CardBody>
