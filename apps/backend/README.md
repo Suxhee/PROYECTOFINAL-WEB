@@ -1,36 +1,101 @@
 # Backend — Restaurante Orígenes SV
 
-API inicial Express 5 con capas de rutas/controladores/servicios/modelos y
-conexión SQL Server mediante Sequelize.
+API Node.js y Express con Sequelize para SQL Server. El backend forma parte de
+los workspaces npm configurados en la raíz.
 
-## Requisitos y ejecución
+## Requisitos
 
-Requiere Node.js 20.19+ y npm, además de una instancia SQL Server accesible.
-Desde la raíz del monorepo:
+- Node.js 20.19+ y npm.
+- SQL Server accesible (localmente se ejecuta mediante Docker Compose).
+- Base de datos creada y credenciales SQL con permisos de conexión.
+
+## Instalación y configuración
+
+Instala todas las dependencias desde la raíz del monorepo, no desde este
+directorio:
 
 ```sh
 npm install
-cp apps/backend/.env.example apps/backend/.env
-# Edita las credenciales locales antes de iniciar
+```
+
+Crea `apps/backend/.env` si todavía no existe. Puedes usar Notepad en Windows,
+`nano` en Linux Mint o cualquier editor de texto. Configura estas variables:
+
+```dotenv
+NODE_ENV=development
+PORT=3000
+CORS_ORIGIN=http://127.0.0.1:5173
+DB_HOST=127.0.0.1
+DB_PORT=1434
+DB_NAME=origenes_sv
+DB_USER=tu_usuario_sql
+DB_PASSWORD=tu_contrasena_sql
+DB_ENCRYPT=true
+DB_TRUST_SERVER_CERTIFICATE=true
+JWT_SECRET=pega_aqui_el_secreto_generado
+JWT_EXPIRES_IN=8h
+```
+
+Genera un secreto aleatorio para `JWT_SECRET` y copia el resultado al archivo
+`.env`:
+
+```sh
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+No uses literalmente el valor de ejemplo ni compartas el secreto. El archivo
+`.env` es local y no se debe subir a GitHub.
+
+### Windows — PowerShell
+
+Desde la raíz:
+
+```powershell
+notepad apps\backend\.env
+```
+
+### Linux Mint
+
+Desde la raíz:
+
+```bash
+nano apps/backend/.env
+```
+
+## Ejecutar frontend y backend juntos
+
+Inicia SQL Server mediante Docker Compose; verifica que el puerto del host
+`1434` esté mapeado al puerto `1433` del contenedor. Luego, desde la raíz:
+
+```sh
 npm run dev
 ```
 
-El comando raíz inicia backend y frontend en paralelo. Para ejecutar solo el
-backend: `npm run dev --workspace=origenes-sv-backend`.
-El servidor verifica conexión a la base de datos antes de escuchar en el puerto
-configurado. `GET /api/health` indica que el proceso responde. La estructura de
-modelos no sincroniza ni modifica el esquema automáticamente; usa migraciones
-revisadas para preparar la base.
+El comando levanta el backend y Vite en una sola terminal. El frontend está en
+`http://127.0.0.1:5173`, la API en `http://127.0.0.1:3000` y la comprobación de
+salud en `http://127.0.0.1:3000/api/health`. Presiona `Ctrl+C` para detener ambos.
 
-## Seguridad y despliegue
+## Ejecutar solo el backend
 
-Helmet, límite de solicitudes, límite de JSON y CORS restringido a una allowlist
-de origen (`CORS_ORIGIN`) están configurados. No se debe exponer el servicio directamente a Internet:
-usa HTTPS en Nginx, configura `TRUST_PROXY` al número real de proxies y aplica
-autenticación/autorización y permisos por sucursal antes de habilitar operaciones.
-Mantén `DB_TRUST_SERVER_CERTIFICATE=false` en producción y protege los secretos
-fuera del repositorio. La selección de dependencias no garantiza que estén libres
-de vulnerabilidades; revisa avisos, versiones y lockfile antes de desplegar.
+Desde la raíz:
 
-Los endpoints de negocio aún responden `501` intencionalmente: no hay
-autenticación ni flujos transaccionales implementados en este scaffold.
+```sh
+npm run dev:backend
+```
+
+También puedes entrar a `apps/backend/` y ejecutar `npm run dev`. En ese caso,
+el backend usa `PORT` definido en su `.env` o el puerto predeterminado `3000`.
+
+## Variables de base de datos y certificado
+
+`DB_PORT` debe coincidir con el puerto publicado en el host, no necesariamente
+con el puerto interno del contenedor. El mapeo `1434:1433` significa host
+`1434` → contenedor `1433`.
+
+`DB_TRUST_SERVER_CERTIFICATE=true` permite en desarrollo confiar en el
+certificado autofirmado local de SQL Server. No lo uses en producción. Para
+producción configura un certificado válido y deja habilitada su verificación.
+
+La aplicación valida la conexión a SQL Server al iniciar. La base especificada
+en `DB_NAME` debe existir; Sequelize no crea ni migra el esquema
+automáticamente.
