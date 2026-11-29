@@ -12,6 +12,7 @@ import {
   Table,
 } from "reactstrap";
 import { obtenerResumenCaja } from "../../api/caja";
+import { modoDemostracion } from "../../api/mode";
 
 const moneda = (valor) =>
   new Intl.NumberFormat("es-SV", {
@@ -22,14 +23,24 @@ const moneda = (valor) =>
 // Normaliza la respuesta de la API y verifica que los montos sean válidos.
 function normalizarResumen(respuesta) {
   const datos = respuesta?.data ?? respuesta;
+  const live = datos?.live ?? datos;
+  const metodos = live?.salesByMethod ?? {};
+  const digital = Number(
+    live?.digitalEsperado ?? live?.digital ?? datos?.digitalEsperado ?? NaN
+  );
   const resumen = {
-    efectivo: Number(datos?.efectivoEsperado ?? datos?.efectivo ?? NaN),
-    tarjeta: Number(datos?.tarjetaEsperada ?? datos?.tarjeta ?? NaN),
-    digital: Number(
-      datos?.digitalEsperado ?? datos?.digital ?? datos?.bitcoin ?? NaN
-    ),
+    efectivo: Number(live?.expectedCash ?? datos?.efectivoEsperado ?? datos?.efectivo ?? NaN),
+    tarjeta: Number(metodos.tarjeta ?? datos?.tarjetaEsperada ?? datos?.tarjeta ?? NaN),
+    bitcoin: Number(metodos.bitcoin ?? datos?.bitcoinEsperado ?? datos?.bitcoin ?? (modoDemostracion ? 0 : NaN)),
+    chivo: Number(metodos.chivo ?? datos?.chivoEsperado ?? datos?.chivo ?? (modoDemostracion ? 0 : NaN)),
+    digital,
   };
-  if (Object.values(resumen).some(n => !Number.isFinite(n) || n < 0)) throw new Error("Resumen de caja incompleto.");
+  const claves = modoDemostracion
+    ? ["efectivo", "tarjeta", "digital"]
+    : ["efectivo", "tarjeta", "bitcoin", "chivo"];
+  if (claves.some(clave => !Number.isFinite(resumen[clave]) || resumen[clave] < 0)) {
+    throw new Error("Resumen de caja incompleto.");
+  }
   return resumen;
 }
 
@@ -37,11 +48,15 @@ export default function CierreCaja({ caja, onCerrar, guardando, ciego = false })
   const [esperado, setEsperado] = useState({
     efectivo: 0,
     tarjeta: 0,
+    bitcoin: 0,
+    chivo: 0,
     digital: 0,
   });
   const [contado, setContado] = useState({
     efectivo: "",
     tarjeta: "",
+    bitcoin: "",
+    chivo: "",
     digital: "",
   });
   const [observacion, setObservacion] = useState("");
@@ -49,6 +64,9 @@ export default function CierreCaja({ caja, onCerrar, guardando, ciego = false })
   const [resumenValido, setResumenValido] = useState(false);
   const [intento, setIntento] = useState(0);
   const [error, setError] = useState("");
+  const metodos = modoDemostracion
+    ? [["efectivo", "Efectivo"], ["tarjeta", "Tarjeta"], ["digital", "Digital"]]
+    : [["efectivo", "Efectivo"], ["tarjeta", "Tarjeta"], ["bitcoin", "Bitcoin"], ["chivo", "Chivo Wallet"]];
 
   // Consulta el resumen al abrir el formulario o al reintentar la carga.
   useEffect(() => {
@@ -71,14 +89,12 @@ export default function CierreCaja({ caja, onCerrar, guardando, ciego = false })
   }, [caja?.id, intento]);
 
   // Calcula el sobrante o faltante por método cuando cambian los conteos.
-  const diferencias = useMemo(
-    () => ({
-      efectivo: Math.round(Number(contado.efectivo || 0)*100 - Math.round(esperado.efectivo*100))/100,
-      tarjeta: Math.round(Number(contado.tarjeta || 0)*100 - Math.round(esperado.tarjeta*100))/100,
-      digital: Math.round(Number(contado.digital || 0)*100 - Math.round(esperado.digital*100))/100,
-    }),
-    [contado, esperado]
-  );
+  const diferencias = useMemo(() => Object.fromEntries(
+    metodos.map(([key]) => [
+      key,
+      Math.round(Number(contado[key] || 0) * 100 - Math.round(esperado[key] * 100)) / 100,
+    ])
+  ), [contado, esperado, metodos]);
 
   const diferenciaTotal = Object.values(diferencias).reduce(
     (total, diferencia) => total + diferencia,
@@ -86,7 +102,7 @@ export default function CierreCaja({ caja, onCerrar, guardando, ciego = false })
   );
 
   // Solo considera diferencias cuando se han ingresado todos los conteos.
-  const completo = Object.values(contado).every(v => v !== "");
+  const completo = metodos.every(([key]) => contado[key] !== "");
   const hayDiferencias = completo && Object.values(diferencias).some(
     (diferencia) => Math.abs(diferencia) >= 0.01
   );
@@ -101,8 +117,8 @@ export default function CierreCaja({ caja, onCerrar, guardando, ciego = false })
     if (!resumenValido || guardando) return;
     setError("");
 
-    const camposIncompletos = Object.values(contado).some(
-      (valor) => valor === "" || !Number.isFinite(Number(valor)) || Number(valor) < 0
+    const camposIncompletos = metodos.some(
+      ([key]) => contado[key] === "" || !Number.isFinite(Number(contado[key])) || Number(contado[key]) < 0
     );
 
     if (camposIncompletos) {
@@ -115,13 +131,22 @@ export default function CierreCaja({ caja, onCerrar, guardando, ciego = false })
       return;
     }
 
-    onCerrar({
-      turnoId: caja.id,
-      efectivoContado: Number(contado.efectivo),
-      tarjetaContada: Number(contado.tarjeta),
-      digitalContado: Number(contado.digital),
-      observacion: observacion.trim(),
-    });
+    onCerrar(modoDemostracion
+      ? {
+          turnoId: caja.id,
+          efectivoContado: Number(contado.efectivo),
+          tarjetaContada: Number(contado.tarjeta),
+          digitalContado: Number(contado.digital),
+          observacion: observacion.trim(),
+        }
+      : {
+          turnoId: caja.id,
+          efectivoContado: Number(contado.efectivo),
+          tarjetaContada: Number(contado.tarjeta),
+          bitcoinContado: Number(contado.bitcoin),
+          chivoContado: Number(contado.chivo),
+          observacion: observacion.trim(),
+        });
   }
 
   if (cargando) return <Spinner />;
@@ -153,11 +178,7 @@ export default function CierreCaja({ caja, onCerrar, guardando, ciego = false })
               </tr>
             </thead>
             <tbody>
-              {[
-                ["efectivo", "Efectivo"],
-                ["tarjeta", "Tarjeta"],
-                ["digital", "Digital (Bitcoin/Chivo Wallet)"],
-              ].map(([key, label]) => (
+                {metodos.map(([key, label]) => (
                 <tr key={key}>
                   <td>{label}</td>
                   {!ciego && <td className="text-end">{moneda(esperado[key])}</td>}

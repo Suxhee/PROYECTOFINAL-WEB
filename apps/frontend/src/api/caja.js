@@ -6,11 +6,26 @@ import { estadoCajaMock, abrirCajaMock, resumenCajaMock, cerrarCajaMock, registr
 // Consulta si hay un turno abierto y el último cierre disponible.
 export const obtenerEstadoCaja = seleccionarApi(() => get('/cash-register/status'), estadoCajaMock);
 // Envía el cajero responsable y el monto inicial del turno.
-export const abrirCaja = seleccionarApi(datos => post('/cash-register/open', datos), abrirCajaMock);
+export const abrirCaja = seleccionarApi(
+  datos => post('/cash-register/open', {
+    openingAmount: Number(datos.montoInicial ?? datos.openingAmount),
+  }),
+  abrirCajaMock
+);
 // Consulta los montos esperados por cada medio de pago.
 export const obtenerResumenCaja = seleccionarApi(() => get('/cash-register/summary'), resumenCajaMock);
 // Envía los conteos y la observación para registrar el cierre.
-export const cerrarCaja = seleccionarApi(datos => post('/cash-register/close', datos), cerrarCajaMock);
+export const cerrarCaja = seleccionarApi(
+  datos => post('/cash-register/close', {
+    sessionId: datos.turnoId ?? datos.sessionId,
+    countedCash: Number(datos.efectivoContado ?? datos.countedCash),
+    countedCard: Number(datos.tarjetaContada ?? datos.countedCard),
+    countedBitcoin: Number(datos.bitcoinContado ?? datos.countedBitcoin),
+    countedChivo: Number(datos.chivoContado ?? datos.countedChivo),
+    notes: datos.observacion ?? datos.notes,
+  }),
+  cerrarCajaMock
+);
 
 // Punto de integración para POS durante la demostración. En modo real, el
 // backend de ventas debe actualizar caja en la misma transacción de la venta.

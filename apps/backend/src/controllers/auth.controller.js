@@ -4,6 +4,8 @@ const { User } = require('../models/index.model');
 const env = require('../config/env');
 
 const ROLES_VALIDOS = ['admin', 'gerente', 'cajero', 'barista']; //roles existentes
+const JWT_ISSUER = 'order-system-api';
+const JWT_AUDIENCE = 'order-system-web';
 
 //==============================================
 //            FUNCIONES AUXILIARES
@@ -12,6 +14,8 @@ const ROLES_VALIDOS = ['admin', 'gerente', 'cajero', 'barista']; //roles existen
 const firmarToken = (usuario) =>   //crea el token con el ID y el rol del usuario
   jwt.sign({ id: usuario.id, role: usuario.role }, env.JWT_SECRET, {
     expiresIn: env.JWT_EXPIRES_IN || '8h',
+    issuer: JWT_ISSUER,
+    audience: JWT_AUDIENCE,
   });
 
 const limpiarUsuario = (usuario) => {  //Devuelve el usuario sin la contraseña para no mandarla al Frontend

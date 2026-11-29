@@ -1,6 +1,6 @@
 --------------------------FUNCIONES---------------------------------
 
-USE OrigenesSV;
+USE origenes_sv;
 GO
 
 -- Tasa de IVA (un solo lugar para cambiarla)

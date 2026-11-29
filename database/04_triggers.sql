@@ -1,6 +1,6 @@
 -------------TRIGGERS------------------
 
-USE OrigenesSV;
+USE origenes_sv;
 GO
 
 SET ANSI_NULLS ON;

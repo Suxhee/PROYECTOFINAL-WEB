@@ -1,7 +1,7 @@
 
 ------------- ESQUEMAS DE LA BASE DE DATOS ------------------
 
-USE OrigenesSV;
+USE origenes_sv;
 GO
 
 -----------------------------------------------------------

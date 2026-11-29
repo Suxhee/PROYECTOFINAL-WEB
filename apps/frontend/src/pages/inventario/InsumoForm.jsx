@@ -3,6 +3,7 @@ import {
     Alert, Button, Form, FormGroup,
     Input, Label, FormFeedback, Row, Col,
 } from 'reactstrap';
+import { modoInventarioMock } from '../../api/inventario.js';
 
 // Valores iniciales del formulario.
 const FORMULARIO_INICIAL = {
@@ -119,10 +120,14 @@ export default function InsumoForm({
 
         const datos = {
             name: formulario.name.trim(),
-            quantity: Number(formulario.quantity),
             minimumQuantity: Number(formulario.minimumQuantity),
             unit: formulario.unit.trim(),
-            branchId: Number(formulario.branchId),
+            ...((!insumo || modoInventarioMock) && {
+                quantity: Number(formulario.quantity),
+            }),
+            ...(modoInventarioMock && {
+                branchId: Number(formulario.branchId),
+            }),
         };
 
         try {
@@ -138,7 +143,9 @@ export default function InsumoForm({
 
             {/* Distribución adaptable de los campos. */}
             <Row>
-                {CAMPOS.map(({ name, label, columnas = 6, ...campo }) => (
+                {CAMPOS
+                    .filter(({ name }) => modoInventarioMock || name !== 'branchId')
+                    .map(({ name, label, columnas = 6, ...campo }) => (
                     <Col xs={12} md={columnas} key={name}>
                         <FormGroup>
                             <Label for={`insumo-${name}`}>{label}</Label>
@@ -150,11 +157,19 @@ export default function InsumoForm({
                                 value={formulario[name]}
                                 onChange={cambiarCampo}
                                 invalid={Boolean(errores[name])}
-                                disabled={loading}
+                                disabled={loading || (
+                                    !modoInventarioMock && Boolean(insumo) &&
+                                    name === 'quantity'
+                                )}
                             />
 
                             {errores[name] && (
                                 <FormFeedback>{errores[name]}</FormFeedback>
+                            )}
+                            {!modoInventarioMock && insumo && name === 'quantity' && (
+                                <small className="text-muted">
+                                    El backend actual no permite editar existencias desde este formulario.
+                                </small>
                             )}
                         </FormGroup>
                     </Col>

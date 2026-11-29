@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { estadoCajaMock, abrirCajaMock, resumenCajaMock, cerrarCajaMock, registrarVentaCajaMock } from '../src/mocks/caja.js';
 
-import { registrarVentaCajaSimulada } from '../src/api/caja.js';
+import { abrirCaja, cerrarCaja, registrarVentaCajaSimulada } from '../src/api/caja.js';
 
 test('apertura, validación de cajero, cierre y cuadre por medio', () => {
   assert.equal(estadoCajaMock().abierta,false);
@@ -49,4 +49,43 @@ test('ingresos POS simulados: validación de turno y cuadre por medio', () => {
 test('el servicio de ingreso simulado no se ejecuta en modo real', async () => {
   // Node no define VITE_USE_MOCK: el modo predeterminado es real.
   await assert.rejects(registrarVentaCajaSimulada({turnoId:1,total:10,metodoPago:'efectivo'}), /API de ventas/);
+});
+
+test('adapta apertura y cierre al contrato de la API real', async () => {
+  const fetchOriginal = globalThis.fetch;
+  const peticiones = [];
+  globalThis.fetch = async (url, opciones = {}) => {
+    peticiones.push({
+      url: String(url),
+      body: opciones.body ? JSON.parse(opciones.body) : undefined,
+    });
+    return new Response(JSON.stringify({ success: true, data: {} }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  };
+
+  try {
+    await abrirCaja({ cajeroId: 7, montoInicial: 25 });
+    assert.deepEqual(peticiones[0].body, { openingAmount: 25 });
+
+    await cerrarCaja({
+      turnoId: 9,
+      efectivoContado: 10,
+      tarjetaContada: 20,
+      bitcoinContado: 3,
+      chivoContado: 4,
+      observacion: 'Conteo final',
+    });
+    assert.deepEqual(peticiones[1].body, {
+      sessionId: 9,
+      countedCash: 10,
+      countedCard: 20,
+      countedBitcoin: 3,
+      countedChivo: 4,
+      notes: 'Conteo final',
+    });
+  } finally {
+    globalThis.fetch = fetchOriginal;
+  }
 });

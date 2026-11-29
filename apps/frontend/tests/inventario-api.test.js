@@ -93,14 +93,27 @@ test('Envía correctamente un nuevo insumo', async () => {
     await crearInsumo(insumo);
 
     const peticion = verificarPeticion('POST', '/inventory');
-    assert.deepEqual(peticion.datos, insumo);
+    assert.deepEqual(peticion.datos, {
+        name: 'Café',
+        unit: 'g',
+        stock: 180,
+        minStock: 50,
+    });
 });
 
 test('Envía la actualización de un insumo', async () => {
-    await actualizarInsumo(1, insumo);
+    await actualizarInsumo(1, {
+        name: 'Café',
+        minimumQuantity: 50,
+        unit: 'g',
+    });
 
     const peticion = verificarPeticion('PUT', '/inventory/1');
-    assert.deepEqual(peticion.datos, insumo);
+    assert.deepEqual(peticion.datos, {
+        name: 'Café',
+        unit: 'g',
+        minStock: 50,
+    });
 });
 
 test('Solicita la eliminación de un insumo', async () => {
@@ -124,7 +137,7 @@ test('Consulta y normaliza los productos del backend', async () => {
 
     const datos = await listarProductos();
 
-    verificarPeticion('GET', '/products');
+    verificarPeticion('GET', '/recipes/products');
     assert.equal(datos[0].nombre, 'Cappuccino');
     assert.equal(datos[0].precio, 3);
     assert.equal(datos[0].categoria, 'Cafés');
@@ -132,10 +145,29 @@ test('Consulta y normaliza los productos del backend', async () => {
     assert.equal(datos[0].activo, true);
 });
 
+test('Adapta los productos de reventa al tipo empaquetado del frontend', async () => {
+    respuesta = {
+        data: [{
+            id: 3,
+            name: 'Agua',
+            price: '1.00',
+            category: 'Bebidas',
+            type: 'reventa',
+            inventoryItemId: 8,
+            active: true,
+        }],
+    };
+
+    const [dato] = await listarProductos();
+
+    assert.equal(dato.tipo, 'empacado');
+    assert.equal(dato.inventoryItemId, 8);
+});
+
 test('Transforma los datos al registrar un producto', async () => {
     await crearProducto(producto);
 
-    const peticion = verificarPeticion('POST', '/products');
+    const peticion = verificarPeticion('POST', '/recipes/products');
 
     assert.deepEqual(peticion.datos, {
         name: 'Cappuccino',
@@ -149,13 +181,13 @@ test('Transforma los datos al registrar un producto', async () => {
 test('Envía la actualización de un producto', async () => {
     await actualizarProducto(2, { ...producto, precio: 4 });
 
-    const peticion = verificarPeticion('PUT', '/products/2');
+    const peticion = verificarPeticion('PUT', '/recipes/products/2');
     assert.equal(peticion.datos.price, 4);
 });
 
 test('Solicita la eliminación de un producto', async () => {
     await eliminarProducto(2);
-    verificarPeticion('DELETE', '/products/2');
+    verificarPeticion('DELETE', '/recipes/products/2');
 });
 
 // SERVICIOS DE RECETAS
@@ -185,22 +217,49 @@ test('Transforma los datos al registrar una receta', async () => {
 
     assert.deepEqual(peticion.datos, {
         productId: 2,
-        inventoryId: 1,
-        quantity: 18,
-        unit: 'g',
+        items: [{ inventoryItemId: 1, quantity: 18 }],
     });
 });
 
 test('Envía la actualización de una receta', async () => {
-    await actualizarReceta(1, { ...receta, cantidad: 20 });
+    respuesta = {
+        id: 1,
+        productId: 2,
+        notes: 'Receta',
+        items: [{ inventoryItemId: 1, quantity: 18 }],
+    };
+    await actualizarReceta('1:1', { ...receta, cantidad: 20 });
 
     const peticion = verificarPeticion('PUT', '/recipes/1');
-    assert.equal(peticion.datos.quantity, 20);
+    assert.deepEqual(peticion.datos, {
+        notes: 'Receta',
+        items: [{ inventoryItemId: 1, quantity: 20 }],
+    });
 });
 
 test('Solicita la eliminación de una receta', async () => {
-    await eliminarReceta(1);
+    respuesta = {
+        id: 1,
+        productId: 2,
+        items: [{ inventoryItemId: 1, quantity: 18 }],
+    };
+    await eliminarReceta('1:1');
     verificarPeticion('DELETE', '/recipes/1');
+});
+
+test('Añade ingredientes a la receta del producto sin reemplazar los existentes', async () => {
+    respuesta = [{
+        id: 1,
+        productId: 2,
+        items: [{ inventoryItemId: 7, quantity: 10 }],
+    }];
+    await crearReceta({ ...receta, insumoId: 1 });
+
+    const peticion = verificarPeticion('PUT', '/recipes/1');
+    assert.deepEqual(peticion.datos.items, [
+        { inventoryItemId: 7, quantity: 10 },
+        { inventoryItemId: 1, quantity: 18 },
+    ]);
 });
 
 // VALIDACIONES DE RESPUESTAS

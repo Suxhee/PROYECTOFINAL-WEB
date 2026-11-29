@@ -99,3 +99,27 @@ producción configura un certificado válido y deja habilitada su verificación.
 La aplicación valida la conexión a SQL Server al iniciar. La base especificada
 en `DB_NAME` debe existir; Sequelize no crea ni migra el esquema
 automáticamente.
+
+## Estado de integración frontend/backend
+
+El proxy del frontend y los adaptadores de rutas/campos no sustituyen la
+implementación pendiente de la capa de datos. En el backend actual,
+`models/index.model.js` exporta modelos con nombres del esquema SQL, como
+`Producto`, `Pedido`, `TurnoCaja` y `Empleado`, mientras algunos controladores
+usan nombres distintos, por ejemplo `Product`, `Sale`, `CashRegisterSession` y
+`Employee`. Esas rutas requieren alinear primero los modelos y controladores.
+
+La venta POS real sigue deshabilitada: `sales.service.js` exporta
+`registerSale(saleData, repository)`, pero no hay un repositorio conectado y el
+controlador aún llama a `createSale()`. La capa de planillas también está
+pendiente de alineación: el controlador invoca `calculateEmployeePayroll`,
+mientras el servicio exporta `calculatePayroll` y requiere un repositorio.
+Además, el formulario de productos todavía no selecciona el `inventoryItemId`
+necesario para registrar productos de reventa.
+
+El frontend adapta contratos que sí están definidos (por ejemplo, las fechas de
+planilla y los montos de cierre Bitcoin/Chivo). Sin embargo, inventario por
+sucursal, altas de productos de reventa y los módulos que dependen de los
+modelos anteriores no se consideran operativos hasta completar esa alineación.
+La pantalla de inicio de sesión también está pendiente; las rutas protegidas
+siguen requiriendo un token válido.

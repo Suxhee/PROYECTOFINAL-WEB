@@ -42,7 +42,7 @@ async function request(
   }
 
   if (!response.ok) {
-    throw new Error(data?.message || `Error HTTP ${response.status}`);
+    throw new Error(data?.message || data?.error || `Error HTTP ${response.status}`);
   }
 
   return data;

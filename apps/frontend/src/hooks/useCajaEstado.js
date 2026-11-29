@@ -22,7 +22,15 @@ export function refrescarCaja() {
   pendiente = Promise.resolve().then(obtenerEstadoCaja).then(respuesta => {
     // Acepta respuestas directas o envueltas en data y normaliza su estructura.
     const datos = respuesta?.data ?? respuesta;
-    const caja = datos?.caja ?? datos?.turno ?? null;
+    const sesion = datos?.caja ?? datos?.turno ?? datos?.session ?? null;
+    const caja = sesion ? {
+      ...sesion,
+      id: sesion.id ?? sesion.sessionId,
+      estado: sesion.estado ?? sesion.status,
+      montoInicial: sesion.montoInicial ?? sesion.openingAmount,
+      fechaApertura: sesion.fechaApertura ?? sesion.openedAt,
+      cajeroNombre: sesion.cajeroNombre ?? sesion.user?.name,
+    } : null;
     const texto = String(caja?.estado ?? datos?.estado ?? '').toLowerCase();
     const abierta = datos?.abierta ?? datos?.isOpen ?? (['abierta','cerrada'].includes(texto) ? texto === 'abierta' : null);
     // No acepta un estado de apertura desconocido ni un turno abierto sin ID.

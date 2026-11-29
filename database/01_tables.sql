@@ -1,9 +1,9 @@
 -------------CREACIÓN BASE DE DATOS ORIGENESSV (SQL Server)------------------
 
-CREATE DATABASE OrigenesSV;
+CREATE DATABASE origenes_sv;
 GO
 
-USE OrigenesSV;
+USE origenes_sv;
 GO
 
 -----------------------------------------------------------
