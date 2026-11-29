@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useState } from 'react';
 import {
     Alert, Badge, Button, Card, CardBody, FormGroup,
@@ -160,10 +159,11 @@ export default function Productos() {
     }
 
     return (
-        <div>
-            <div className="d-flex justify-content-between align-items-center mb-3">
+        <Card>
+          <CardBody>
+            <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
                 <div>
-                    <h4 className="mb-1">Gestión de productos</h4>
+                    <h2 className="mb-1">Productos</h2>
                     <small className="text-muted">
                         Administra productos elaborados y empacados.
                     </small>
@@ -174,15 +174,9 @@ export default function Productos() {
                     onClick={() => abrirFormulario()}
                     disabled={guardando}
                 >
-                    Nuevo producto
+                    + Nuevo producto
                 </Button>
             </div>
-
-            {modoInventarioMock && (
-                <Alert color="info">
-                    Modo demostración: los datos se guardan localmente.
-                </Alert>
-            )}
 
             {mensaje && <Alert color="success">{mensaje}</Alert>}
             {error && <Alert color="danger">{error}</Alert>}
@@ -201,19 +195,18 @@ export default function Productos() {
             )}
 
             {/* Filtros del catálogo. */}
-            <Card className="mb-3">
-                <CardBody className="row g-3">
-                    <FormGroup className="col-md-3 mb-0">
+            <div className="row g-3 mb-3">
+                    <FormGroup className="col-12 col-sm-6 col-lg-3 mb-0">
                         <Label for="buscarProducto">Buscar</Label>
                         <Input
                             id="buscarProducto"
-                            placeholder="Nombre del producto"
+                            type="search" placeholder="Buscar por nombre..."
                             value={busqueda}
                             onChange={e => setBusqueda(e.target.value)}
                         />
                     </FormGroup>
 
-                    <FormGroup className="col-md-3 mb-0">
+                    <FormGroup className="col-12 col-sm-6 col-lg-3 mb-0">
                         <Label for="filtroCategoria">Categoría</Label>
                         <Input
                             id="filtroCategoria" type="select"
@@ -229,7 +222,7 @@ export default function Productos() {
                         </Input>
                     </FormGroup>
 
-                    <FormGroup className="col-md-3 mb-0">
+                    <FormGroup className="col-12 col-sm-6 col-lg-3 mb-0">
                         <Label for="filtroTipo">Tipo</Label>
                         <Input
                             id="filtroTipo" type="select"
@@ -242,7 +235,7 @@ export default function Productos() {
                         </Input>
                     </FormGroup>
 
-                    <FormGroup className="col-md-3 mb-0">
+                    <FormGroup className="col-12 col-sm-6 col-lg-3 mb-0">
                         <Label for="filtroEstado">Estado</Label>
                         <Input
                             id="filtroEstado" type="select"
@@ -254,8 +247,7 @@ export default function Productos() {
                             <option value="inactivo">Inactivos</option>
                         </Input>
                     </FormGroup>
-                </CardBody>
-            </Card>
+            </div>
 
             {loading ? (
                 <div className="text-center py-4">
@@ -279,11 +271,11 @@ export default function Productos() {
                     </p>
 
                     {productosFiltrados.length === 0 ? (
-                        <Alert color="secondary">
+                        <div className="inventario-empty">
                             No se encontraron productos.
-                        </Alert>
+                        </div>
                     ) : (
-                        <Table responsive hover className="align-middle">
+                        <Table responsive hover className="align-middle mb-0">
                             <thead>
                                 <tr>
                                     <th>Producto</th>
@@ -302,7 +294,7 @@ export default function Productos() {
 
                                     return (
                                         <tr key={producto.id}>
-                                            <td>{producto.nombre}</td>
+                                            <td className="fw-medium">{producto.nombre}</td>
                                             <td>
                                                 {producto.categoria || 'Sin categoría'}
                                             </td>
@@ -327,7 +319,7 @@ export default function Productos() {
                                             <td>
                                                 <div className="d-flex gap-2">
                                                     <Button
-                                                        color="primary" outline size="sm"
+                                                        color="secondary" size="sm"
                                                         onClick={() => abrirFormulario(producto)}
                                                         disabled={guardando}
                                                     >
@@ -350,6 +342,7 @@ export default function Productos() {
                     )}
                 </>
             )}
-        </div>
+          </CardBody>
+        </Card>
     );
 }
