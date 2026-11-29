@@ -1,8 +1,11 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Alert } from 'reactstrap';
 
 import useCajaEstado from '../../hooks/useCajaEstado.js';
-import { registrarVentaCajaSimulada } from '../../api/caja.js';
+import {
+  registrarVentaCajaSimulada,
+  obtenerEstadoCaja
+} from '../../api/caja.js';
 import { modoDemostracion } from '../../api/mode.js';
 
 import ProductGrid from './components/ProductGrid.jsx';
@@ -10,13 +13,13 @@ import Cart from './components/Cart.jsx';
 import PaymentModal from './components/PaymentModal.jsx';
 import Receipt from './components/Receipt.jsx';
 
-import { productos } from '../../mocks/productos.js';
-
 import {
-  insumosPOS,
-  recetasPOS,
-  empacadosPOS,
-} from '../../mocks/pos.js';
+    listarProductos,
+    listarInsumos,
+    listarRecetas,
+    actualizarInventarioPorVenta,
+    EVENTO_INVENTARIO
+} from '../../api/inventario.js';
 
 import { calcularTotales } from '../../utils/impuestos.js';
 
@@ -24,12 +27,9 @@ import {
   calcularDisponibilidad,
   validarCarrito,
   obtenerAlternativas,
-  descontarExistencias,
 } from '../../utils/validaciones.js';
 
 import './pos.css';
-
-
 
 export default function POS() {
 
@@ -51,14 +51,20 @@ export default function POS() {
   // guardar los productos del pedido
   const [carrito, setCarrito] = useState([]);
 
-  // guardar las existencias actuales
-  const [insumos, setInsumos] = useState(
-    () => insumosPOS.map(item => ({ ...item }))
-  );
+  // identificar la sucursal de la venta
+  const sucursalId = 1;
 
-  const [empacados, setEmpacados] = useState(
-    () => empacadosPOS.map(item => ({ ...item }))
-  );
+  // guardar el catalogo y las recetas compartidas
+  const [productosInventario, setProductosInventario] = useState([]);
+  const [recetasInventario, setRecetasInventario] = useState([]);
+
+  // controlar la carga del inventario
+  const [cargandoInventario, setCargandoInventario] = useState(true);
+  const [errorInventario, setErrorInventario] = useState('');
+
+  // guardar las existencias actuales del inventario compartido
+  const [insumos, setInsumos] = useState([]);
+  const [empacados, setEmpacados] = useState([]);
 
   // controlar el modal de pago y los mensajes
   const [modalPago, setModalPago] = useState(false);
@@ -77,27 +83,95 @@ export default function POS() {
   // controlar el numero de venta de prueba
   const [correlativo, setCorrelativo] = useState(1);
 
+  // cargar los datos compartidos del inventario
+  useEffect(() => {
+  let activo = true;
+
+  const cargarInventario = async () => {
+    setCargandoInventario(true);
+    setErrorInventario('');
+
+    try {
+      const [productosActuales, insumosActuales, recetasActuales] =
+        await Promise.all([
+          listarProductos(),
+          listarInsumos(),
+          listarRecetas()
+        ]);
+
+      if (!activo) return;
+
+      setProductosInventario(productosActuales);
+      setRecetasInventario(recetasActuales);
+
+      // adaptar los insumos al formato de las validaciones del POS
+      setInsumos(
+        insumosActuales
+          .filter(item => Number(item.branchId) === sucursalId)
+          .map(item => ({
+            id: Number(item.id),
+            nombre: item.name,
+            stock: Number(item.quantity),
+            unidad: item.unit
+          }))
+      );
+
+      // obtener las existencias de los productos empacados
+      setEmpacados(
+        productosActuales
+          .filter(item => item.tipo === 'empacado')
+          .map(item => ({
+            productoId: Number(item.id),
+            stock: Number(item.stock ?? 0)
+          }))
+      );
+
+    } catch (err) {
+      if (activo) {
+        setErrorInventario(
+          err.message || 'No se pudo cargar el inventario.'
+        );
+      }
+    } finally {
+      if (activo) {
+        setCargandoInventario(false);
+      }
+    }
+  };
+
+  cargarInventario();
+
+  // volver a consultar cuando cambien las existencias
+  window.addEventListener(
+    EVENTO_INVENTARIO,
+    cargarInventario
+  );
+
+  // limpiar el evento al salir del POS
+  return () => {
+    activo = false;
+
+    window.removeEventListener(
+      EVENTO_INVENTARIO,
+      cargarInventario
+    );
+  };
+
+  }, [sucursalId]);
+
   // obtener los importes del pedido
   const { subtotal, iva, total } = calcularTotales(carrito);
 
   // calcular la disponibilidad con las existencias actuales
-  const catalogo =
-    modoDemostracion
-      ? productos.map(producto => ({
-
-          ...producto,
-
-          disponibilidad: calcularDisponibilidad(
-            producto.id,
-            insumos,
-            recetasPOS,
-            empacados
-          )
-
-        }))
-
-      : [];
-
+  const catalogo = productosInventario.map(producto => ({
+  ...producto,
+  disponibilidad: calcularDisponibilidad(
+    producto.id,  
+    insumos,
+    recetasInventario,
+    empacados
+  )
+}));
   // obtener alternativas segun las existencias del pedido
   const alternativas = alertaStock
 
@@ -106,7 +180,7 @@ export default function POS() {
         catalogo,
         carrito,
         insumos,
-        recetasPOS,
+        recetasInventario,
         empacados
       )
 
@@ -117,12 +191,31 @@ export default function POS() {
     setAlertaStock(null);
     setMostrarAlternativas(false);
   };
+    // comprobar que el inventario este disponible
+  const validarInventario = () => {
+  if (cargandoInventario) {
+    return 'Consultando las existencias del inventario.';
+  }
+
+  if (errorInventario) {
+    return errorInventario; 
+  }
+
+  return '';
+  };
 
   // agregar un producto validando las existencias
   const agregarProducto = (producto) => {
     if (bloqueoVenta.current) return;
 
     setMensaje('');
+    // comprobar que el inventario este disponible
+    const mensajeInventario = validarInventario();
+
+    if (mensajeInventario) {
+    setMensaje(mensajeInventario);
+    return;
+    } 
 
     // comprobar si el producto ya esta en el carrito
     const existe = carrito.find(
@@ -130,7 +223,7 @@ export default function POS() {
     );
 
     // preparar el nuevo pedido
-    const nuevoCarrito = existe
+    const nuevoCarrito = existe 
 
       ? carrito.map(item =>
           item.productoId === producto.id
@@ -158,7 +251,7 @@ export default function POS() {
     const resultado = validarCarrito(
       nuevoCarrito,
       insumos,
-      recetasPOS,
+      recetasInventario,
       empacados
     );
 
@@ -179,7 +272,6 @@ export default function POS() {
 
     // actualizar el carrito
     setCarrito(nuevoCarrito);
-
     cerrarAlertaStock();
 
   };
@@ -220,6 +312,7 @@ export default function POS() {
 
     cerrarAlertaStock();
     setMensaje('');
+    
 
   };
 
@@ -290,7 +383,14 @@ export default function POS() {
     ) {
     return;
     }
+    // comprobar que el inventario este disponible
+  const mensajeInventario = validarInventario();
 
+  if (mensajeInventario) {
+  cerrarAlertaStock();
+  setMensaje(mensajeInventario);
+  return;
+  }
     // comprobar que la caja este abierta
     const mensajeCaja = validarTurno();
 
@@ -307,7 +407,7 @@ export default function POS() {
     const resultado = validarCarrito(
     carrito,
     insumos,
-    recetasPOS,
+    recetasInventario,
     empacados
     );
 
@@ -351,6 +451,14 @@ export default function POS() {
       );
       return;
     }
+    // comprobar nuevamente el estado del inventario
+   const mensajeInventario = validarInventario();
+
+   if (mensajeInventario) {
+   setModalPago(false);
+   setMensaje(mensajeInventario);
+   return;
+   }
 
     // comprobar nuevamente que la caja este abierta
     const mensajeCaja = validarTurno();
@@ -369,10 +477,10 @@ export default function POS() {
     }
 
     // validar y calcular el descuento de existencias
-    const resultado = descontarExistencias(
+    const resultado = validarCarrito(
       carrito,
       insumos,
-      recetasPOS,
+      recetasInventario,
       empacados
     );
 
@@ -385,6 +493,8 @@ export default function POS() {
 
     // preparar la informacion de la venta
     const venta = {
+
+      id: crypto.randomUUID(),
 
       correlativo: String(correlativo).padStart(6, '0'),
 
@@ -410,6 +520,26 @@ export default function POS() {
     // registrar el ingreso en caja
     try {
 
+      // consultar nuevamente el estado real del turno simulado
+      const estadoActual = await obtenerEstadoCaja();
+
+      // comprobar que la caja siga abierta
+      if (!estadoActual.abierta) {
+      throw new Error('La caja se encuentra cerrada.');
+      }
+
+      // comprobar que el turno siga siendo el mismo
+      if (estadoActual.caja?.id !== venta.cajaId) {
+      throw new Error('El turno cambió. Vuelve a iniciar el cobro.');
+      }
+      
+      // descontar las existencias del inventario compartido
+      await actualizarInventarioPorVenta(
+      venta.productos,
+      sucursalId,
+      venta.id
+      );
+
       await registrarVentaCajaSimulada({
         turnoId: venta.cajaId,
         total: venta.total,
@@ -429,10 +559,6 @@ export default function POS() {
 
     }
 
-    // actualizar las existencias despues de vender
-    setInsumos(resultado.insumos);
-    setEmpacados(resultado.empacados);
-
     // mostrar la informacion de la venta de prueba
     console.log('Venta simulada:', {
 
@@ -449,10 +575,6 @@ export default function POS() {
       metodoPago: venta.pago.metodoPago
 
     });
-
-    // mostrar las existencias actualizadas
-    console.table(resultado.insumos);
-    console.table(resultado.empacados);
 
     // guardar la venta confirmada
     setVentaConfirmada(venta);
