@@ -1,17 +1,19 @@
 import { get, post, put } from './client.js';
 import { mockProveedores } from '../mocks/proveedores.js';
-import { compras as mockCompras } from '../mocks/compras.js';
+import { actualizarInventarioPorCompra } from './inventario.js';
+import { modoDemostracion } from './mode.js';
+import { cargarDatos, guardarDatos } from '../mocks/comprasStore.js';
+import { obtenerColeccion } from '../mocks/inventarioStore.js';
 
-const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
+const USE_MOCK = modoDemostracion;
 
-let proveedores = mockProveedores.map((proveedor) => ({
-  ...proveedor,
-}));
+const CLAVE_PROVEEDORES = 'origenes-proveedores-v1';
 
-let registrosCompras = mockCompras.map((compra) => ({
-  ...compra,
-  detalles: compra.detalles.map((detalle) => ({ ...detalle })),
-}));
+let proveedores = USE_MOCK
+  ? cargarDatos(CLAVE_PROVEEDORES, mockProveedores)
+  : [];
+
+let registrosCompras = [];
 
 const esperar = () =>
   new Promise((resolve) => setTimeout(resolve, 300));
@@ -21,6 +23,7 @@ const esperar = () =>
 export const listarCompras = async () => {
   if (USE_MOCK) {
     await esperar();
+    registrosCompras = obtenerColeccion('compras');
 
     return registrosCompras.map((compra) => ({
       ...compra,
@@ -84,9 +87,9 @@ export const crearCompra = async (compra) => {
 
     const nuevaCompra = {
       id: Math.max(
-        0,
-        ...registrosCompras.map((item) => item.id)
-      ) + 1,
+  Date.now(),
+  ...registrosCompras.map((item) => item.id + 1)
+),
       proveedorId: proveedor.id,
       proveedor: proveedor.compania,
       sucursalId: Number(compra.sucursalId),
@@ -105,7 +108,9 @@ export const crearCompra = async (compra) => {
       detalles,
     };
 
-    registrosCompras = [...registrosCompras, nuevaCompra];
+   await actualizarInventarioPorCompra(nuevaCompra, true);
+
+registrosCompras = obtenerColeccion('compras');
 
     return {
       ...nuevaCompra,
@@ -148,12 +153,16 @@ export const crearProveedor = async (proveedor) => {
 
     const nuevoProveedor = {
       ...proveedor,
-      id: Math.max(0, ...proveedores.map((item) => item.id)) + 1,
+      id: Math.max(
+  Date.now(),
+  ...proveedores.map((item) => item.id + 1)
+),
       correo,
       activo: proveedor.activo ?? true,
     };
 
     proveedores = [...proveedores, nuevoProveedor];
+    guardarDatos(CLAVE_PROVEEDORES, proveedores);
 
     return { ...nuevoProveedor };
   }
@@ -191,6 +200,7 @@ export const actualizarProveedor = async (id, proveedor) => {
         ? { ...item, ...proveedor, id, correo }
         : item
     );
+    guardarDatos(CLAVE_PROVEEDORES, proveedores);
 
     return {
       ...proveedores.find((item) => item.id === id),

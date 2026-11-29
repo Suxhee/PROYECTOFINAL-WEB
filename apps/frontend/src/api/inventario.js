@@ -179,7 +179,8 @@ export const eliminarReceta = conNotificacion(seleccionarApi(
 // El frontend únicamente notifica que debe consultar los datos nuevamente.
 export const actualizarInventarioPorCompra = conNotificacion(seleccionarApi(
     () => undefined,
-    compra => registrarEntradaCompra(compra)
+    (compra, guardarCompra = false) =>
+    registrarEntradaCompra(compra, guardarCompra)
 ));
 
 export const actualizarInventarioPorVenta = conNotificacion(seleccionarApi(

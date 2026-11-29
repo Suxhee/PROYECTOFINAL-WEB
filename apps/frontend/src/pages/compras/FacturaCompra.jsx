@@ -11,7 +11,7 @@ import {
   crearCompra,
   listarCompras,
 } from '../../api/compras.js';
-import { insumos } from '../../mocks/insumos.js';
+import useInsumos from '../../hooks/useInsumos.js';
 import { formatearMoneda } from '../../utils/format.js';
 import {
   generarAlertasStock,
@@ -37,6 +37,17 @@ const crearDetalleVacio = (id) => ({
 });
 const TASA_IVA = 0.13;
 export default function FacturaCompra() {
+  const inventario = useInsumos();
+
+const insumos = inventario.data
+  .filter((item) => Number(item.branchId) === 1)
+  .map((item) => ({
+    ...item,
+    nombre: item.name,
+    unidad: item.unit,
+    stock: Number(item.quantity),
+    stockMinimo: Number(item.minimumQuantity),
+  }));
   const [proveedores, setProveedores] = useState([]);
   const [comprasHistoricas, setComprasHistoricas] = useState([]);
 const [errorHistorial, setErrorHistorial] = useState('');
@@ -288,7 +299,7 @@ const validarCompra = () => {
 const manejarEnvio = async (event) => {
   event.preventDefault();
 
-  if (guardando) return;
+  if (guardando || inventario.loading || inventario.error) return;
 
   setMensajeExito('');
   setErrorRegistro('');
@@ -348,9 +359,9 @@ const manejarEnvio = async (event) => {
   }
 };
 
-  if (cargando) {
-    return <LoadingSpinner label="Cargando proveedores..." />;
-  }
+ if (cargando || (inventario.loading && inventario.data.length === 0)) {
+  return <LoadingSpinner label="Cargando datos de compra..." />;
+}
 
   if (error) {
     return <AlertMessage color="danger">{error}</AlertMessage>;
@@ -361,6 +372,28 @@ const manejarEnvio = async (event) => {
       <h2 className="h4 mb-3">Registro de compra</h2>
 
       <form onSubmit={manejarEnvio} noValidate>
+        {inventario.error && (
+  <AlertMessage color="danger">
+    No se pudo consultar el inventario: {inventario.error}
+
+    <div className="mt-2">
+      <Button
+        type="button"
+        color="danger"
+        outline
+        size="sm"
+        onClick={inventario.recargar}
+        disabled={inventario.loading}
+      >
+        Reintentar
+      </Button>
+    </div>
+  </AlertMessage>
+)}
+
+{inventario.loading && (
+  <LoadingSpinner label="Actualizando existencias..." />
+)}
         {mensajeExito && (
   <AlertMessage color="success">
     {mensajeExito}
@@ -684,7 +717,12 @@ const manejarEnvio = async (event) => {
 <Button
   type="submit"
   color="primary"
-  disabled={guardando}
+  disabled={
+  guardando ||
+  inventario.loading ||
+  Boolean(inventario.error) ||
+  insumos.length === 0
+}
 >
   {guardando ? 'Registrando...' : 'Registrar compra'}
 </Button>
