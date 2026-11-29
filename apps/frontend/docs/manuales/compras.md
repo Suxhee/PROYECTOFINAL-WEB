@@ -4,7 +4,7 @@
 
 **Módulo:** Compras y Proveedores
 
-**Versión del manual:** 1.0
+**Versión del manual:** 1.1
 
 **Fecha:** Noviembre de 2026
 
@@ -38,9 +38,16 @@ Durante las pruebas locales, la aplicación se encuentra disponible en:
 
 http://127.0.0.1:5173
 
-Actualmente, el módulo puede utilizarse en modo de demostración,
-lo que permite evaluar sus funcionalidades mediante datos simulados
-sin depender de una conexión activa con la base de datos.
+Actualmente, el módulo dispone de dos modos de funcionamiento:
+
+- Modo de demostración: utiliza datos simulados y almacenamiento local del navegador.
+- Modo real: utiliza servicios HTTP para comunicarse con el backend.
+
+En el modo de demostración, los proveedores, las compras y las existencias actualizadas se conservan después de recargar la aplicación.
+
+La información almacenada localmente pertenece al navegador utilizado y no se sincroniza entre dispositivos.
+
+El funcionamiento con el backend real todavía requiere pruebas de integración.
 
 ## 4. Navegación general
 
@@ -154,11 +161,13 @@ El formulario contiene los siguientes campos:
 | Campo | Obligatorio | Restricción |
 |---|---|---|
 | Compañía | Sí | Máximo 50 caracteres. |
-| Nombre del contacto | Sí | Máximo 50 caracteres. |
+| Nombre del contacto | Solo en modo simulado | Máximo 50 caracteres. |
 | Correo electrónico | Sí | Formato válido y máximo 50 caracteres. |
 | Teléfono | No | 8 dígitos si se proporciona. |
 | Dirección | No | Máximo 100 caracteres. |
 | Proveedor activo | No | Activado de manera predeterminada. |
+
+El campo Nombre del contacto se encuentra disponible únicamente en modo de demostración, debido a que el contrato actual del backend no contempla este dato.
 
 Los campos identificados con un asterisco son obligatorios.
 
@@ -242,12 +251,18 @@ En la sección Datos de la factura se deben completar los siguientes campos:
 | Proveedor | Proveedor responsable del suministro de insumos. | Sí |
 | Número de factura | Identificador del documento de compra. | Sí |
 | Fecha de compra | Fecha correspondiente a la adquisición. | Sí |
+| Tipo de documento | Permite seleccionar Factura o Comprobante de Crédito Fiscal. | Sí |
+| Categoría de compra | Permite clasificar la compra como Costo o Gasto. | Sí |
 | Condición de pago | Permite seleccionar Contado o Crédito. | Sí |
 | Fecha límite de pago | Fecha máxima establecida para pagar la factura. | Solo para compras al crédito |
 
 El sistema muestra únicamente los proveedores activos en el listado de selección.
 
 La fecha de compra se establece inicialmente con la fecha actual del dispositivo y la condición de pago predeterminada es Contado.
+
+El tipo de documento predeterminado es Comprobante de Crédito Fiscal (CCF) y la categoría predeterminada es Costo.
+
+El usuario debe seleccionar los valores correspondientes al documento recibido y a la naturaleza de la compra.
 
 ### 7.2. Selección de insumos
 
@@ -263,6 +278,12 @@ Para agregar un insumo:
 6. Presionar el botón + Agregar insumo si se necesita incorporar otro producto.
 
 Cada insumo muestra su nombre y unidad de medida.
+
+El catálogo de insumos se obtiene del módulo de Inventario, permitiendo que ambos módulos utilicen la misma información.
+
+Las cantidades disponibles se utilizan para calcular las alertas preventivas de abastecimiento.
+
+Si ocurre un error al consultar el catálogo, el usuario debe intentar cargar nuevamente la información antes de registrar la compra.
 
 El sistema evita seleccionar un mismo insumo en diferentes filas. Además, limita la cantidad de filas a la cantidad de insumos disponibles.
 
@@ -348,7 +369,19 @@ Si ocurre un error durante el registro, se muestra el mensaje correspondiente y 
 
 Las alertas preventivas son recomendaciones y no impiden registrar una compra que cumple las validaciones obligatorias.
 
-En el modo de demostración, las compras se registran utilizando datos simulados. Esto no representa una actualización real de la base de datos ni de las existencias del inventario.
+En el modo de demostración, después de registrar correctamente una compra:
+
+1. La compra se incorpora al historial.
+2. Las existencias de los insumos adquiridos aumentan.
+3. La compra y las existencias actualizadas se conservan en el almacenamiento local.
+4. Los componentes de inventario reciben una notificación del cambio.
+5. El formulario recupera sus valores iniciales.
+
+Si el registro falla por una factura duplicada o por un error de almacenamiento, no deben incrementarse las existencias ni incorporarse la compra al historial.
+
+En modo real, el backend es responsable de registrar la compra y actualizar las existencias mediante sus operaciones de base de datos.
+
+La integración con SQL Server todavía requiere verificación.
 
 ## 8. Compras al contado y al crédito
 
@@ -743,7 +776,7 @@ La detección de posibles compras duplicadas mediante órdenes pendientes de rec
 | Campo | Validación |
 |---|---|
 | Compañía | Obligatorio, máximo 50 caracteres. |
-| Nombre del contacto | Obligatorio, máximo 50 caracteres. |
+| Nombre del contacto | Obligatorio únicamente en modo simulado, máximo 50 caracteres. |
 | Correo electrónico | Obligatorio, formato válido y máximo 50 caracteres. |
 | Teléfono | Opcional; si se proporciona, debe contener ocho dígitos. |
 | Dirección | Opcional, máximo 100 caracteres. |
@@ -758,7 +791,8 @@ El sistema simulado también verifica que el correo electrónico no se encuentre
 | Proveedor | Debe existir y encontrarse activo. |
 | Número de factura | Obligatorio. |
 | Fecha de compra | Obligatoria. |
-| Condición de pago | Contado o Crédito. |
+| Tipo de documento | Factura o Comprobante de Crédito Fiscal. |
+| Categoría de compra | Costo o Gasto. |
 | Fecha límite de pago | Obligatoria para compras al crédito. |
 | Vencimiento | No puede ser anterior a la fecha de compra. |
 | Detalle de compra | Debe contener al menos un insumo. |
@@ -817,6 +851,8 @@ Ingresar a la pestaña Nueva compra y completar los siguientes datos:
 | Proveedor | Distribuidora Central |
 | Número de factura | FAC-DEMO-001 |
 | Fecha de compra | Fecha actual |
+| Tipo de documento | Comprobante de Crédito Fiscal |
+| Categoría de compra | Costo |
 | Condición de pago | Crédito |
 | Fecha límite de pago | Cinco días después de la fecha de compra |
 
@@ -826,6 +862,7 @@ Agregar los siguientes insumos:
 |---|---:|---:|---:|
 | Maíz | 5 | 10 | $8.00 |
 | Quesillo | 2 | 5 | $10.00 |
+Los nombres de los insumos son ilustrativos. Si no se encuentran disponibles en el catálogo actual de inventario, deben seleccionarse insumos existentes y respetar sus unidades de medida.
 
 ### 13.3. Revisar los resultados
 
@@ -841,6 +878,16 @@ Agregar los siguientes insumos:
 Revisar las alertas preventivas, presionar Registrar compra y verificar el mensaje de éxito.
 
 Si el número de factura ya existe para el proveedor seleccionado, utilizar un número diferente.
+
+Después de registrar correctamente la compra:
+
+1. Ingresar al módulo Inventario.
+2. Localizar los insumos adquiridos.
+3. Verificar que sus existencias hayan aumentado según las cantidades registradas.
+4. Recargar la aplicación.
+5. Comprobar que la compra y las existencias actualizadas se conservan.
+
+Estas verificaciones corresponden al modo de demostración.
 
 ### 13.4. Consultar el historial
 
@@ -862,26 +909,37 @@ Como la fecha límite corresponde a los próximos cinco días, debe aparecer una
 
 ## 14. Limitaciones actuales
 
-1. Los proveedores, insumos y compras utilizan datos simulados en el modo de demostración.
-2. Los cambios realizados no cuentan con persistencia permanente.
-3. Al recargar completamente la aplicación, los datos simulados pueden restablecerse.
-4. El registro de compras todavía no actualiza las existencias reales del inventario.
-5. La integración con la base de datos depende de los servicios disponibles en el backend.
-6. La sucursal utilizada corresponde provisionalmente al identificador 1.
+1. El modo de demostración utiliza datos simulados.
+2. Los datos se conservan mediante el almacenamiento local del navegador.
+3. El almacenamiento local no sincroniza información entre dispositivos.
+4. Eliminar los datos del navegador puede provocar la pérdida de los registros simulados.
+5. La integración con el backend real y SQL Server requiere verificación.
+6. La sucursal utilizada en modo simulado corresponde provisionalmente al identificador 1.
 7. No se encuentra disponible el registro de abonos parciales.
-8. No se procesan pagos reales a proveedores.
+8. No se procesan pagos a proveedores desde la interfaz.
 9. No se permite editar, eliminar ni anular compras desde el historial.
 10. La detección de órdenes de compra pendientes de recepción continúa pendiente.
 11. El umbral preventivo de exceso no representa una capacidad máxima real de almacenamiento.
 12. Las recomendaciones no consideran predicciones de demanda futura.
 13. Las alertas de vencimiento no generan notificaciones externas.
-14. Los vencimientos no se actualizan automáticamente al cambiar de día sin una nueva evaluación de la pantalla.
+14. Los vencimientos requieren una nueva evaluación de la pantalla al cambiar de día.
+15. La interfaz visual de inicio de sesión requiere integración adicional.
+16. La integración financiera entre compras y caja continúa pendiente.
+17. El nombre del contacto del proveedor se encuentra disponible únicamente en modo simulado.
 
-La versión actual permite demostrar las funcionalidades del frontend y verificar sus reglas de negocio, sin afirmar que existe una operación financiera o de inventario completamente integrada con la base de datos.
+La versión actual permite demostrar las funcionalidades del frontend, la persistencia local y la integración simulada entre compras e inventario.
+
+El funcionamiento definitivo con la base de datos requiere pruebas conjuntas con el backend.
 
 ## 15. Capturas y evidencias
 
 Las siguientes evidencias muestran las funcionalidades del módulo de compras y proveedores durante su ejecución en el entorno de demostración.
+
+Las capturas corresponden a una versión anterior del módulo y se conservan como evidencia histórica del desarrollo.
+
+La distribución visual, los insumos disponibles y algunos campos del formulario pueden diferir de la versión actual.
+
+Las capturas deberán actualizarse después de completar la integración y el diseño visual definitivo del sistema.
 
 ### 15.1. Listado de proveedores
 

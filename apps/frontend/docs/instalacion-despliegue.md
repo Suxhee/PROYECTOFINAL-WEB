@@ -4,7 +4,9 @@
 
 Documentar el procedimiento de instalación, compilación y despliegue local del frontend del sistema ERP/POS Restaurante Orígenes SV, garantizando su reproducibilidad en los entornos evaluados.
 
-Fecha de verificación: 27 de noviembre de 2026.
+Fecha de verificación inicial: 27 de noviembre de 2026.
+
+Última actualización: 29 de noviembre de 2026.
 
 ## 2. Tecnologías utilizadas
 
@@ -21,6 +23,7 @@ Fecha de verificación: 27 de noviembre de 2026.
 ## 3. Requisitos del sistema
 
 - Node.js 20.19 o superior, respetando los requisitos de las dependencias.
+- Node.js v24.20.0 como versión verificada para ejecutar la compilación y las pruebas automatizadas actuales.
 - npm.
 - Git.
 - Docker Desktop para las pruebas de despliegue local.
@@ -28,15 +31,35 @@ Fecha de verificación: 27 de noviembre de 2026.
 
 ## 4. Instalación del proyecto
 
-Desde la raíz del repositorio, ejecutar:
+## 4. Instalación del proyecto
+
+Desde la raíz del repositorio, cuando exista un archivo
+package-lock.json válido y actualizado, ejecutar:
 
 ```sh
 npm ci
 ```
 
-Este comando instala las dependencias utilizando las versiones registradas en el archivo package-lock.json.
+Este comando instala las dependencias utilizando las versiones
+registradas en el archivo package-lock.json.
 
-La instalación reproducible fue verificada con una configuración experimental corregida del archivo lock. Su incorporación al repositorio compartido está pendiente de aprobación.
+Si el repositorio no dispone de este archivo, ejecutar:
+
+```sh
+npm install
+```
+
+Este procedimiento instala las dependencias y genera
+un nuevo archivo package-lock.json.
+
+La instalación reproducible fue verificada anteriormente
+con una configuración experimental corregida del archivo lock.
+
+Después de integrar los cambios de develop, la configuración
+definitiva de dependencias requiere una nueva revisión.
+
+La incorporación del archivo lock y cualquier modificación
+de versiones compartidas debe coordinarse con el equipo.
 
 ## 5. Variables de entorno
 
@@ -49,7 +72,50 @@ VITE_USE_MOCK=true
 
 VITE_API_URL establece la dirección base de los servicios de API.
 
-VITE_USE_MOCK permite utilizar datos simulados durante el desarrollo y las demostraciones.
+VITE_USE_MOCK determina el modo de funcionamiento de los servicios.
+
+### 5.1. Modo de demostración
+
+```env
+VITE_API_URL=/api
+VITE_USE_MOCK=true
+```
+
+Este modo permite utilizar las funcionalidades simuladas
+sin depender de una conexión activa con SQL Server.
+
+Los proveedores, las compras y las existencias simuladas
+se conservan mediante localStorage.
+
+### 5.2. Modo real
+
+```env
+VITE_API_URL=/api
+VITE_USE_MOCK=false
+```
+
+Este modo utiliza solicitudes HTTP para comunicarse
+con los servicios del backend.
+
+Para utilizar los servicios protegidos se requiere
+una sesión válida y un token JWT.
+
+El cliente HTTP incorpora el token mediante el
+encabezado Authorization con el esquema Bearer.
+
+La interfaz visual de inicio de sesión y la integración
+completa con el backend todavía requieren verificación.
+
+Los errores de comunicación no provocan una sustitución
+automática de los servicios reales por datos simulados.
+
+### 5.3. Consideraciones de configuración
+
+Los cambios en las variables de entorno requieren
+reiniciar el servidor de desarrollo.
+
+Para aplicar cambios en una versión compilada del
+frontend, debe generarse una nueva compilación.
 
 Las variables con prefijo VITE_ pueden quedar expuestas en la compilación del frontend, por lo que no deben contener credenciales privadas.
 
@@ -222,12 +288,18 @@ La auditoría de npm no reportó vulnerabilidades conocidas en las comprobacione
 
 ## 16. Limitaciones y actividades pendientes
 
-- Aprobar la unificación de React con el equipo.
-- Incorporar las correcciones de dependencias al repositorio compartido.
+- Revisar la compatibilidad definitiva de React y Reactstrap.
+- Coordinar la configuración de dependencias con el equipo.
+- Establecer un archivo package-lock.json compartido.
+- Repetir las pruebas de instalación limpia después de la integración.
+- Verificar las pruebas automatizadas en Linux con la versión actual.
 - Integrar los servicios reales del backend.
+- Verificar la autenticación y autorización de usuarios.
 - Verificar las operaciones con SQL Server.
+- Completar la integración de los módulos del sistema.
 - Realizar el despliegue público definitivo.
-- Actualizar el README general después de aprobar la configuración compartida.
+- Configurar HTTPS para el entorno de producción.
+- Actualizar el README general con la configuración definitiva.
 
 ## 17. Conclusión
 
@@ -236,3 +308,82 @@ Las pruebas realizadas demuestran que la configuración experimental del fronten
 También se verificó el funcionamiento de Nginx como servidor de archivos estáticos y proxy inverso mediante un backend temporal.
 
 Estos resultados proporcionan una base técnica para el despliegue definitivo del sistema, sujeto a la integración de los módulos y la aprobación de las dependencias compartidas.
+
+
+## 18. Verificación posterior a la integración
+
+Fecha: 29 de noviembre de 2026.
+
+Rama: feature/integracion-compras.
+
+### 18.1. Entorno verificado
+
+| Herramienta | Versión o entorno |
+|---|---|
+| Sistema operativo | Windows |
+| Terminal | Git Bash |
+| Node.js | v24.20.0 |
+| Vite | v6.4.6 |
+
+### 18.2. Resultados de compilación
+
+| Indicador | Resultado |
+|---|---:|
+| Módulos transformados | 306 |
+| Tiempo de compilación | 7.21 segundos |
+| JavaScript compilado | 473.71 kB |
+| CSS compilado | 255.62 kB |
+| JavaScript comprimido con gzip | 134.55 kB |
+| CSS comprimido con gzip | 35.44 kB |
+| Estado | Exitosa |
+
+### 18.3. Pruebas automatizadas
+
+Desde la raíz del repositorio, ejecutar:
+
+```sh
+node --experimental-test-module-mocks --test apps/frontend/tests/*.test.js
+```
+
+| Indicador | Resultado |
+|---|---:|
+| Pruebas ejecutadas | 109 |
+| Pruebas aprobadas | 109 |
+| Pruebas fallidas | 0 |
+| Pruebas relacionadas con compras | 60 |
+| Porcentaje de éxito | 100 % |
+
+La simulación de módulos utiliza una funcionalidad
+experimental de Node.js.
+
+La versión utilizada para verificar estas pruebas
+fue Node.js v24.20.0.
+
+### 18.4. Verificación conjunta
+
+Para ejecutar consecutivamente la compilación y las
+pruebas automatizadas:
+
+```sh
+npm run build && node --experimental-test-module-mocks --test apps/frontend/tests/*.test.js
+```
+
+### 18.5. Alcance de los resultados
+
+Los resultados de esta sección corresponden a la versión
+posterior a la integración de compras e inventario.
+
+Las pruebas multiplataforma y de Nginx documentadas
+anteriormente corresponden a una versión experimental
+previa del frontend.
+
+La versión actual todavía requiere una nueva instalación
+limpia multiplataforma y una verificación de despliegue
+con todos los módulos integrados.
+
+Las pruebas HTTP automatizadas utilizan respuestas
+simuladas y no sustituyen la integración con el backend
+real y SQL Server.
+
+La compilación exitosa y las pruebas aprobadas no
+representan una certificación del entorno de producción.

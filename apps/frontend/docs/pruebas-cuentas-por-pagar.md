@@ -79,10 +79,35 @@ identificación de facturas vencidas.
 ## Limitaciones
 
 - Las pruebas utilizan datos simulados.
-- Los registros no persisten al recargar la aplicación.
+- Durante las pruebas iniciales del 26/11/2026, los registros no persistían al recargar la aplicación.
+- La implementación posterior incorpora persistencia mediante localStorage.
+- La información almacenada localmente no se sincroniza entre dispositivos.
 - No se gestionan abonos parciales ni pagos a proveedores.
 - La integración con el backend y SQL Server está pendiente.
 - Las reglas de vencimiento deben confirmarse con el equipo.
+
+## Actualización posterior a la integración
+
+Fecha: 29/11/2026.
+
+Rama: feature/integracion-compras.
+
+Después de integrar los módulos y actualizar los servicios
+de compras, se incorporaron las siguientes mejoras:
+
+- Persistencia local de las compras registradas.
+- Consulta de obligaciones pendientes mediante listarCuentasPorPagar.
+- Consulta del endpoint GET /purchases/payables en modo real.
+- Normalización de las respuestas del backend.
+- Manejo de errores de comunicación.
+- Pruebas automatizadas del servicio de cuentas por pagar mediante respuestas HTTP simuladas.
+
+Las 13 pruebas manuales documentadas anteriormente
+corresponden a la implementación inicial.
+
+La consulta de cuentas por pagar mediante el backend real
+y la persistencia definitiva en SQL Server todavía
+requieren pruebas de integración.
 
 ## Conclusión
 

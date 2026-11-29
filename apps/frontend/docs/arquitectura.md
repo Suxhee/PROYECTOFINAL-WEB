@@ -321,41 +321,43 @@ Esta medida no cancela directamente las solicitudes HTTP.
 
 ## 10. Comunicación con el backend
 
-La comunicación se organiza mediante una capa de
-servicios ubicada en src/api.
+La comunicación se organiza mediante una capa de servicios ubicada en `src/api`.
 
-Esta separación permite que los componentes visuales
-utilicen funciones de negocio sin implementar
-directamente toda la lógica de comunicación HTTP.
+Esta separación permite que los componentes visuales utilicen funciones de negocio sin implementar directamente toda la lógica de comunicación HTTP.
 
 ### 10.1. Servicios disponibles
 
 | Archivo | Área funcional |
 |---|---|
 | client.js | Cliente HTTP centralizado. |
+| auth.js | Operaciones de autenticación. |
+| session.js | Administración de la sesión. |
+| mode.js | Selección del modo real o simulado. |
 | ventas.js | Punto de venta. |
 | inventario.js | Inventario y recetas. |
 | compras.js | Compras y proveedores. |
+| comprasAdaptadores.js | Transformación de datos de compras y proveedores. |
 | caja.js | Operaciones de caja. |
 | rrhh.js | Recursos humanos. |
 
-La existencia de estos archivos no implica que todos
-los endpoints del backend estén implementados.
+La existencia de estos archivos no implica que todos los endpoints del backend estén disponibles o hayan sido verificados en un entorno real.
 
 ### 10.2. Cliente HTTP centralizado
 
-El archivo src/api/client.js centraliza las solicitudes
-realizadas mediante Fetch API.
+El archivo `src/api/client.js` centraliza las solicitudes realizadas mediante Fetch API.
 
 Sus responsabilidades incluyen:
 
 - Construir la URL de la solicitud.
 - Establecer el método HTTP.
 - Preparar encabezados.
+- Incorporar el token JWT cuando existe una sesión.
 - Serializar cuerpos de solicitudes en formato JSON.
 - Procesar respuestas del servidor.
 - Identificar respuestas HTTP no exitosas.
 - Gestionar errores de comunicación.
+
+La centralización permite reutilizar la lógica de comunicación y evitar su duplicación en los componentes visuales.
 
 ### 10.3. Métodos HTTP
 
@@ -364,139 +366,215 @@ Sus responsabilidades incluyen:
 | GET | Consultar información. |
 | POST | Registrar nuevos recursos u operaciones. |
 | PUT | Actualizar recursos existentes. |
+| PATCH | Actualizar parcialmente un recurso. |
 | DELETE | Eliminar recursos cuando el servicio lo permita. |
 
-El cliente HTTP proporciona funciones auxiliares
-para utilizar estos métodos.
+El cliente HTTP proporciona funciones auxiliares para utilizar estos métodos.
 
 ### 10.4. Variables de entorno
 
 | Variable | Responsabilidad |
 |---|---|
 | VITE_API_URL | Dirección base de los servicios HTTP. |
-| VITE_USE_MOCK | Activación del modo de demostración. |
+| VITE_USE_MOCK | Selección del modo de demostración. |
 
 Configuración de ejemplo:
 
-    VITE_API_URL=/api
-    VITE_USE_MOCK=true
+```env
+VITE_API_URL=/api
+VITE_USE_MOCK=true
+```
 
-Las variables utilizadas por Vite en el navegador
-no deben contener contraseñas, credenciales de base
-de datos ni otros secretos.
+Cuando `VITE_USE_MOCK` tiene el valor `false`, los servicios preparados para el modo real realizan solicitudes HTTP.
+
+Los errores del backend no provocan una sustitución automática por datos simulados.
+
+Las variables utilizadas por Vite en el navegador no deben contener contraseñas, credenciales de base de datos ni otros secretos.
 
 ### 10.5. Comunicación en desarrollo
 
-    Navegador
-        |
-        v
-    Frontend React
-        |
-        v
-    Cliente HTTP
-        |
-        v
-    Proxy de Vite (/api)
-        |
-        v
-    Backend Express
-        |
-        v
-    Sequelize
-        |
-        v
-    SQL Server
+```text
+Navegador
+    |
+    v
+Frontend React
+    |
+    v
+Servicios y adaptadores
+    |
+    v
+Cliente HTTP
+    |
+    v
+Proxy de Vite (/api)
+    |
+    v
+Backend Express
+    |
+    v
+Sequelize
+    |
+    v
+SQL Server
+```
 
-El proxy de Vite permite dirigir las solicitudes
-realizadas a /api hacia el backend configurado.
+El proxy de Vite permite dirigir las solicitudes realizadas a `/api` hacia el backend configurado.
 
-Este flujo representa la arquitectura prevista para
-las operaciones que disponen de servicios reales.
+Este flujo representa la arquitectura prevista para las operaciones que disponen de servicios reales.
 
 ### 10.6. Estado de integración
 
-La integración real del módulo de compras depende
-de la disponibilidad de los endpoints de proveedores
-y compras.
+El módulo de compras dispone de servicios HTTP adaptados a los contratos revisados del backend.
 
-Los contratos de comunicación y las diferencias
-identificadas se documentan en
-[integracion-backend-compras.md](integracion-backend-compras.md).
+Las operaciones implementadas incluyen:
+
+- Consulta de proveedores.
+- Registro y actualización de proveedores.
+- Registro de compras.
+- Consulta paginada del historial.
+- Consulta de detalles de compras.
+- Consulta de cuentas por pagar.
+
+La comunicación HTTP se ha verificado mediante pruebas automatizadas con respuestas simuladas.
+
+La validación contra el servidor real y SQL Server continúa pendiente.
+
+### 10.7. Autenticación
+
+El servicio `auth.js` permite realizar operaciones de inicio de sesión, consulta del perfil autenticado y cierre de sesión local.
+
+El archivo `session.js` administra la información del usuario y el token mediante `sessionStorage`.
+
+Cuando existe un token disponible, el cliente HTTP incorpora el encabezado:
+
+`Authorization: Bearer <token>`
+
+La interfaz visual de inicio de sesión y la protección de rutas mediante roles todavía requieren integración.
+
+### 10.8. Adaptadores de datos
+
+El archivo `comprasAdaptadores.js` permite transformar los datos internos del frontend en estructuras compatibles con el backend.
+
+Sus responsabilidades incluyen:
+
+- Normalizar respuestas de proveedores.
+- Preparar solicitudes de registro y actualización.
+- Transformar solicitudes de compras.
+- Convertir cantidades de paquetes en unidades individuales.
+- Calcular costos unitarios.
+- Convertir fechas límite de pago en días de crédito.
+- Normalizar las respuestas de compras.
+
+Esta separación permite conservar la estructura interna de los componentes React sin depender directamente de los nombres de propiedades utilizados por el backend.
+
+Los contratos y las diferencias identificadas se documentan en [integracion-backend-compras.md](integracion-backend-compras.md).
 
 ## 11. Modo de demostración
 
-El frontend dispone de datos simulados que permiten
-desarrollar y verificar funcionalidades sin depender
-completamente del backend.
+El frontend dispone de datos simulados que permiten desarrollar y verificar funcionalidades sin depender completamente del backend.
 
 ### 11.1. Archivos de datos simulados
 
 | Archivo | Información |
 |---|---|
 | mocks/caja.js | Datos de caja. |
-| mocks/compras.js | Facturas de compra. |
+| mocks/compras.js | Compras iniciales. |
 | mocks/empleados.js | Empleados. |
-| mocks/insumos.js | Insumos y existencias. |
+| mocks/insumos.js | Insumos y existencias iniciales. |
 | mocks/productos.js | Productos. |
-| mocks/proveedores.js | Proveedores. |
+| mocks/proveedores.js | Proveedores iniciales. |
 | mocks/recetas.js | Recetas. |
+
+Estos archivos proporcionan datos iniciales para las funcionalidades de demostración.
 
 ### 11.2. Funcionamiento
 
-Cuando el servicio correspondiente utiliza el modo
-de demostración, las operaciones se realizan mediante
-datos simulados.
+El archivo `src/api/mode.js` permite seleccionar el modo de funcionamiento de los servicios.
 
-    Componente React
-        |
-        v
-    Servicio de src/api
-        |
-        +-- Modo demostración
-        |       |
-        |       v
-        |   Datos simulados
-        |
-        +-- Modo real
-                |
-                v
-            Cliente HTTP
-                |
-                v
-            Backend Express
+```text
+Componente React
+    |
+    v
+Servicio de src/api
+    |
+    +-- Modo demostración
+    |       |
+    |       v
+    |   Datos simulados
+    |       |
+    |       v
+    |   Almacenamiento local
+    |
+    +-- Modo real
+            |
+            v
+        Adaptadores de datos
+            |
+            v
+        Cliente HTTP
+            |
+            v
+        Backend Express
+```
 
-La implementación del modo real depende de cada
-servicio y de los endpoints disponibles.
+El almacenamiento local y los adaptadores se utilizan según las necesidades de cada servicio.
 
 ### 11.3. Simulación de operaciones
 
-En el módulo de compras se simulan operaciones
-asíncronas mediante promesas y tiempos de espera.
+En el módulo de compras se simulan operaciones asíncronas mediante promesas y tiempos de espera.
 
-Esto permite verificar estados de carga, registro
-de información, actualización de componentes
-y mensajes de confirmación.
+Esto permite verificar estados de carga, registro de información, actualización de componentes y mensajes de confirmación.
 
-Los datos modificados se mantienen en memoria
-durante la ejecución de la aplicación.
+Los proveedores, las compras y las existencias modificadas pueden conservarse mediante `localStorage`, incluso después de recargar la aplicación.
 
 ### 11.4. Limitaciones del modo de demostración
 
-- No proporciona persistencia permanente.
-- Los datos pueden restablecerse al recargar la aplicación.
+- No sustituye una base de datos relacional.
+- Los datos pueden perderse si se elimina el almacenamiento del navegador.
 - No sustituye las validaciones del servidor.
 - No garantiza autorización de usuarios.
 - No representa transacciones reales de base de datos.
 - No garantiza sincronización entre diferentes dispositivos.
+- No garantiza consistencia entre operaciones concurrentes de diferentes usuarios.
+- Está destinado al desarrollo, pruebas y demostración.
+
+### 11.5. Persistencia de proveedores
+
+El módulo de compras utiliza el archivo `comprasStore.js` como apoyo para las operaciones de almacenamiento de proveedores.
+
+La información se conserva mediante la clave:
+
+`origenes-proveedores-v1`
+
+Durante el registro o actualización de un proveedor, el servicio prepara una nueva colección de datos.
+
+La colección se guarda antes de actualizar la información mantenida en memoria.
+
+Este procedimiento reduce el riesgo de inconsistencias cuando ocurre un error de almacenamiento.
+
+### 11.6. Persistencia compartida de compras e inventario
+
+Las compras registradas y las existencias de inventario se conservan dentro de un estado compartido en modo simulado.
+
+El servicio de compras consulta esta información mediante las funciones proporcionadas por el almacenamiento de inventario.
+
+Al registrar una compra, se guardan conjuntamente el historial actualizado y las nuevas existencias.
+
+Este diseño permite:
+
+- Mantener un catálogo compartido de insumos.
+- Conservar las compras después de recargar la aplicación.
+- Conservar las existencias actualizadas.
+- Evitar movimientos adicionales por facturas duplicadas.
+- Reducir inconsistencias ante fallos de almacenamiento.
+
+La escritura conjunta mediante almacenamiento local no equivale a una transacción de SQL Server.
 
 ## 12. Arquitectura del módulo de compras
 
-El módulo de compras se encuentra en el directorio
-src/pages/compras.
+El módulo de compras se encuentra en el directorio `src/pages/compras`.
 
-Su implementación separa la navegación interna,
-la gestión de proveedores, el registro de compras
-y la consulta de obligaciones pendientes.
+Su implementación separa la navegación interna, la gestión de proveedores, el registro de compras y la consulta de obligaciones pendientes.
 
 ### 12.1. Componentes del módulo
 
@@ -505,38 +583,45 @@ y la consulta de obligaciones pendientes.
 | Compras.jsx | Administración de las pestañas del módulo. |
 | Proveedores.jsx | Consulta, registro y edición de proveedores. |
 | ProveedorForm.jsx | Formulario y validaciones de proveedores. |
-| FacturaCompra.jsx | Registro de facturas y cálculo de importes. |
+| FacturaCompra.jsx | Registro de facturas, alertas y cálculo de importes. |
 | ListadoCompras.jsx | Historial y filtros de compras. |
 | CuentasPorPagar.jsx | Indicadores financieros y vencimientos. |
 
 ### 12.2. Organización funcional
 
-    Compras.jsx
-        |
-        +-- Proveedores.jsx
-        |       |
-        |       +-- ProveedorForm.jsx
-        |
-        +-- FacturaCompra.jsx
-        |
-        +-- ListadoCompras.jsx
-        |
-        +-- CuentasPorPagar.jsx
+```text
+Compras.jsx
+    |
+    +-- Proveedores.jsx
+    |       |
+    |       +-- ProveedorForm.jsx
+    |
+    +-- FacturaCompra.jsx
+    |
+    +-- ListadoCompras.jsx
+    |
+    +-- CuentasPorPagar.jsx
+```
 
-El componente Compras.jsx utiliza un estado local
-para identificar la pestaña seleccionada.
+El componente `Compras.jsx` utiliza un estado local para identificar la pestaña seleccionada.
 
-El contenido se presenta mediante renderizado
-condicional según el valor de dicho estado.
+El contenido se presenta mediante renderizado condicional según el valor de dicho estado.
 
 ### 12.3. Archivos de apoyo
 
 | Archivo | Responsabilidad |
 |---|---|
-| api/compras.js | Operaciones relacionadas con compras y proveedores. |
+| api/compras.js | Operaciones de compras y proveedores. |
+| api/comprasAdaptadores.js | Transformación de solicitudes y respuestas. |
+| api/inventario.js | Consulta y actualización de información de inventario. |
+| api/client.js | Comunicación HTTP. |
+| api/mode.js | Selección del modo de funcionamiento. |
+| comprasStore.js | Apoyo para la persistencia de proveedores. |
+| inventarioStore.js | Administración del estado compartido de inventario y compras simuladas. |
+| hooks/useInsumos.js | Consulta y actualización del catálogo de insumos. |
 | mocks/proveedores.js | Proveedores iniciales de demostración. |
 | mocks/compras.js | Compras iniciales de demostración. |
-| mocks/insumos.js | Catálogo simulado de insumos. |
+| mocks/insumos.js | Catálogo inicial de insumos. |
 | utils/alertasCompras.js | Reglas de alertas preventivas. |
 | utils/format.js | Formato de importes y fechas. |
 | utils/validaciones.js | Funciones auxiliares de validación. |
@@ -547,49 +632,81 @@ condicional según el valor de dicho estado.
 2. El componente administra los datos ingresados.
 3. Se ejecutan las validaciones correspondientes.
 4. Se solicita el registro o actualización al servicio.
-5. El servicio procesa la operación.
-6. Se actualiza el listado de proveedores.
-7. Se muestra el resultado de la operación.
+5. El servicio selecciona el modo de funcionamiento.
+6. En modo simulado, se guarda la colección actualizada.
+7. En modo real, se transforman los datos y se realiza la solicitud HTTP.
+8. Se actualiza el listado de proveedores.
+9. Se muestra el resultado de la operación.
 
 ### 12.5. Flujo de registro de compras
 
 1. Se consultan los proveedores y los insumos disponibles.
 2. El usuario completa los datos de la factura.
-3. Se agregan los insumos adquiridos.
-4. Se calculan los subtotales, IVA y total.
-5. Se evalúan las alertas preventivas.
-6. Se ejecutan las validaciones obligatorias.
-7. Se construyen los datos de la solicitud.
-8. Se solicita el registro mediante el servicio de compras.
-9. Se presenta el resultado de la operación.
-10. El formulario se restablece si el registro es exitoso.
+3. Se selecciona el tipo de documento y la categoría de compra.
+4. Se establece la condición de pago.
+5. Se agregan los insumos adquiridos.
+6. Se calculan los subtotales, IVA y total.
+7. Se evalúan las alertas preventivas.
+8. Se ejecutan las validaciones obligatorias.
+9. Se construyen los datos de la solicitud.
+10. Se solicita el registro mediante el servicio de compras.
+11. Se actualiza la información de inventario según el modo de funcionamiento.
+12. Se presenta el resultado de la operación.
+13. El formulario se restablece si el registro es exitoso.
+
+En modo simulado, el servicio conserva conjuntamente la compra y las existencias actualizadas.
+
+En modo real, el adaptador transforma los datos y el cliente HTTP realiza la solicitud al backend.
 
 ### 12.6. Flujo de consulta financiera
 
-Las compras registradas se consultan mediante
-el servicio correspondiente.
+Las compras registradas se consultan mediante el servicio `listarCompras()`.
 
-El historial permite filtrar los registros por
-proveedor y estado de pago.
+El historial permite filtrar los registros por proveedor y estado de pago.
 
-El componente CuentasPorPagar identifica las facturas
-no pagadas, calcula los saldos pendientes y determina
-su estado de vencimiento.
+En modo real, el servicio recupera las páginas disponibles del historial.
+
+Cuando se necesitan los detalles históricos de los insumos, se realizan consultas adicionales al endpoint de detalle de compras.
+
+El componente `CuentasPorPagar.jsx` utiliza el servicio `listarCuentasPorPagar()`.
+
+En modo simulado, este servicio filtra las compras al crédito que todavía no han sido pagadas.
+
+En modo real, consulta el endpoint `/purchases/payables`.
+
+El componente presenta los saldos pendientes, la deuda total y el estado de vencimiento de las facturas.
 
 ### 12.7. Relación con otros módulos
 
-| Módulo | Relación prevista |
+| Módulo | Relación |
 |---|---|
-| Inventario | Actualización de existencias mediante compras registradas. |
-| Caja | Relación con los desembolsos asociados a compras y pagos. |
+| Inventario | Catálogo compartido y actualización de existencias. |
+| Caja | Relación prevista con desembolsos asociados a compras y pagos. |
 | Compras | Administración de proveedores y abastecimiento. |
 
-La actualización real de inventario y la integración
-financiera con caja requieren la implementación
-de los servicios y reglas correspondientes en el backend.
+La integración entre compras e inventario está implementada y verificada en modo simulado.
 
-Actualmente, el módulo permite demostrar su
-funcionamiento mediante datos simulados.
+El formulario de compras utiliza el hook `useInsumos` para consultar el catálogo compartido de inventario.
+
+En modo real, el backend es responsable de registrar la compra y actualizar las existencias mediante las operaciones correspondientes.
+
+El frontend emite una notificación de actualización para que los componentes puedan consultar nuevamente la información, sin generar un segundo movimiento de entrada.
+
+La integración financiera de compras con caja y la verificación de transacciones contra SQL Server continúan pendientes.
+
+### 12.8. Prevención de inconsistencias
+
+El módulo incorpora mecanismos destinados a reducir inconsistencias durante las operaciones de compra:
+
+- Verificación de proveedores activos.
+- Prevención de facturas duplicadas.
+- Validación de cantidades y costos.
+- Validación de tipos de documento y categorías.
+- Persistencia compartida de compras e inventario.
+- Manejo de errores de almacenamiento.
+- Prevención de movimientos adicionales de inventario en modo real.
+
+Estos mecanismos complementan las validaciones que deben realizarse en el servidor.
 
 ## 13. Reglas de negocio y validaciones
 
@@ -601,7 +718,8 @@ incorrectos antes de solicitar una operación de registro.
 
 ### 13.1. Validaciones de proveedores
 
-- Compañía y nombre del contacto obligatorios.
+- Compañía obligatoria.
+- Nombre del contacto obligatorio únicamente en modo simulado.
 - Longitud máxima de 50 caracteres para compañía y contacto.
 - Correo electrónico obligatorio y con formato válido.
 - Longitud máxima de 50 caracteres para el correo.
@@ -616,6 +734,8 @@ incorrectos antes de solicitar una operación de registro.
 - Número de factura obligatorio.
 - Fecha de compra obligatoria.
 - Condición de pago válida.
+- Tipo de documento válido: factura o ccf.
+- Categoría de compra válida: costo o gasto.
 - Fecha límite obligatoria para compras al crédito.
 - Fecha límite igual o posterior a la fecha de compra.
 - Existencia de al menos un insumo en el detalle.
@@ -797,11 +917,30 @@ las reglas de negocio y los permisos correspondientes.
 
 ### 15.3. Autenticación y autorización
 
+El frontend dispone de un servicio de autenticación
+preparado para consumir los endpoints del backend.
+
+La información del usuario y el token JWT se almacenan
+mediante sessionStorage.
+
+El cliente HTTP incorpora el token mediante el
+encabezado Authorization con el esquema Bearer.
+
+El cierre de sesión elimina la información almacenada
+localmente.
+
 El acceso a una ruta del frontend no representa
 por sí mismo una autorización para realizar operaciones.
 
 La autenticación, autorización y verificación de roles
-deben ser aplicadas mediante los mecanismos del backend.
+deben aplicarse mediante los mecanismos del backend.
+
+El almacenamiento del token en sessionStorage no
+elimina los riesgos asociados a ataques XSS.
+
+La interfaz visual de inicio de sesión, la protección
+de rutas y la gestión de sesiones expiradas requieren
+integración adicional.
 
 El modo de demostración no sustituye estos controles.
 
@@ -923,18 +1062,63 @@ funcionales manuales y pruebas automatizadas.
 
 ### 17.2. Pruebas automatizadas
 
-El archivo tests/alertas-compras.test.js contiene
-pruebas automatizadas de las funciones relacionadas
-con las alertas preventivas.
+El frontend utiliza el módulo node:test para ejecutar
+pruebas automatizadas de servicios, funciones auxiliares
+y reglas de negocio.
 
-Las pruebas verifican cálculos, condiciones límite
-y resultados esperados de las reglas de negocio.
+Las pruebas relacionadas con compras se distribuyen
+de la siguiente manera:
 
-Durante las verificaciones realizadas se ejecutaron
-22 pruebas automatizadas con resultados satisfactorios.
+| Archivo | Pruebas aprobadas |
+|---|---:|
+| alertas-compras.test.js | 22 |
+| compras-adaptadores.test.js | 16 |
+| compras-api.test.js | 14 |
+| compras-mock.test.js | 8 |
+| Total | 60 |
 
-Estas pruebas se concentran en las funciones de alertas
-y no representan una cobertura completa del frontend.
+Las pruebas verifican:
+
+- Cálculos y alertas preventivas.
+- Transformación de solicitudes y respuestas.
+- Conversión de paquetes en unidades individuales.
+- Comunicación HTTP simulada.
+- Autenticación mediante token JWT.
+- Paginación del historial.
+- Prevención de facturas duplicadas.
+- Actualización de existencias.
+- Persistencia de compras y proveedores.
+- Manejo de errores de almacenamiento.
+
+#### Resultados generales
+
+Fecha de verificación: 29/11/2026.
+
+| Indicador | Resultado |
+|---|---:|
+| Pruebas ejecutadas | 109 |
+| Pruebas aprobadas | 109 |
+| Pruebas fallidas | 0 |
+| Porcentaje de éxito | 100 % |
+| Módulos compilados | 306 |
+| Tiempo de compilación | 7.21 segundos |
+
+Comandos de verificación desde la raíz del repositorio:
+
+    npm run build
+    node --experimental-test-module-mocks --test apps/frontend/tests/*.test.js
+
+Las pruebas fueron verificadas utilizando Node.js
+v24.20.0 y Vite v6.4.6.
+
+La simulación de módulos utiliza una funcionalidad
+experimental de Node.js.
+
+Las pruebas HTTP utilizan respuestas simuladas y no
+demuestran la disponibilidad efectiva del backend.
+
+Los resultados satisfactorios no representan una
+cobertura completa de todos los componentes del sistema.
 
 ### 17.3. Evidencias
 
@@ -957,27 +1141,72 @@ Los procedimientos y verificaciones se encuentran en:
 
 La implementación presenta las siguientes limitaciones:
 
-1. El módulo de compras utiliza datos simulados.
-2. No existe persistencia permanente en el modo de demostración.
-3. La integración real de proveedores y compras continúa pendiente.
-4. Las compras no actualizan las existencias reales del inventario.
-5. La sucursal se identifica provisionalmente mediante el valor 1.
-6. No se gestionan abonos parciales ni pagos reales a proveedores.
-7. No se permite editar, eliminar ni anular compras desde el historial.
-8. No se detectan órdenes de compra pendientes de recepción.
+1. La comunicación con el backend real todavía requiere
+   validación mediante pruebas de integración.
+
+2. La persistencia mediante localStorage está destinada
+   al desarrollo y demostración.
+
+3. El almacenamiento local no garantiza sincronización
+   entre dispositivos ni consistencia entre usuarios
+   concurrentes.
+
+4. Las transacciones reales de compras e inventario
+   deben verificarse contra SQL Server.
+
+5. Se utiliza provisionalmente la sucursal 1 en modo
+   simulado. El contexto de sucursal en modo real
+   requiere confirmación.
+
+6. No se gestionan abonos parciales ni pagos a
+   proveedores desde la interfaz.
+
+7. No se permite editar, eliminar ni anular compras
+   desde el historial.
+
+8. No se detectan órdenes de compra pendientes
+   de recepción.
+
 9. Las alertas preventivas utilizan parámetros iniciales.
-10. Las recomendaciones no consideran predicciones de demanda.
+
+10. Las recomendaciones no consideran predicciones
+    de demanda.
+
 11. Los vencimientos no generan notificaciones externas.
-12. Los vencimientos requieren una nueva evaluación de la pantalla
-    para reflejar un cambio de día.
-13. La integración definitiva de las ramas del equipo está pendiente.
-14. Las modificaciones experimentales de dependencias requieren revisión.
-15. No se ha completado un despliegue público de producción.
-16. Las pruebas automatizadas no cubren todos los componentes.
-17. La autorización real depende de los mecanismos del backend.
+
+12. Los vencimientos requieren una nueva evaluación
+    de la pantalla para reflejar un cambio de día.
+
+13. La integración definitiva de las ramas del equipo
+    continúa pendiente.
+
+14. Las modificaciones experimentales de dependencias
+    requieren revisión.
+
+15. No se ha completado un despliegue público
+    de producción.
+
+16. Las pruebas automatizadas no cubren todos los
+    componentes ni todas las condiciones posibles.
+
+17. La interfaz visual de inicio de sesión y la
+    protección de rutas requieren integración.
+
+18. La autorización real depende de los mecanismos
+    implementados en el backend.
+
+19. La simulación de módulos durante las pruebas
+    utiliza una funcionalidad experimental de Node.js.
+
+20. Las reglas definitivas de precisión y redondeo
+    monetario deben verificarse con el servidor.
+
+21. La integración financiera entre compras y caja
+    continúa pendiente.
 
 Estas limitaciones permiten distinguir las funcionalidades
-demostradas de las actividades pendientes de integración.
+implementadas y verificadas de las actividades pendientes
+de integración y despliegue.
 
 ## 19. Documentación relacionada
 
@@ -1002,22 +1231,34 @@ facilita la organización, reutilización y mantenimiento
 del código.
 
 La separación entre componentes visuales, servicios,
-hooks, datos simulados y funciones auxiliares permite
-desarrollar funcionalidades de manera organizada.
+hooks, adaptadores, almacenamiento y funciones
+auxiliares permite desarrollar funcionalidades de
+manera organizada.
 
 El módulo de compras incorpora mecanismos de gestión
 de proveedores, registro de facturas, cálculos monetarios,
 consulta de historial, obligaciones pendientes y
 alertas preventivas.
 
-Las pruebas realizadas permiten verificar las
-funcionalidades implementadas dentro del alcance
-del entorno de demostración.
+La integración con inventario permite utilizar un
+catálogo compartido de insumos y conservar las compras
+junto con las existencias actualizadas en modo simulado.
+
+Los servicios HTTP y los adaptadores permiten preparar
+la comunicación con el backend sin modificar
+directamente la estructura interna de los componentes.
+
+El cliente HTTP incorpora mecanismos de autenticación
+mediante tokens JWT.
+
+La compilación exitosa y las 109 pruebas automatizadas
+aprobadas respaldan el funcionamiento de las
+características evaluadas.
 
 La consolidación del sistema requiere completar
-la integración con el backend, coordinar las ramas
-del equipo y ejecutar pruebas conjuntas antes
-de establecer una versión definitiva de producción.
+la integración con el backend real, coordinar las ramas
+del equipo y ejecutar pruebas conjuntas antes de
+establecer una versión definitiva de producción.
 
 ---
 
