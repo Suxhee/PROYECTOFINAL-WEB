@@ -3,7 +3,7 @@ const controlador = require('../controllers/purchases.controller'); // Funciones
 const { auth: authenticate } = require('../middlewares/auth');
 const { roles: authorize } = require('../middlewares/roles');
 
-router.use(authenticate, authorize('admin', 'gerente')); // Todo este modulo es solo para admin y gerente.
+router.use(authenticate, authorize('admin', 'gerente', 'compras')); // Todo este modulo es solo para admin y gerente.
 
 // --- Proveedores ---
 router.get('/suppliers', controlador.listarProveedores); // listar

@@ -4,7 +4,7 @@ const { auth: authenticate } = require('../middlewares/auth');
 const { roles: authorize } = require('../middlewares/roles');
 
 
-router.use(authenticate, authorize('admin', 'gerente'));// solo para admin y gerente.
+router.use(authenticate, authorize('admin', 'rrhh'));// solo para admin y gerente.
 
 // --- Empleados ---
 router.get('/employees', controlador.listarEmpleados); // listar

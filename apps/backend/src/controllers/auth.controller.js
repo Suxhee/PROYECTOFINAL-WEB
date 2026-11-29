@@ -1,111 +1,34 @@
 const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
-const { User } = require('../models/index.model');
 const env = require('../config/env');
-
-const ROLES_VALIDOS = ['admin', 'gerente', 'cajero', 'barista']; //roles existentes
-
-//==============================================
-//            FUNCIONES AUXILIARES
-//==============================================
-
-const firmarToken = (usuario) =>   //crea el token con el ID y el rol del usuario
-  jwt.sign({ id: usuario.id, role: usuario.role }, env.JWT_SECRET, {
-    expiresIn: env.JWT_EXPIRES_IN || '8h',
-  });
-
-const limpiarUsuario = (usuario) => {  //Devuelve el usuario sin la contraseña para no mandarla al Frontend
-  const { password, ...rest } = usuario.toJSON();
-  return rest;
-};
-
-//==============================================
-//                 CONTROLLERS
-//==============================================
-
-/* POST /api/auth/register
-CREA UN USUARIO NUEVO */
-const registrar = async (req, res, next) => {
-  try {
-    const { name, email, password, role } = req.body;
-
-    if (!name || !email || !password) {
-      return res
-        .status(400)
-        .json({ success: false, message: 'name, email y password son obligatorios' });
-    }
-    if (password.length < 6) {
-      return res
-        .status(400)
-        .json({ success: false, message: 'La contraseña debe tener al menos 6 caracteres' });
-    }
-
-    const existe = await User.findOne({ where: { email } });
-    if (existe) {
-      return res.status(409).json({ success: false, message: 'El correo ya está registrado' });
-    }
-
-    // Solo un admin autenticado puede asignar roles distintos a cajero
-    const solicitanteEsAdmin = req.user && req.user.role === 'admin';
-    const rolFinal = solicitanteEsAdmin && ROLES_VALIDOS.includes(role) ? role : 'cajero';
-
-    const passwordCifrada = await bcrypt.hash(password, 10);
-    const usuario = await User.create({ name, email, password: passwordCifrada, role: rolFinal });
-
-    return res.status(201).json({
-      success: true,
-      data: { user: limpiarUsuario(usuario), token: firmarToken(usuario) },
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-/*POST /api/auth/login
-VALIDA CORREO Y CONTRASEÑA*/ 
-const iniciarSesion = async (req, res, next) => {
-  try {
-    const { email, password } = req.body;
-
-    if (!email || !password) {
-      return res
-        .status(400)
-        .json({ success: false, message: 'email y password son obligatorios' });
-    }
-
-    const usuario = await User.findOne({ where: { email } });
-    const passwordValida = usuario ? await bcrypt.compare(password, usuario.password) : false; //revisa si la contra escrita coincide con la cifrada
-
-    if (!usuario || !passwordValida) {
-      return res.status(401).json({ success: false, message: 'Credenciales inválidas' });
-    }
-    if (usuario.active === false) {
-      return res.status(403).json({ success: false, message: 'Usuario desactivado' });
-    }
-
-    return res.json({
-      success: true,
-      data: { user: limpiarUsuario(usuario), token: firmarToken(usuario) },
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-/*GET /api/auth/me
-DATOS DEL USUARIO QUE TIENE LA SESION INICIADA*/ 
-const perfil = async (req, res, next) => {
-  try {
-    const usuario = await User.findByPk(req.user.id); 
-    if (!usuario) {
-      return res.status(404).json({ success: false, message: 'Usuario no encontrado' });
-    }
-    return res.json({ success: true, data: limpiarUsuario(usuario) });
-  } catch (error) {
-    next(error);
-  }
-};
-
-
-
-module.exports = { registrar, iniciarSesion, perfil };
+const { query, one, id, text, fail, ok } = require('../services/sql');
+const { hash, issue, principal } = require('../services/session');
+async function profile(uid) {
+  const row = await one(`SELECT u.id_usuario,u.correo,u.rol,u.id_sucursal,u.id_empleado,e.nombre FROM seguridad.usuario u JOIN rrhh.empleado e ON e.id_empleado=u.id_empleado WHERE u.id_usuario=$uid AND u.activo=1 AND e.activo=1`,{uid});
+  if(!row) fail(401,'Usuario no disponible.');
+  return {...principal(row),name:row.nombre,email:row.correo};
+}
+async function iniciarSesion(req,res) {
+  const email=text(req.body.email,'Correo',150).toLowerCase();
+  const password=req.body.password;
+  if(typeof password!=='string' || !password.length || Buffer.byteLength(password)>72) fail(400,'Contraseña inválida.');
+  // El hash se obtiene únicamente a través del procedimiento oficial.
+  const row=await one('EXEC seguridad.sp_obtener_credencial @correo=$email',{email});
+  if(!row || !await bcrypt.compare(password,row.password_hash)) fail(401,'Credenciales inválidas.');
+  const user=await profile(row.id_usuario);
+  const token=issue(user.id);
+  await query('EXEC seguridad.sp_crear_sesion @id_usuario=$uid,@token_hash=$digest,@minutos=$minutes',{uid:user.id,digest:hash(token),minutes:env.JWT_SESSION_MINUTES});
+  return ok(res,{user,token});
+}
+async function registrar(req,res) {
+  const email=text(req.body.email,'Correo',150).toLowerCase();
+  const password=req.body.password;
+  if(typeof password!=='string' || !password.length || Buffer.byteLength(password)>72) fail(400,'Contraseña inválida.');
+  if(password.length<12 || Buffer.byteLength(password)>72) fail(400,'Contraseña de 12 a 72 bytes requerida.');
+  const role=text(req.body.role,'Rol',20).toUpperCase();
+  if(!['ADMIN','GERENTE','CAJERO','BODEGA','COMPRAS','RRHH'].includes(role)) fail(400,'Rol inválido.');
+  const row=await one('EXEC seguridad.sp_crear_usuario @id_usuario_solicitante=$uid,@correo=$email,@password_hash=$digest,@rol=$role,@id_sucursal=$branch,@id_empleado=$emp',{uid:req.user.id,email,digest:await bcrypt.hash(password,12),role,branch:id(req.body.branchId),emp:id(req.body.employeeId)});
+  return ok(res,{id:row.id_usuario},201);
+}
+const perfil=async(req,res)=>ok(res,await profile(req.user.id));
+const cerrarSesion=async(req,res)=>{await query('EXEC seguridad.sp_cerrar_sesion @token_hash=$digest',{digest:hash(req.token)});return ok(res,null);};
+module.exports={iniciarSesion,registrar,perfil,cerrarSesion};

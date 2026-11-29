@@ -305,7 +305,38 @@ BEGIN
 END
 GO
 
--- Cierra el turno: calcula el efectivo esperado (monto inicial + pagos en efectivo),
+-- Registrar ingresos/retiros del turno propio.
+CREATE OR ALTER PROCEDURE caja.sp_api_movimiento
+ @uid INT,@turno INT,@tipo VARCHAR(7),@monto DECIMAL(14,2),@concepto NVARCHAR(500)
+AS
+BEGIN
+ SET NOCOUNT ON; SET XACT_ABORT ON;
+ DECLARE @emp INT,@branch INT,@owner INT,@cerrado DATETIME2(0),@saldo DECIMAL(14,2),@id INT;
+ BEGIN TRY
+  IF @tipo IS NULL OR @tipo NOT IN ('ingreso','retiro') OR @monto IS NULL OR @monto<=0 OR NULLIF(LTRIM(RTRIM(@concepto)),'') IS NULL
+   THROW 52060,'Movimiento invalido.',1;
+  BEGIN TRANSACTION;
+  SELECT @owner=t.id_empleado,@branch=c.id_sucursal,@cerrado=t.fecha_cierre,@saldo=t.monto_inicial
+   FROM caja.turno_caja t WITH(UPDLOCK,HOLDLOCK) JOIN caja.caja c ON c.id_caja=t.id_caja WHERE t.id_turno=@turno;
+  IF @owner IS NULL OR @cerrado IS NOT NULL THROW 52061,'Turno no disponible.',1;
+  EXEC seguridad.sp_asegurar_permiso @id_usuario=@uid,@roles_permitidos='ADMIN,GERENTE,CAJERO',@id_sucursal=@branch,@id_empleado=@emp OUTPUT;
+  IF @owner<>@emp THROW 52014,'Solo se permite operar en el turno propio.',1;
+  SELECT @saldo=@saldo+COALESCE(SUM(monto_total),0) FROM caja.pago_caja WHERE id_turno=@turno AND metodo_pago='EFECTIVO';
+  SELECT @saldo=@saldo+COALESCE(SUM(CASE WHEN tipo='ingreso' THEN monto ELSE -monto END),0) FROM caja.movimiento_efectivo WHERE id_turno=@turno;
+  IF @tipo='retiro' AND @monto>@saldo THROW 52062,'El retiro excede el efectivo disponible.',1;
+  INSERT caja.movimiento_efectivo(id_turno,id_empleado,tipo,monto,concepto) VALUES(@turno,@emp,@tipo,@monto,@concepto);
+  SET @id=CONVERT(INT,SCOPE_IDENTITY());
+  COMMIT;
+  SELECT @id AS id_movimiento;
+ END TRY
+ BEGIN CATCH
+  IF @@TRANCOUNT>0 ROLLBACK;
+  THROW;
+ END CATCH
+END;
+GO
+
+-- Cierra el turno: calcula el efectivo esperado (fondo inicial + pagos + ingresos - retiros),
 -- guarda el monto contado y devuelve la diferencia. Un cajero solo cierra su turno.
 
 CREATE OR ALTER PROCEDURE caja.sp_cerrar_turno
@@ -330,7 +361,7 @@ BEGIN
 
     SELECT @empleado_turno = t.id_empleado, @monto_inicial = t.monto_inicial,
            @fecha_cierre = t.fecha_cierre, @id_sucursal = c.id_sucursal
-    FROM caja.turno_caja AS t WITH (UPDLOCK, HOLDLOCK)
+    FROM caja.turno_caja AS t WITH (XLOCK, HOLDLOCK)
     JOIN caja.caja AS c ON c.id_caja = t.id_caja
     WHERE t.id_turno = @id_turno;
 
@@ -350,6 +381,19 @@ BEGIN
     FROM caja.pago_caja
     WHERE id_turno = @id_turno AND metodo_pago = 'EFECTIVO';
 
+    SELECT @efectivo=@efectivo+COALESCE(SUM(CASE WHEN tipo='ingreso' THEN monto ELSE -monto END),0)
+    FROM caja.movimiento_efectivo WHERE id_turno=@id_turno;
+    -- El contrato API incluye conteos de tarjeta y digital. Validar de nuevo bajo bloqueo.
+    IF @cierre_json IS NOT NULL AND JSON_VALUE(@cierre_json,'$.tarjetaContada') IS NOT NULL
+    BEGIN
+      DECLARE @tarjeta DECIMAL(14,2),@digital DECIMAL(14,2);
+      SELECT @tarjeta=COALESCE(SUM(CASE WHEN metodo_pago='TARJETA' THEN monto_total ELSE 0 END),0),
+             @digital=COALESCE(SUM(CASE WHEN metodo_pago='DIGITAL' THEN monto_total ELSE 0 END),0)
+      FROM caja.pago_caja WHERE id_turno=@id_turno;
+      IF (@monto_cierre<>@monto_inicial+@efectivo OR @tarjeta<>TRY_CONVERT(DECIMAL(14,2),JSON_VALUE(@cierre_json,'$.tarjetaContada')) OR @digital<>TRY_CONVERT(DECIMAL(14,2),JSON_VALUE(@cierre_json,'$.digitalContado')))
+        AND NULLIF(LTRIM(RTRIM(JSON_VALUE(@cierre_json,'$.observacion'))),'') IS NULL
+        THROW 52063,'Los totales cambiaron; revisa el resumen y explica las diferencias.',1;
+    END;
     UPDATE caja.turno_caja
     SET fecha_cierre = SYSDATETIME(),
         monto_esperado = @monto_inicial + @efectivo,
@@ -418,6 +462,8 @@ BEGIN
     FROM caja.pago_caja
     WHERE id_turno = @id_turno AND metodo_pago = 'EFECTIVO';
 
+    SELECT @efectivo=@efectivo+COALESCE(SUM(CASE WHEN tipo='ingreso' THEN monto ELSE -monto END),0)
+    FROM caja.movimiento_efectivo WHERE id_turno=@id_turno;
     SELECT @id_cuadre AS id_cuadre, @monto_inicial + @efectivo AS efectivo_esperado;
   END TRY
   BEGIN CATCH
@@ -1516,6 +1562,58 @@ END
 GO
 
 -----------------------------------------------------------
+-- 6A. PROCEDIMIENTOS DE RRHH
+
+CREATE OR ALTER PROCEDURE rrhh.sp_api_guardar_empleado
+ @uid INT,@employee INT=NULL,@nombre VARCHAR(150)=NULL,@dui VARCHAR(20)=NULL,@correo VARCHAR(100)=NULL,
+ @cargo VARCHAR(20)=NULL,@salario DECIMAL(12,2)=NULL,@ingreso DATE=NULL,@activo BIT=1
+AS
+BEGIN
+ SET NOCOUNT ON; SET XACT_ABORT ON;
+ DECLARE @branch INT,@self INT,@cargoId INT;
+ BEGIN TRY
+  EXEC seguridad.sp_asegurar_permiso @id_usuario=@uid,@roles_permitidos='ADMIN,RRHH',@id_empleado=@self OUTPUT;
+  SELECT @branch=id_sucursal FROM seguridad.usuario WHERE id_usuario=@uid;
+  BEGIN TRAN;
+  IF @employee IS NOT NULL AND NOT EXISTS(SELECT 1 FROM rrhh.asignacion_sucursal WITH(UPDLOCK,HOLDLOCK) WHERE id_empleado=@employee AND id_sucursal=@branch AND activa=1 AND fecha_asignacion<=CAST(SYSDATETIME() AS DATE) AND (fecha_fin IS NULL OR fecha_fin>=CAST(SYSDATETIME() AS DATE)))
+    THROW 58100,'Empleado fuera de la sucursal.',1;
+  IF @employee=@self AND @activo=0 THROW 58101,'No puedes desactivar tu propio empleado.',1;
+  IF @activo=0 AND EXISTS(SELECT 1 FROM caja.turno_caja WITH(UPDLOCK,HOLDLOCK) WHERE id_empleado=@employee AND fecha_cierre IS NULL)
+    THROW 58102,'El empleado tiene un turno abierto.',1;
+  -- Baja logica: conserva asignacion e historial, invalida autenticacion via empleado inactivo.
+  IF @employee IS NOT NULL AND @nombre IS NULL AND @activo=0
+    UPDATE rrhh.empleado SET activo=0 WHERE id_empleado=@employee;
+  ELSE
+  BEGIN
+    IF @nombre IS NULL OR @dui IS NULL OR @correo IS NULL OR @cargo IS NULL OR @salario IS NULL OR @salario<=0 OR @ingreso IS NULL OR @ingreso>CAST(SYSDATETIME() AS DATE)
+      THROW 58103,'Datos del empleado incompletos.',1;
+    SELECT @cargoId=id_cargo FROM rrhh.cargo_empleado WITH(UPDLOCK,HOLDLOCK) WHERE LOWER(nombre_cargo)=LOWER(@cargo);
+    IF @cargoId IS NULL
+    BEGIN
+      IF LOWER(@cargo) NOT IN ('barista','cajero','gerente') THROW 58104,'Cargo no configurado.',1;
+      INSERT rrhh.cargo_empleado(nombre_cargo,descripcion) VALUES(LOWER(@cargo),NULL);
+      SET @cargoId=CONVERT(INT,SCOPE_IDENTITY());
+    END;
+    IF @employee IS NULL
+    BEGIN
+      INSERT rrhh.empleado(nombre,dui,correo,id_cargo,salario_mensual,fecha_ingreso,activo) VALUES(@nombre,@dui,@correo,@cargoId,@salario,@ingreso,1);
+      SET @employee=CONVERT(INT,SCOPE_IDENTITY());
+      INSERT rrhh.asignacion_sucursal(fecha_asignacion,id_sucursal,id_empleado,activa) VALUES(@ingreso,@branch,@employee,1);
+    END
+    ELSE
+      UPDATE rrhh.empleado SET nombre=@nombre,dui=@dui,correo=@correo,id_cargo=@cargoId,salario_mensual=@salario,fecha_ingreso=@ingreso,activo=@activo WHERE id_empleado=@employee;
+  END;
+  COMMIT;
+  SELECT @employee AS id_empleado;
+ END TRY
+ BEGIN CATCH
+  IF @@TRANCOUNT>0 ROLLBACK;
+  THROW;
+ END CATCH
+END;
+GO
+
+-----------------------------------------------------------
 -- 6. PROCEDIMIENTOS DE NOMINA (esquema nomina)
 
 -- Crea un periodo de pago (el trigger nomina.tr_periodo_pago_traslape evita traslapes)
@@ -1971,6 +2069,417 @@ BEGIN
     THROW;
   END CATCH
 END
+GO
+
+-----------------------------------------------------------
+-- 6B. PLANILLA QUINCENAL (calculo academico; no sustituye la planilla mensual)
+
+CREATE OR ALTER PROCEDURE nomina.sp_api_generar_quincena
+    @id_usuario INT,
+    @id_periodo INT,
+    @sucursal_id INT = NULL,
+    @id_planilla INT = NULL OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE
+        @estado_periodo VARCHAR(20),
+        @fecha_inicio DATE,
+        @fecha_fin DATE,
+        @regla_version VARCHAR(60);
+
+    BEGIN TRY
+
+        -- 1. Validar permisos
+        EXEC seguridad.sp_asegurar_permiso
+            @id_usuario = @id_usuario,
+            @roles_permitidos = 'ADMIN,RRHH',
+            @id_sucursal = @sucursal_id;
+
+        BEGIN TRANSACTION;
+        -- 2. Obtener informacion del periodo
+        SELECT
+            @estado_periodo = estado,
+            @fecha_inicio = fecha_inicio,
+            @fecha_fin = fecha_fin
+        FROM nomina.periodo_pago WITH(UPDLOCK,HOLDLOCK)
+        WHERE id_periodo = @id_periodo;
+
+        IF @estado_periodo IS NULL
+            THROW 58010, 'El periodo no existe.', 1;
+
+        IF @estado_periodo <> 'PENDIENTE'
+            THROW 58011, 'Solo se puede generar planilla de periodos PENDIENTES.', 1;
+
+        IF @sucursal_id IS NOT NULL
+           AND NOT EXISTS (
+               SELECT 1
+               FROM catalogo.sucursal
+               WHERE id_sucursal = @sucursal_id
+                 AND activa = 1
+           )
+            THROW 58012, 'La sucursal no existe o esta inactiva.', 1;
+
+        IF NOT ((DAY(@fecha_inicio)=1 AND @fecha_fin=DATEADD(DAY,14,@fecha_inicio)) OR (DAY(@fecha_inicio)=16 AND @fecha_fin=EOMONTH(@fecha_inicio))) OR @fecha_inicio>CAST(SYSDATETIME() AS DATE)
+          THROW 58018,'Periodo no corresponde a una quincena iniciada.',1;
+        -- No se liquida una quincena parcial con salario completo.
+        IF EXISTS(SELECT 1 FROM rrhh.empleado e JOIN rrhh.asignacion_sucursal a ON a.id_empleado=e.id_empleado
+          WHERE e.activo=1 AND e.salario_mensual IS NOT NULL AND a.activa=1 AND a.id_sucursal=@sucursal_id
+          AND a.fecha_asignacion<=@fecha_fin AND (a.fecha_fin IS NULL OR a.fecha_fin>=@fecha_inicio)
+          AND (e.fecha_ingreso IS NULL OR e.fecha_ingreso>@fecha_inicio OR a.fecha_asignacion>@fecha_inicio OR a.fecha_fin<@fecha_fin)
+          AND (e.fecha_ingreso IS NULL OR e.fecha_ingreso<=@fecha_fin))
+          THROW 58019,'Hay empleados con quincena parcial; requiere calculo especifico.',1;
+        -- 3. Validar que no exista otra planilla
+        IF @sucursal_id IS NULL
+           AND EXISTS (
+               SELECT 1
+               FROM nomina.planilla
+               WHERE id_periodo = @id_periodo
+                 AND estado <> 'ANULADA'
+           )
+            THROW 58013, 'El periodo ya tiene planilla; la planilla general no puede coexistir con otras.', 1;
+
+        IF @sucursal_id IS NOT NULL
+           AND EXISTS (
+               SELECT 1
+               FROM nomina.planilla
+               WHERE id_periodo = @id_periodo
+                 AND estado <> 'ANULADA'
+                 AND (sucursal_id IS NULL OR sucursal_id = @sucursal_id)
+           )
+            THROW 58014, 'El periodo ya tiene planilla general o planilla para esa sucursal.', 1;
+
+        -- 4. Obtener empleados incluidos
+        CREATE TABLE #empleado
+        (
+            id_empleado INT NOT NULL PRIMARY KEY,
+            nombre VARCHAR(150) NOT NULL,
+            salario DECIMAL(12,2) NOT NULL
+        );
+
+        INSERT INTO #empleado
+            (id_empleado, nombre, salario)
+        SELECT
+            e.id_empleado,
+            e.nombre,
+            ROUND(e.salario_mensual / 2.0,2)
+        FROM rrhh.empleado AS e
+        WHERE e.activo = 1
+          AND e.salario_mensual IS NOT NULL
+          AND (
+              e.fecha_ingreso IS NULL
+              OR e.fecha_ingreso <= @fecha_fin
+          )
+          AND (
+              @sucursal_id IS NULL
+              OR EXISTS (
+                  SELECT 1
+                  FROM rrhh.asignacion_sucursal AS a
+                  WHERE a.id_empleado = e.id_empleado
+                    AND a.id_sucursal = @sucursal_id
+                    AND a.activa = 1
+                    AND a.fecha_asignacion <= @fecha_fin
+                    AND (
+                        a.fecha_fin IS NULL
+                        OR a.fecha_fin >= @fecha_inicio
+                    )
+              )
+          );
+
+        IF NOT EXISTS (SELECT 1 FROM #empleado)
+            THROW 58015, 'No hay empleados activos con salario para incluir en la planilla.', 1;
+
+        -- 5. Obtener configuraciones de deducciones vigentes
+        CREATE TABLE #config
+        (
+            id_configuracion INT NOT NULL PRIMARY KEY,
+            nombre VARCHAR(50) NOT NULL,
+            porcentaje NUMERIC(5,2) NOT NULL,
+            limite_base NUMERIC(12,2) NOT NULL,
+            tipo VARCHAR(10) NOT NULL
+        );
+
+        INSERT INTO #config
+            (id_configuracion, nombre, porcentaje, limite_base, tipo)
+        SELECT
+            c.id_configuracion,
+            c.nombre,
+            c.porcentaje,
+            c.limite_base,
+            CASE
+                WHEN UPPER(c.nombre) LIKE 'RENTA%' THEN 'RENTA'
+                WHEN UPPER(c.nombre) LIKE 'ISSS%' THEN 'ISSS'
+                WHEN UPPER(c.nombre) LIKE 'AFP%' THEN 'AFP'
+                ELSE 'OTRA'
+            END
+        FROM nomina.configuracion_deduccion AS c
+        WHERE c.activo = 1
+          AND c.fecha_inicio <= @fecha_inicio
+          AND (
+              c.fecha_fin IS NULL
+              OR c.fecha_fin >= @fecha_fin
+          );
+
+        IF NOT EXISTS (SELECT 1 FROM #config)
+            THROW 58016, 'No hay deducciones vigentes configuradas para el periodo.', 1;
+
+        IF EXISTS (
+            SELECT tipo
+            FROM #config
+            WHERE tipo <> 'OTRA'
+            GROUP BY tipo
+            HAVING COUNT(*) > 1
+        )
+            THROW 58017, 'Hay mas de una configuracion vigente de ISSS, AFP o RENTA; se descontaria doble.', 1;
+
+        IF NOT EXISTS(SELECT 1 FROM #config WHERE tipo='ISSS') OR NOT EXISTS(SELECT 1 FROM #config WHERE tipo='AFP') OR NOT EXISTS(SELECT 1 FROM #config WHERE tipo='RENTA')
+          THROW 58016,'Configura ISSS, AFP y RENTA quincenales antes de generar.',1;
+        -- 6. Guardar version de las reglas aplicadas
+        SELECT
+            @regla_version = LEFT(
+                'QUINCENA-ACADEMICA:' +
+                STRING_AGG(
+                    CAST(id_configuracion AS VARCHAR(10)),
+                    ','
+                ) WITHIN GROUP (ORDER BY id_configuracion),
+                60
+            )
+        FROM #config;
+
+        -- 7. Crear encabezado de planilla
+        INSERT INTO nomina.planilla
+        (
+            fecha_generacion,
+            total_bruto,
+            total_deducciones,
+            total_neto,
+            estado,
+            id_periodo,
+            sucursal_id
+        )
+        VALUES
+        (
+            CAST(SYSDATETIME() AS DATE),
+            0,
+            0,
+            0,
+            'GENERADA',
+            @id_periodo,
+            @sucursal_id
+        );
+
+        SET @id_planilla = CONVERT(INT, SCOPE_IDENTITY());
+
+        -- 8. Crear detalle por empleado
+        INSERT INTO nomina.detalle_planilla
+        (
+            salario_bruto,
+            salario_neto,
+            total_deducciones,
+            nombre_snapshot,
+            regla_version,
+            id_planilla,
+            id_empleado
+        )
+        SELECT
+            e.salario,
+            e.salario,
+            0,
+            e.nombre,
+            @regla_version,
+            @id_planilla,
+            e.id_empleado
+        FROM #empleado AS e;
+
+        -- 9. Calcular ISSS, AFP y otras deducciones
+        INSERT INTO nomina.detalle_deduccion
+        (
+            concepto,
+            base_calculo,
+            porcentaje,
+            monto_deduccion,
+            id_configuracion,
+            id_detalle_planilla
+        )
+        SELECT
+            c.nombre,
+            b.base,
+            c.porcentaje,
+            ROUND(b.base * c.porcentaje / 100, 2),
+            c.id_configuracion,
+            dp.id_detalle_planilla
+        FROM nomina.detalle_planilla AS dp
+        CROSS JOIN #config AS c
+        CROSS APPLY (
+            SELECT
+                CASE
+                    WHEN c.limite_base > 0
+                         AND dp.salario_bruto > c.limite_base
+                    THEN c.limite_base
+                    ELSE dp.salario_bruto
+                END AS base
+        ) AS b
+        WHERE dp.id_planilla = @id_planilla
+          AND c.tipo <> 'RENTA';
+
+        -- 10. Calcular ISSS, AFP y base gravada
+        UPDATE dp
+        SET
+            dp.isss = COALESCE(x.isss, 0),
+            dp.afp = COALESCE(x.afp, 0),
+            dp.base_gravada =
+                dp.salario_bruto
+                - COALESCE(x.isss, 0)
+                - COALESCE(x.afp, 0)
+        FROM nomina.detalle_planilla AS dp
+        OUTER APPLY (
+            SELECT
+                SUM(
+                    CASE
+                        WHEN c.tipo = 'ISSS'
+                        THEN dd.monto_deduccion
+                    END
+                ) AS isss,
+                SUM(
+                    CASE
+                        WHEN c.tipo = 'AFP'
+                        THEN dd.monto_deduccion
+                    END
+                ) AS afp
+            FROM nomina.detalle_deduccion AS dd
+            JOIN #config AS c
+                ON c.id_configuracion = dd.id_configuracion
+            WHERE dd.id_detalle_planilla = dp.id_detalle_planilla
+        ) AS x
+        WHERE dp.id_planilla = @id_planilla;
+
+        -- 11. Calcular renta sobre la base gravada
+        INSERT INTO nomina.detalle_deduccion
+        (
+            concepto,
+            base_calculo,
+            porcentaje,
+            monto_deduccion,
+            id_configuracion,
+            id_detalle_planilla
+        )
+        SELECT
+            c.nombre,
+            b.base,
+            c.porcentaje,
+            ROUND(b.base * c.porcentaje / 100, 2),
+            c.id_configuracion,
+            dp.id_detalle_planilla
+        FROM nomina.detalle_planilla AS dp
+        CROSS JOIN #config AS c
+        CROSS APPLY (
+            SELECT
+                CASE
+                    WHEN c.limite_base > 0
+                         AND dp.base_gravada > c.limite_base
+                    THEN c.limite_base
+                    ELSE dp.base_gravada
+                END AS base
+        ) AS b
+        WHERE dp.id_planilla = @id_planilla
+          AND c.tipo = 'RENTA'
+          AND dp.base_gravada > 0;
+
+        -- 12. Calcular renta, deducciones y salario neto
+        UPDATE dp
+        SET
+            dp.renta = COALESCE(t.renta, 0),
+            dp.total_deducciones = COALESCE(t.total, 0),
+            dp.salario_neto =
+                dp.salario_bruto - COALESCE(t.total, 0)
+        FROM nomina.detalle_planilla AS dp
+        OUTER APPLY (
+            SELECT
+                SUM(dd.monto_deduccion) AS total,
+                SUM(
+                    CASE
+                        WHEN c.tipo = 'RENTA'
+                        THEN dd.monto_deduccion
+                    END
+                ) AS renta
+            FROM nomina.detalle_deduccion AS dd
+            JOIN #config AS c
+                ON c.id_configuracion = dd.id_configuracion
+            WHERE dd.id_detalle_planilla = dp.id_detalle_planilla
+        ) AS t
+        WHERE dp.id_planilla = @id_planilla;
+
+        -- 13. Actualizar totales de planilla
+        UPDATE p
+        SET
+            p.total_bruto = s.bruto,
+            p.total_deducciones = s.deducciones,
+            p.total_neto = s.neto
+        FROM nomina.planilla AS p
+        CROSS APPLY (
+            SELECT
+                SUM(salario_bruto) AS bruto,
+                SUM(total_deducciones) AS deducciones,
+                SUM(salario_neto) AS neto
+            FROM nomina.detalle_planilla
+            WHERE id_planilla = p.id_planilla
+        ) AS s
+        WHERE p.id_planilla = @id_planilla;
+
+        COMMIT TRANSACTION;
+
+        -- 14. Devolver resultado de planilla
+        SELECT
+            p.id_planilla,
+            p.estado,
+            p.total_bruto,
+            p.total_deducciones,
+            p.total_neto,
+            (
+                SELECT COUNT(*)
+                FROM nomina.detalle_planilla
+                WHERE id_planilla = p.id_planilla
+            ) AS empleados
+        FROM nomina.planilla AS p
+        WHERE p.id_planilla = @id_planilla;
+
+    END TRY
+    BEGIN CATCH
+
+        IF @@TRANCOUNT > 0
+            ROLLBACK TRANSACTION;
+
+        THROW;
+    END CATCH
+END;
+GO
+
+CREATE OR ALTER PROCEDURE nomina.sp_api_generar_periodo
+ @uid INT,@inicio DATE,@fin DATE
+AS
+BEGIN
+ SET NOCOUNT ON; SET XACT_ABORT ON;
+ DECLARE @branch INT,@period INT;
+ BEGIN TRY
+  EXEC seguridad.sp_asegurar_permiso @id_usuario=@uid,@roles_permitidos='ADMIN,RRHH';
+  SELECT @branch=id_sucursal FROM seguridad.usuario WHERE id_usuario=@uid;
+  BEGIN TRAN;
+  SELECT @period=id_periodo FROM nomina.periodo_pago WITH(UPDLOCK,HOLDLOCK) WHERE fecha_inicio=@inicio AND fecha_fin=@fin;
+  IF @period IS NULL
+  BEGIN
+    INSERT nomina.periodo_pago(fecha_inicio,fecha_fin,fecha_pago,estado) VALUES(@inicio,@fin,@fin,'PENDIENTE');
+    SET @period=CONVERT(INT,SCOPE_IDENTITY());
+  END;
+  EXEC nomina.sp_api_generar_quincena @id_usuario=@uid,@id_periodo=@period,@sucursal_id=@branch;
+  COMMIT;
+ END TRY
+ BEGIN CATCH
+  IF @@TRANCOUNT>0 ROLLBACK;
+  THROW;
+ END CATCH
+END;
 GO
 
 -----------------------------------------------------------

@@ -1,245 +1,55 @@
-const { Op } = require('sequelize'); 
-const { CashRegisterSession, Sale, User } = require('../models/index.model');
-const { round2 } = require('../utils/taxCalculations'); 
-
-const METODOS = ['efectivo', 'tarjeta', 'bitcoin', 'chivo']; //formas de pago
-const ROLES_GERENCIA = ['admin', 'gerente']; //roles que pueden ver y cerrar cajas de otros usuarios *D*
-
-//==============================================
-//            FUNCIONES AUXILIARES
-//==============================================
-
-const leerPaginacion = (query) => { //calcula cuantos registros saltar
-  const page = Math.max(parseInt(query.page, 10) || 1, 1);
-  const limit = Math.min(Math.max(parseInt(query.limit, 10) || 20, 1), 100);
-  return { page, limit, offset: (page - 1) * limit };
-};
-
-const calcularTotales = async (cashSessionId) => { // Suma ventas completadas de un turno de caja,por metodo de pago.*S*
-  const ventas = await Sale.findAll({
-    where: { cashSessionId, status: 'completada' }, 
-    attributes: ['paymentMethod', 'total'],
-    raw: true,
-  });
- 
-  const totales = Object.fromEntries(METODOS.map((m) => [m, 0])); 
-  for (const s of ventas) {
-    if (totales[s.paymentMethod] !== undefined) totales[s.paymentMethod] += Number(s.total);
-  }
-  METODOS.forEach((m) => (totales[m] = round2(totales[m])));
-  return { totales, salesCount: ventas.length, grandTotal: round2(METODOS.reduce((a, m) => a + totales[m], 0)) };
-};
-
-const armarVistaEnVivo = async (sesion) => { //hace la vista IRL de una caja abierta
-  const { totales, salesCount, grandTotal } = await calcularTotales(sesion.id);
-  const openingAmount = Number(sesion.openingAmount);
-  return {
-    ...sesion.toJSON(),
-    live: {
-      salesCount,
-      salesByMethod: totales,
-      grandTotal,
-      expectedCash: round2(openingAmount + totales.efectivo), 
-    },
-  };
-};
-
-//==============================================
-//                  CONTROLLERS
-//==============================================
-
-/*POST /api/cash-register/open  
-ABRE LA CAJA CON EL FONDO INICIAL*/
-const abrirCaja = async (req, res, next) => {
-  try {
-    const openingAmount = Number(req.body.openingAmount);
-    if (Number.isNaN(openingAmount) || openingAmount < 0) {
-      return res.status(400).json({ success: false, message: 'openingAmount debe ser un número >= 0' });
-    }
-
-    const existente = await CashRegisterSession.findOne({ where: { userId: req.user.id, status: 'abierta' } }); //un usuario no puede tener 2cajas abiertas a la vez *D*
-    if (existente) {
-      return res.status(409).json({ success: false, message: 'Ya tienes una caja abierta, ciérrala primero' });
-    }
-
-    const sesion = await CashRegisterSession.create({
-      userId: req.user.id,
-      openingAmount: round2(openingAmount),
-      openedAt: new Date(),
-      status: 'abierta',
-    });
-    return res.status(201).json({ success: true, data: sesion });
-  } catch (error) {
-    next(error);
-  }
-};
-
-/* GET /api/cash-register/current
-LA CAJA ABIERTA DEL USUARIO CON SUS TOTALES IRL*/
-const cajaActual = async (req, res, next) => {
-  try {
-    const sesion = await CashRegisterSession.findOne({ where: { userId: req.user.id, status: 'abierta' } });
-    if (!sesion) {
-      return res.status(404).json({ success: false, message: 'No tienes una caja abierta' });
-    }
-    return res.json({ success: true, data: await armarVistaEnVivo(sesion) });
-  } catch (error) {
-    next(error);
-  }
-};
-
-/*POST /api/cash-register/close
-SOLO LO PUEDE USAR ADMIN/GERENTE PARA CERRAR LA CAJA DE OTRO USUARIO, USUARIOS SOLO LA PROPIA*/ 
-const cerrarCaja = async (req, res, next) => {
-  try {
-    const { countedCash, countedCard = 0, countedBitcoin = 0, countedChivo = 0, notes, sessionId } = req.body;
-
-    const contado = {
-      efectivo: Number(countedCash),
-      tarjeta: Number(countedCard),
-      bitcoin: Number(countedBitcoin),
-      chivo: Number(countedChivo),
-    };
-   
-    if (countedCash === undefined || Object.values(contado).some((n) => Number.isNaN(n) || n < 0)) { //La plata debe ser contado y no quedar en negativo
-      return res.status(400).json({
-        success: false,
-        message: 'countedCash es obligatorio y los montos contados deben ser números >= 0',
-      });
-    }
-
-    let sesion;
-    if (sessionId && ROLES_GERENCIA.includes(req.user.role)) {
-      sesion = await CashRegisterSession.findByPk(sessionId);
-    } else {
-      sesion = await CashRegisterSession.findOne({ where: { userId: req.user.id, status: 'abierta' } });
-    }
-    if (!sesion) {
-      return res.status(404).json({ success: false, message: 'No se encontró una caja abierta para cerrar' });
-    }
-    if (sesion.status !== 'abierta') {
-      return res.status(409).json({ success: false, message: 'Esta caja ya fue cerrada' });
-    }
-
-    const { totales, salesCount, grandTotal } = await calcularTotales(sesion.id);//Lo que el sistema dice que debe hacer segun las ventas del turno
-    const esperado = {
-      efectivo: round2(Number(sesion.openingAmount) + totales.efectivo), // el efectivo incluye el fondo inicial
-      tarjeta: totales.tarjeta,
-      bitcoin: totales.bitcoin,
-      chivo: totales.chivo,
-    };
-
-    const diferencias = {};// metodo = contado - esperado.
-    let diferenciaTotal = 0;
-    for (const m of METODOS) {
-      diferencias[m] = round2(contado[m] - esperado[m]); // positivo = sobrante, negativo = faltante
-      diferenciaTotal += diferencias[m];
-    }
-    diferenciaTotal = round2(diferenciaTotal);
-
-     const closingSummary = {  // Resumen del cierre que se guarda en la BD y se devuelve al frontend.
-      openingAmount: Number(sesion.openingAmount),
-      salesCount,
-      salesByMethod: totales,
-      grandTotal,
-      esperado,
-      contado,
-      diferencias,
-    };
-
-    await sesion.update({ //*S*
-      status: 'cerrada',
-      closedAt: new Date(),
-      difference: diferenciaTotal,
-      closingSummary, 
-      notes,
-    });
-
-    return res.json({
-      success: true,
-      data: {
-        id: sesion.id,
-        balanced: Math.abs(diferenciaTotal) < 0.005, // true si queda (se tolera medio centavo por redondeo)
-        diferenciaTotal,
-        ...closingSummary,
-      },
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-/*GET /api/cash-register?status=&userId=&from=&to=&page=&limit=
-HISTORIAL DE CAJAS*/   
-const listarCajas = async (req, res, next) => {
-  try {
-    const { status, userId, from, to } = req.query;
-    const { page, limit, offset } = leerPaginacion(req.query);
-    const where = {};
-
-    if (status) where.status = status;
-    if (!ROLES_GERENCIA.includes(req.user.role)) where.userId = req.user.id;
-    else if (userId) where.userId = userId;
-
-    if (from || to) {
-      where.openedAt = {};
-      if (from) where.openedAt[Op.gte] = new Date(`${from}T00:00:00`);
-      if (to) where.openedAt[Op.lte] = new Date(`${to}T23:59:59.999`);
-    }
-
-    const { rows, count } = await CashRegisterSession.findAndCountAll({
-      where,
-      include: [{ model: User, as: 'user', attributes: ['id', 'name'] }], //*S* 
-      order: [['openedAt', 'DESC']],
-      limit,
-      offset,
-    });
-
-    return res.json({
-      success: true,
-      data: rows,
-      pagination: { page, limit, total: count, pages: Math.ceil(count / limit) },
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-/*GET /api/cash-register/:id
-DETALLE DE UNA CAJA (ESTA ABIERTA Y SE VEN DETALLES IRL)*/  
-const obtenerCaja = async (req, res, next) => {
-  try {
-    const sesion = await CashRegisterSession.findByPk(req.params.id, {
-      include: [{ model: User, as: 'user', attributes: ['id', 'name'] }],
-    });
-    if (!sesion) {
-      return res.status(404).json({ success: false, message: 'Caja no encontrada' });
-    }
-    
-    if (!ROLES_GERENCIA.includes(req.user.role) && sesion.userId !== req.user.id) {// Un cajero no puede ver la caja de otro.
-      return res.status(403).json({ success: false, message: 'No tienes acceso a esta caja' });
-    }
-
-    const data = sesion.status === 'abierta' ? await armarVistaEnVivo(sesion) : sesion;
-    return res.json({ success: true, data });
-  } catch (error) {
-    next(error);
-  }
-};
-
-/*GET /api/cash-register/status 
-AVISA SI EL USUARIO TIENE CAJA ABIERTA*/  
-const estadoCaja = async (req, res, next) => {
-  try {
-    const sesion = await CashRegisterSession.findOne({ where: { userId: req.user.id, status: 'abierta' } });
-    if (!sesion) {
-      return res.json({ success: true, data: { isOpen: false, session: null } }); // sin caja abierta
-    }
-    return res.json({ success: true, data: { isOpen: true, session: await armarVistaEnVivo(sesion) } });
-  } catch (error) {
-    next(error);
-  }
-};
-
-
-module.exports = { abrirCaja, cajaActual, estadoCaja, cerrarCaja, listarCajas, obtenerCaja };
+const {query,one,id,amount,fail,ok,text,actor}=require('../services/sql');
+const base=`SELECT t.id_turno AS id,t.id_empleado AS cajeroId,e.nombre AS cajeroNombre,t.id_caja AS cajaId,t.fecha_inicio AS fechaApertura,t.fecha_cierre AS fechaCierre,t.monto_inicial AS montoInicial,t.monto_esperado AS montoEsperado,t.monto_cierre AS montoCierre,t.cierre_json AS cierreJson,COALESCE(p.efectivo,0) AS efectivo,COALESCE(p.tarjeta,0) AS tarjeta,COALESCE(p.digital,0) AS digital,COALESCE(m.neto,0) AS neto FROM caja.turno_caja t JOIN caja.caja c ON c.id_caja=t.id_caja JOIN rrhh.empleado e ON e.id_empleado=t.id_empleado OUTER APPLY (SELECT SUM(CASE WHEN metodo_pago='EFECTIVO' THEN monto_total ELSE 0 END) AS efectivo,SUM(CASE WHEN metodo_pago='TARJETA' THEN monto_total ELSE 0 END) AS tarjeta,SUM(CASE WHEN metodo_pago='DIGITAL' THEN monto_total ELSE 0 END) AS digital FROM caja.pago_caja WHERE id_turno=t.id_turno) p OUTER APPLY (SELECT SUM(CASE WHEN tipo='ingreso' THEN monto ELSE -monto END) AS neto FROM caja.movimiento_efectivo WHERE id_turno=t.id_turno) m WHERE c.id_sucursal=$branch AND (t.id_empleado=$emp OR $admin=1)`;
+const params=req=>({branch:req.user.branchId,emp:req.user.employeeId,admin: ['admin','gerente'].includes(req.user.role)?1:0});
+const round=n=>Math.round(n*100)/100;
+function normalize(row){
+  if(!row)return null;
+  const {cierreJson,efectivo,tarjeta,digital,neto,montoEsperado,montoCierre,...out}=row;
+  const result={...out,estado:row.fechaCierre?'cerrada':'abierta',efectivoEsperado:row.fechaCierre?Number(montoEsperado):round(Number(row.montoInicial)+Number(efectivo)+Number(neto)),tarjetaEsperada:Number(tarjeta),digitalEsperado:Number(digital)};
+  if(row.fechaCierre){let cierre={};try{cierre=JSON.parse(cierreJson||'{}')||{};}catch{};
+    Object.assign(result,{efectivoContado:Number(montoCierre),tarjetaContada:cierre.tarjetaContada??null,digitalContado:cierre.digitalContado??null,observacion:cierre.observacion??'',diferenciaEfectivo:round(Number(montoCierre)-result.efectivoEsperado)});
+    if(result.tarjetaContada!=null) result.diferenciaTarjeta=round(result.tarjetaContada-result.tarjetaEsperada);
+    if(result.digitalContado!=null) result.diferenciaDigital=round(result.digitalContado-result.digitalEsperado);
+    result.diferenciaTotal=result.diferenciaTarjeta==null||result.diferenciaDigital==null?null:round(result.diferenciaEfectivo+result.diferenciaTarjeta+result.diferenciaDigital);
+  }return result;
+}
+const current=async req=>normalize(await one(base+' AND t.fecha_cierre IS NULL ORDER BY t.id_turno DESC',{...params(req),admin:0}));
+const last=async req=>normalize(await one(base+' AND t.fecha_cierre IS NOT NULL ORDER BY t.fecha_cierre DESC,t.id_turno DESC',{...params(req),admin:0}));
+const state=async req=>{const caja=await current(req);return {abierta:!!caja,caja,ultimoCierre:await last(req)};};
+const estadoCaja=async(req,res)=>ok(res,await state(req));
+const cajaActual=async(req,res)=>{const caja=await current(req);if(!caja)fail(409,'No hay turno abierto.');return ok(res,caja);};
+async function abrirCaja(req,res){
+  const {uid,branch,emp}=actor(req);
+  if(req.body.cajeroId!=null && id(req.body.cajeroId)!==emp)fail(403,'Solo puedes abrir un turno con tu propio usuario.');
+  let cajaId=req.body.cajaId;
+  if(cajaId==null){const available=await query('SELECT c.id_caja FROM caja.caja c WHERE c.id_sucursal=$branch AND c.abierta=1 AND NOT EXISTS(SELECT 1 FROM caja.turno_caja t WHERE t.id_caja=c.id_caja AND t.fecha_cierre IS NULL) ORDER BY c.numero_caja',{branch});if(available.length!==1)fail(409,'Se requiere seleccionar una caja física disponible (cajaId).');cajaId=available[0].id_caja;}
+  const cid=id(cajaId), initial=amount(req.body.montoInicial,'Fondo inicial');
+  if(!await one('SELECT id_caja FROM caja.caja WHERE id_caja=$cid AND id_sucursal=$branch',{cid,branch}))fail(404,'Caja no encontrada en tu sucursal.');
+  await query('EXEC caja.sp_abrir_turno @id_usuario=$uid,@id_caja=$cid,@monto_inicial=$initial',{uid,cid,initial});
+  return ok(res,await state(req),201);
+}
+async function cerrarCaja(req,res){
+  const turno=id(req.body.turnoId), caja=await current(req);
+  if(!caja||caja.id!==turno)fail(409,'El turno ya no está abierto o no te pertenece.');
+  const efectivo=amount(req.body.efectivoContado), tarjeta=amount(req.body.tarjetaContada), digital=amount(req.body.digitalContado);
+  const observacion=String(req.body.observacion??'').trim();if(observacion.length>500)fail(400,'Observación demasiado larga.');
+  if((efectivo!==caja.efectivoEsperado||tarjeta!==caja.tarjetaEsperada||digital!==caja.digitalEsperado)&&!observacion)fail(400,'Explica las diferencias del cierre.');
+  await query('EXEC caja.sp_cerrar_turno @id_usuario=$uid,@id_turno=$turno,@monto_cierre=$efectivo,@cierre_json=$json',{uid:req.user.id,turno,efectivo,json:JSON.stringify({tarjetaContada:tarjeta,digitalContado:digital,observacion})});
+  return ok(res,normalize(await one(base+' AND t.id_turno=$turno',{...params(req),turno})));
+}
+const listarCajas=async(req,res)=>ok(res,(await query(base+' ORDER BY t.id_turno DESC OFFSET 0 ROWS FETCH NEXT 200 ROWS ONLY',params(req))).map(normalize));
+const obtenerCaja=async(req,res)=>{const row=await one(base+' AND t.id_turno=$turno',{...params(req),turno:id(req.params.id)});if(!row)fail(404,'Turno no encontrado.');return ok(res,normalize(row));};
+const listarDisponibles=async(req,res)=>ok(res,await query('SELECT c.id_caja AS id,c.numero_caja AS numero FROM caja.caja c WHERE c.id_sucursal=$branch AND c.abierta=1 AND NOT EXISTS(SELECT 1 FROM caja.turno_caja t WHERE t.id_caja=c.id_caja AND t.fecha_cierre IS NULL) ORDER BY c.numero_caja',{branch:req.user.branchId}));
+const list = async (req,res,condition) => ok(res,(await query(base+condition+' ORDER BY t.id_turno DESC',params(req))).map(normalize));
+const listarActivas=(req,res)=>list(req,res,' AND t.fecha_cierre IS NULL');
+const listarCierres=(req,res)=>list(req,res,' AND t.fecha_cierre IS NOT NULL');
+const movementSql=`SELECT m.id_movimiento AS id,m.id_turno AS turnoId,m.id_empleado AS cajeroId,e.nombre AS cajeroNombre,m.fecha,m.tipo,m.monto,m.concepto FROM caja.movimiento_efectivo m JOIN caja.turno_caja t ON t.id_turno=m.id_turno JOIN caja.caja c ON c.id_caja=t.id_caja JOIN rrhh.empleado e ON e.id_empleado=m.id_empleado WHERE c.id_sucursal=$branch AND (t.id_empleado=$emp OR $admin=1)`;
+const listarMovimientos=async(req,res)=>ok(res,await query(movementSql+' ORDER BY m.id_movimiento DESC',params(req)));
+async function registrarMovimiento(req,res){
+  const turno=id(req.body.turnoId), tipo=req.body.tipo, monto=amount(req.body.monto), concepto=text(req.body.concepto,'Concepto',500);
+  if(!['ingreso','retiro'].includes(tipo)||monto<=0)fail(400,'Tipo o importe inválido.');
+  const actual=await current(req);if(!actual||actual.id!==turno)fail(409,'No hay turno propio vigente.');
+  let row;try{row=await one('EXEC caja.sp_api_movimiento @uid=$uid,@turno=$turno,@tipo=$tipo,@monto=$monto,@concepto=$concepto',{uid:req.user.id,turno,tipo,monto,concepto});}catch(e){if((e.original?.number??e.parent?.number)===52062)fail(422,'El retiro excede el efectivo disponible.');throw e;}
+  return ok(res,await one(movementSql+' AND m.id_movimiento=$mid',{...params(req),mid:row.id_movimiento}),201);
+}
+module.exports={listarActivas,listarCierres,listarMovimientos,registrarMovimiento,estadoCaja,cajaActual,abrirCaja,cerrarCaja,listarCajas,obtenerCaja,listarDisponibles};

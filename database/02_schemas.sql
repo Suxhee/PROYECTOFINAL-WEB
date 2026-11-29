@@ -66,6 +66,7 @@ ALTER SCHEMA caja TRANSFER dbo.caja;
 ALTER SCHEMA caja TRANSFER dbo.turno_caja;
 ALTER SCHEMA caja TRANSFER dbo.pago_caja;
 ALTER SCHEMA caja TRANSFER dbo.cuadre_parcial;
+ALTER SCHEMA caja TRANSFER dbo.movimiento_efectivo;
 
 --rrhh
 ALTER SCHEMA rrhh TRANSFER dbo.empleado;

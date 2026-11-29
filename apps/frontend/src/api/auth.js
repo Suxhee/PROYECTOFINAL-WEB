@@ -28,8 +28,8 @@ export async function obtenerPerfil() {
   return respuesta.data;
 }
 
-export function cerrarSesion() {
-  eliminarSesion();
+export async function cerrarSesion() {
+  try { await post('/auth/logout', {}); } finally { eliminarSesion(); }
 }
 
 export function obtenerUsuarioActual() {

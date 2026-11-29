@@ -35,13 +35,13 @@ module.exports = (sequelize, DataTypes) => {
     id_asignacion: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
     fecha_asignacion: { type: DataTypes.DATEONLY, allowNull: false },
     fecha_fin: { type: DataTypes.DATEONLY, allowNull: true },
-    estado: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+    activa: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
     id_sucursal: { type: DataTypes.INTEGER, allowNull: false },
     id_empleado: { type: DataTypes.INTEGER, allowNull: false },
   }, {
     tableName: 'asignacion_sucursal',
     schema: 'rrhh',
-    scopes: { activas: { where: { estado: true } } },
+    scopes: { activas: { where: { activa: true } } },
   });
   // Un empleado tiene una sola asignacion activa
   // Para abrir un turno de caja debe tener una asignacion activa en esa sucursal

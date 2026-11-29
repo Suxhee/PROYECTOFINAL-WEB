@@ -14,6 +14,7 @@ import {
   ModalHeader,
 } from "reactstrap";
 
+import { modoDemostracion } from "../../api/mode.js";
 import { esDuiValido, esNumeroPositivo } from "../../utils/validaciones";
 
 function hoyLocal() {
@@ -25,6 +26,7 @@ function hoyLocal() {
 const formularioVacio = {
   nombre: "",
   dui: "",
+  correo: "",
   cargo: "barista",
   salarioMensual: "",
   fechaIngreso: "",
@@ -47,6 +49,7 @@ export default function EmpleadoForm({
       setFormulario({
         nombre: empleado.nombre ?? "",
         dui: empleado.dui ?? "",
+        correo: empleado.correo ?? "",
         cargo: empleado.cargo ?? "barista",
         salarioMensual: empleado.salarioMensual ?? "",
         fechaIngreso: empleado.fechaIngreso?.slice(0, 10) ?? "",
@@ -77,6 +80,10 @@ export default function EmpleadoForm({
       return;
     }
 
+    if (!modoDemostracion && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formulario.correo.trim())) {
+      setError("Ingresa un correo válido.");
+      return;
+    }
     if (!formulario.cargo) {
       setError("Selecciona un cargo.");
       return;
@@ -103,6 +110,7 @@ export default function EmpleadoForm({
     onGuardar({
       nombre: formulario.nombre.trim(),
       dui: formulario.dui.trim(),
+      ...(!modoDemostracion ? { correo: formulario.correo.trim() } : {}),
       cargo: formulario.cargo,
       salarioMensual: Number(formulario.salarioMensual),
       fechaIngreso: formulario.fechaIngreso,
@@ -140,6 +148,10 @@ export default function EmpleadoForm({
             />
           </FormGroup>
 
+          {!modoDemostracion && <FormGroup>
+            <Label for="correoEmpleado">Correo electrónico</Label>
+            <Input id="correoEmpleado" type="email" maxLength={100} required value={formulario.correo} onChange={e => cambiar("correo", e.target.value)} />
+          </FormGroup>}
           <FormGroup>
             <Label for="cargoEmpleado">Cargo</Label>
             <Input
@@ -148,6 +160,7 @@ export default function EmpleadoForm({
               value={formulario.cargo}
               onChange={(e) => cambiar("cargo", e.target.value)}
             >
+              {!["barista", "cajero", "gerente"].includes(formulario.cargo) && <option value={formulario.cargo}>{formulario.cargo}</option>}
               <option value="barista">Barista</option>
               <option value="cajero">Cajero</option>
               <option value="gerente">Gerente</option>

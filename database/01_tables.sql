@@ -1,5 +1,11 @@
+:ON ERROR EXIT
 -------------CREACIÓN BASE DE DATOS ORIGENESSV (SQL Server)------------------
 
+USE master;
+GO
+IF DB_ID(N'OrigenesSV') IS NOT NULL
+    THROW 59000, 'La base OrigenesSV ya existe. No ejecutar scripts de instalacion sobre una base existente.', 1;
+GO
 CREATE DATABASE OrigenesSV;
 GO
 
@@ -675,4 +681,30 @@ CREATE TABLE pago_caja
   CONSTRAINT ck_pago_caja_metodo_pago CHECK (metodo_pago IN ('EFECTIVO', 'TARJETA', 'DIGITAL')),
   CONSTRAINT ck_pago_caja_monto CHECK (monto_total > 0)
 );
+GO
+
+-- Caja: movimientos manuales de efectivo (ingresos y retiros).
+CREATE TABLE dbo.movimiento_efectivo (
+ id_movimiento INT IDENTITY PRIMARY KEY,
+ id_turno INT NOT NULL REFERENCES dbo.turno_caja(id_turno),
+ id_empleado INT NOT NULL REFERENCES dbo.empleado(id_empleado),
+ fecha DATETIME2(0) NOT NULL DEFAULT SYSDATETIME(),
+ tipo VARCHAR(7) NOT NULL CHECK(tipo IN ('ingreso','retiro')),
+ monto DECIMAL(14,2) NOT NULL CHECK(monto>0),
+ concepto NVARCHAR(500) NOT NULL CHECK(LEN(LTRIM(RTRIM(concepto)))>0)
+);
+CREATE INDEX IX_movimiento_efectivo_turno ON dbo.movimiento_efectivo(id_turno);
+GO
+
+-- Un solo turno abierto por caja y empleado.
+SET ANSI_NULLS ON;
+SET ANSI_PADDING ON;
+SET ANSI_WARNINGS ON;
+SET ARITHABORT ON;
+SET CONCAT_NULL_YIELDS_NULL ON;
+SET QUOTED_IDENTIFIER ON;
+SET NUMERIC_ROUNDABORT OFF;
+GO
+CREATE UNIQUE INDEX UX_api_turno_caja_abierta ON dbo.turno_caja(id_caja) WHERE fecha_cierre IS NULL;
+CREATE UNIQUE INDEX UX_api_turno_empleado_abierto ON dbo.turno_caja(id_empleado) WHERE fecha_cierre IS NULL;
 GO

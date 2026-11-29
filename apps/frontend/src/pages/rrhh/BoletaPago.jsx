@@ -14,6 +14,7 @@ export default function BoletaPago({
   fechaGeneracion,
   onCerrar,
   simulada,
+  calculoAcademico,
 }) {
   if (!empleado) return null;
 
@@ -24,6 +25,7 @@ export default function BoletaPago({
   const isss = Number(empleado.isss ?? 0);
   const afp = Number(empleado.afp ?? 0);
   const renta = Number(empleado.renta ?? 0);
+  const otras = Number(empleado.totalDeducciones ?? (isss + afp + renta)) - isss - afp - renta;
   const liquido = Number(
     empleado.liquidoPagar ?? empleado.liquido ?? salario - isss - afp - renta
   );
@@ -56,6 +58,7 @@ export default function BoletaPago({
       <div className="card-body">
         <h5 className="text-uppercase fw-bold">Orígenes SV</h5>
         <p className="text-muted">Detalle de remuneración quincenal · No acredita transferencia bancaria</p>
+        {calculoAcademico && <p className="fw-bold">CÁLCULO ACADÉMICO REGISTRADO — NO VÁLIDO PARA PAGOS SIN VALIDACIÓN</p>}
         {simulada && <p className="fw-bold">SIMULACIÓN ACADÉMICA — NO VÁLIDA PARA PAGOS</p>}
         <p className="mb-1">
           <strong>Empleado:</strong> {empleado.nombre}
@@ -88,6 +91,7 @@ export default function BoletaPago({
               <th>Renta</th>
               <td>{moneda(renta)}</td>
             </tr>
+            {Math.abs(otras) >= 0.01 && <tr><th>Otras deducciones</th><td>{moneda(otras)}</td></tr>}
             <tr>
               <th>Líquido a pagar</th>
               <td>

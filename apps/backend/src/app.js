@@ -34,6 +34,7 @@ app.use('/api/auth', rutasAuth);
 app.use('/api/sales', rutasVentas);
 app.use('/api/inventory', rutasInventario);
 app.use('/api/recipes', rutasRecetas);
+app.use('/api/products', require('./routes/products.routes'));
 app.use('/api/purchases', rutasCompras);
 app.use('/api/cash-register', rutasCaja);
 app.use('/api/payroll', rutasPlanilla);
