@@ -184,3 +184,91 @@
   .caja-modal .modal-title { font-size: var(--admin-modal-title); }
 }
 
+/* Controles administrativos: jerarquía, contraste y estados coherentes.
+   Solo pantalla. No afecta los documentos de impresión. */
+@media screen {
+  :is(.caja-page, .caja-modal) {
+    --borde: color-mix(in srgb, var(--color-5) 13%, var(--color-6));
+    --beige: color-mix(in srgb, var(--color-5) 21%, var(--color-6));
+    --admin-control-border: color-mix(in srgb, var(--color-5) 58%, var(--color-6));
+  }
+  .caja-page { background: var(--color-1); }
+  .caja-panel { background: var(--color-6); }
+  .caja-modal .modal-footer { background: var(--color-6); }
+  :is(.caja-page, .caja-modal) .alert-warning {
+    --bs-alert-bg: color-mix(in srgb, var(--color-1) 70%, var(--color-6));
+    border-left-color: var(--color-3);
+  }
+  .caja-demo { background: color-mix(in srgb, var(--color-1) 70%, var(--color-6)); border-left-color: var(--color-3); }
+  :is(.caja-page, .caja-modal) .btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    gap: .4rem; min-height: 40px; padding: .5rem .9rem;
+    font-weight: 600; line-height: 1.35; border-radius: 7px;
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+  }
+  :is(.caja-page, .caja-modal) .btn-sm { min-height: 34px; padding: .35rem .65rem; font-weight: 500; }
+  :is(.caja-page, .caja-modal) .btn-primary {
+    --bs-btn-color: var(--color-5);
+    --bs-btn-bg: var(--color-2);
+    --bs-btn-border-color: color-mix(in srgb, var(--color-5) 24%, var(--color-2));
+    --bs-btn-hover-color: var(--color-5);
+    --bs-btn-hover-bg: color-mix(in srgb, var(--color-2) 72%, var(--color-6));
+    --bs-btn-hover-border-color: var(--color-5);
+    --bs-btn-active-color: var(--color-5);
+    --bs-btn-active-bg: color-mix(in srgb, var(--color-2) 75%, var(--color-3));
+    --bs-btn-active-border-color: var(--color-5);
+    --bs-btn-focus-shadow-rgb: 48, 43, 40;
+  }
+  :is(.caja-page, .caja-modal) :is(.btn-secondary, .btn-outline-secondary) {
+    --bs-btn-color: var(--color-5);
+    --bs-btn-bg: var(--color-6);
+    --bs-btn-border-color: var(--admin-control-border);
+    --bs-btn-hover-color: var(--color-5);
+    --bs-btn-hover-bg: var(--color-1);
+    --bs-btn-hover-border-color: var(--color-5);
+    --bs-btn-active-color: var(--color-5);
+    --bs-btn-active-bg: var(--color-1);
+    --bs-btn-active-border-color: var(--color-5);
+    --bs-btn-focus-shadow-rgb: 48, 43, 40;
+  }
+  :is(.caja-page, .caja-modal) .btn:not(.btn-link):disabled,
+  :is(.caja-page, .caja-modal) .btn:not(.btn-link).disabled {
+    --bs-btn-disabled-color: #73685e;
+    --bs-btn-disabled-bg: var(--color-1);
+    --bs-btn-disabled-border-color: var(--borde);
+    opacity: 1; cursor: not-allowed;
+  }
+  :is(.caja-page, .caja-modal) .btn-link { color: var(--color-5); text-underline-offset: 3px; }
+  :is(.caja-page, .caja-modal) .btn-link:hover { text-decoration-color: var(--color-4); }
+  :is(.caja-page, .caja-modal) :is(.form-control, .form-select) { min-height: 40px; border-color: var(--admin-control-border); background-color: var(--color-6); }
+  :is(.caja-page, .caja-modal) :is(.form-control-sm, .form-select-sm) { min-height: 34px; }
+  :is(.caja-page, .caja-modal) :is(.form-control, .form-select):focus {
+    border-color: var(--color-4); box-shadow: 0 0 0 .15rem rgba(168,109,45,.2);
+  }
+  :is(.caja-page, .caja-modal) :is(.btn, button, a):focus-visible { outline: 2px solid var(--color-5); outline-offset: 2px; }
+  .caja-nav { gap: 6px; }
+  .caja-nav button {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: .65rem .95rem; min-height: 44px; border-radius: 6px 6px 0 0;
+    border-bottom: 3px solid transparent; white-space: nowrap;
+    color: var(--color-5); font-weight: 500; line-height: 1.4;
+  }
+  .caja-nav button:hover { background: color-mix(in srgb, var(--color-2) 12%, var(--color-6)); color: var(--color-5); }
+  .caja-nav button.active {
+    background: transparent;
+    color: var(--color-5); border-bottom-color: var(--color-4); font-weight: 600;
+  }
+  .caja-modal .modal-header { background: var(--color-6); border-bottom: 1px solid var(--borde); }
+  .caja-modal .modal-footer { gap: .35rem; }
+  .caja-modal .modal-body { overflow-wrap: anywhere; }
+}
+@media screen and (max-width: 576px) {
+  .caja-nav button { padding: .55rem .7rem; font-size: .875rem; }
+  .caja-nav { gap: 4px; }
+}
+@media (prefers-reduced-motion: reduce) { :is(.caja-page, .caja-modal) .btn { transition: none; } }
+
+@media screen {
+  :is(.caja-page, .caja-modal) :is(.form-control, .form-select).is-invalid { border-color: var(--bs-danger, #b42318); }
+  :is(.caja-page, .caja-modal) :is(.form-control, .form-select).is-invalid:focus { box-shadow: 0 0 0 .15rem rgba(180,35,24,.18); }
+}
