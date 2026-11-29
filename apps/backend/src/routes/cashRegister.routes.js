@@ -16,6 +16,10 @@ router.get('/summary', authorize(...PUEDEN_USAR_CAJA), controlador.cajaActual); 
 // Historial
 router.get('/', authorize(...PUEDEN_USAR_CAJA), controlador.listarCajas); // listar cajas
 router.get('/available', authorize(...PUEDEN_USAR_CAJA), controlador.listarDisponibles);
+router.get('/active', authorize(...PUEDEN_USAR_CAJA), controlador.listarActivas);
+router.get('/history', authorize(...PUEDEN_USAR_CAJA), controlador.listarCierres);
+router.get('/movements', authorize(...PUEDEN_USAR_CAJA), controlador.listarMovimientos);
+router.post('/movements', authorize(...PUEDEN_USAR_CAJA), controlador.registrarMovimiento);
 router.get('/:id', authorize(...PUEDEN_USAR_CAJA), controlador.obtenerCaja); // detalle de una caja
 
 module.exports = router;
