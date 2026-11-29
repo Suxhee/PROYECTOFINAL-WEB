@@ -6,12 +6,10 @@ import {
   ISSS_EMPLEADO,
   ISSS_MAXIMO_QUINCENAL,
 } from '../utils/constants.js';
+import { createServiceError } from './serviceError.js';
 
-function fail(message, status = 400, code = 'INVALID_PAYROLL_PERIOD') {
-  const error = new Error(message);
-  error.status = status;
-  error.code = code;
-  throw error;
+function fail(message, statusCode = 400, code = 'INVALID_PAYROLL_PERIOD') {
+  throw createServiceError(message, statusCode, code);
 }
 
 function parsePositiveInteger(value, label) {
@@ -65,10 +63,11 @@ function calculateQuincenalDeductions(grossCents) {
 
 function validateRepository(repository) {
   if (typeof repository?.getEmployeesForPayroll !== 'function') {
-    const error = new Error('Repostorio de planilla no está configurado. Falta el método: getEmployeesForPayroll.');
-    error.status = 503;
-    error.code = 'REPOSITORY_NOT_CONFIGURED';
-    throw error;
+    throw createServiceError(
+      'Payroll repository is missing getEmployeesForPayroll.',
+      503,
+      'PAYROLL_REPOSITORY_NOT_CONFIGURED',
+    );
   }
 }
 
