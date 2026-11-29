@@ -15,7 +15,8 @@
     "dev:backend": "npm run dev --workspace=origenes-sv-backend",
     "dev:frontend": "npm run dev --workspace=origenes-sv-frontend",
     "start:backend": "npm run start --workspace=origenes-sv-backend",
-    "build": "npm run build --workspace=origenes-sv-frontend"
+    "build": "npm run build --workspace=origenes-sv-frontend",
+    "setup": "node scripts/setup.mjs"
   },
   "overrides": {
     "uuid": "^11.1.1"
