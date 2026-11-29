@@ -10,7 +10,7 @@ function importes(e) {
   const isss = Number(e.isss ?? 0);
   const afp = Number(e.afp ?? 0);
   const renta = Number(e.renta ?? 0);
-  const deducciones = isss + afp + renta;
+  const deducciones = Number(e.totalDeducciones ?? (isss + afp + renta));
   const liquido = Number(e.liquidoPagar ?? e.liquido ?? 0);
   return [salario, isss, afp, renta, deducciones, liquido];
 }
@@ -29,7 +29,7 @@ export default function TablaPlanilla({ empleados, onBoleta }) {
             <th scope="col" rowSpan={2} className="rrhh-number">Líquido a pagar</th>
             <th scope="col" rowSpan={2}>Comprobante</th>
           </tr>
-          <tr>{["ISSS (3 %)", "AFP (7.25 %)", "Renta", "Total deducciones"].map(t => <th key={t} scope="col" className="rrhh-number">{t}</th>)}</tr>
+          <tr>{["ISSS", "AFP", "Renta", "Total deducciones"].map(t => <th key={t} scope="col" className="rrhh-number">{t}</th>)}</tr>
         </thead>
         <tbody>
           {empleados.map(e => <tr key={e.id}>

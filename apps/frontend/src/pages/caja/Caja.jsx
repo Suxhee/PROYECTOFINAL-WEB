@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Badge, Button, Input, Modal, ModalHeader, ModalBody, ModalFooter, Spinner } from 'reactstrap';
 import { modoDemostracion } from '../../api/mode';
-import { abrirCaja, cerrarCaja, listarCierresCaja, listarMovimientosCaja, registrarMovimientoCaja } from '../../api/caja';
+import { abrirCaja, cerrarCaja, listarCierresCaja, listarCajasActivas, listarMovimientosCaja, registrarMovimientoCaja } from '../../api/caja';
 import useCajaEstado from '../../hooks/useCajaEstado';
 import AperturaCaja from './AperturaCaja';
 import CierreCaja from './CierreCaja';
@@ -19,16 +19,16 @@ export default function Caja() {
   const [errorRegistro, setErrorRegistro] = useState('');
   const [movimientos, setMovimientos] = useState([]);
   const [cierres, setCierres] = useState([]);
+  const [activas, setActivas] = useState([]);
   const [monto, setMonto] = useState('');
   const [concepto, setConcepto] = useState('');
   // Vista administrativa provisional. La identidad y los permisos se integrarán con el backend.
   const movimientosTurno = movimientos.filter(m => String(m.turnoId) === String(caja?.id));
 
   async function cargarRegistros() {
-    if (!modoDemostracion) return;
     try {
-      const [c, m] = await Promise.all([listarCierresCaja(), listarMovimientosCaja()]);
-      setCierres(c); setMovimientos(m); setErrorRegistro('');
+      const [c, m, a] = await Promise.all([listarCierresCaja(), listarMovimientosCaja(), listarCajasActivas()]);
+      setCierres(c); setMovimientos(m); setActivas(a); setErrorRegistro('');
     } catch (e) { setErrorRegistro(e.message || 'No se pudieron cargar los registros.'); }
   }
   useEffect(() => { cargarRegistros(); }, [caja?.id, ultimoCierre?.id]);
@@ -57,7 +57,7 @@ export default function Caja() {
     finally { setGuardando(false); }
   }
   const mostrarDetalle = (tipo, registro) => setDetalle({ tipo, registro });
-  const tabs = [['turno','Turno actual'], ...(modoDemostracion ? [['activas','Cajas activas'],['historial','Historial de turnos'],['movimientos','Movimientos']] : [['comprobantes','Último cierre']])];
+  const tabs = [['turno','Turno actual'],['activas','Cajas activas'],['historial','Historial de turnos'],['movimientos','Movimientos']];
   if (cargando && abierta === null) return <div className="caja-page"><Spinner /> Cargando caja…</div>;
   if (error || abierta === null) return <div className="caja-page"><Alert color="danger">{error || 'Estado de caja desconocido.'} <Button size="sm" onClick={refrescar}>Reintentar</Button></Alert></div>;
 
@@ -76,16 +76,14 @@ export default function Caja() {
         <div className="caja-panel-title"><div><h4>{abierta ? `Turno ${referencia(caja.id)}` : 'Turno de caja'}</h4><p>{abierta ? 'Sesión de trabajo en curso' : 'Apertura y control del turno'}</p></div><Badge color={abierta ? 'success' : 'secondary'}>{abierta ? 'Abierto' : 'Cerrado'}</Badge></div>
         {abierta ? <>
           <dl className="caja-datos"><div><dt>Responsable</dt><dd>{caja.cajeroNombre ?? '—'}</dd></div><div><dt>Apertura</dt><dd>{fechaHora(caja.fechaApertura)}</dd></div><div><dt>Fondo inicial (USD)</dt><dd className="caja-money">{moneda(caja.montoInicial)}</dd></div></dl>
-          <div className="caja-toolbar"><Button outline color="secondary" onClick={() => abrirModal('ingreso')} disabled={!modoDemostracion || guardando}>+ Ingreso de efectivo</Button><Button outline color="secondary" onClick={() => abrirModal('retiro')} disabled={!modoDemostracion || guardando}>− Retiro de efectivo</Button><Button outline color="secondary" onClick={() => mostrarDetalle('apertura', caja)}>Ver apertura</Button><Button color="primary" className="ms-sm-auto" disabled={guardando} onClick={() => abrirModal('cierre')}>Cerrar turno</Button></div>
-          {!modoDemostracion && <p className="caja-nota mt-3 mb-0">Ingresos y retiros pendientes de integración con el backend.</p>}
+          <div className="caja-toolbar"><Button outline color="secondary" onClick={() => abrirModal('ingreso')} disabled={guardando}>+ Ingreso de efectivo</Button><Button outline color="secondary" onClick={() => abrirModal('retiro')} disabled={guardando}>− Retiro de efectivo</Button><Button outline color="secondary" onClick={() => mostrarDetalle('apertura', caja)}>Ver apertura</Button><Button color="primary" className="ms-sm-auto" disabled={guardando} onClick={() => abrirModal('cierre')}>Cerrar turno</Button></div>
         </> : <div className="caja-empty"><h5>No hay un turno abierto</h5><p>Registra el responsable y el fondo de apertura para iniciar operaciones.</p><Button color="primary" disabled={guardando} onClick={() => abrirModal('apertura')}>Abrir caja</Button></div>}
       </section>
-      {abierta && modoDemostracion && <RegistroCaja tipo="movimientos" registros={movimientosTurno} titulo="Movimientos del turno" onDetalle={r => mostrarDetalle(r.tipo,r)} />}
+      {abierta && <RegistroCaja tipo="movimientos" registros={movimientosTurno} titulo="Movimientos del turno" onDetalle={r => mostrarDetalle(r.tipo,r)} />}
     </>}
-    {!modoDemostracion && vista === 'comprobantes' && <RegistroCaja tipo="cierres" registros={ultimoCierre ? [ultimoCierre] : []} titulo="Último cierre disponible" onDetalle={r => mostrarDetalle('cierre',r)} nota="La API actual solo devuelve el último cierre; historial general pendiente."/>}
-    {modoDemostracion && vista === 'activas' && <RegistroCaja tipo="activas" registros={abierta && caja ? [caja] : []} titulo="Cajas activas" onDetalle={r => mostrarDetalle('apertura',r)} nota="La simulación actual permite un turno abierto simultáneamente."/>}
-    {modoDemostracion && vista === 'historial' && <RegistroCaja tipo="cierres" registros={cierres} titulo="Historial de turnos" onDetalle={r => mostrarDetalle('cierre',r)}/>}
-    {modoDemostracion && vista === 'movimientos' && <RegistroCaja tipo="movimientos" registros={movimientos} titulo="Movimientos de efectivo" onDetalle={r => mostrarDetalle(r.tipo,r)}/>}
+    {vista === 'activas' && <RegistroCaja tipo="activas" registros={activas} titulo="Cajas activas" onDetalle={r => mostrarDetalle('apertura',r)}/>}
+    {vista === 'historial' && <RegistroCaja tipo="cierres" registros={cierres} titulo="Historial de turnos" onDetalle={r => mostrarDetalle('cierre',r)}/>}
+    {vista === 'movimientos' && <RegistroCaja tipo="movimientos" registros={movimientos} titulo="Movimientos de efectivo" onDetalle={r => mostrarDetalle(r.tipo,r)}/>}
     <Modal isOpen={Boolean(modal)} toggle={() => !guardando && setModal('')} centered size={modal === 'cierre' ? 'lg' : 'md'} className="caja-modal" backdrop={guardando ? 'static' : true} keyboard={!guardando}>
       <ModalHeader toggle={guardando ? undefined : () => setModal('')}>{({apertura:'Apertura de caja', cierre:'Cierre y conciliación', ingreso:'Ingreso de efectivo', retiro:'Retiro de efectivo'})[modal]}</ModalHeader>
       <ModalBody>{errorAccion && <Alert color="danger">{errorAccion}</Alert>}

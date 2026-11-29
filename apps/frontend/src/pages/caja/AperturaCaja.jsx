@@ -11,9 +11,9 @@ import {
   Spinner,
 } from "reactstrap";
 import { obtenerEmpleados } from "../../api/rrhh";
-import { listarCajasDisponibles } from '../../api/caja.js';
-import { modoDemostracion } from '../../api/mode.js';
-import { obtenerUsuarioActual } from '../../api/auth.js';
+import { listarCajasDisponibles } from "../../api/caja.js";
+import { modoDemostracion } from "../../api/mode.js";
+import { obtenerUsuarioActual } from "../../api/auth.js";
 
 // Admite la lista directa o una respuesta envuelta en data/empleados.
 function extraerLista(respuesta, propiedad) {
@@ -23,7 +23,10 @@ function extraerLista(respuesta, propiedad) {
   throw new Error("Respuesta de empleados inválida.");
 }
 
-function AperturaCajaMock({ onAbrir, guardando, responsableId }) {
+export default function AperturaCaja({ onAbrir, guardando, responsableId }) {
+  const usuario = obtenerUsuarioActual();
+  const [cajas, setCajas] = useState([]);
+  const [cajaId, setCajaId] = useState("");
   const [cajeros, setCajeros] = useState([]);
   const [cajeroId, setCajeroId] = useState(responsableId ? String(responsableId) : "");
   const [montoInicial, setMontoInicial] = useState("");
@@ -32,9 +35,19 @@ function AperturaCajaMock({ onAbrir, guardando, responsableId }) {
 
   // Carga los empleados al montar el formulario y filtra los cajeros activos.
   useEffect(() => {
+    let activo = true;
     async function cargarCajeros() {
       try {
+        if (!modoDemostracion) {
+          const respuesta = await listarCajasDisponibles();
+          const disponibles = extraerLista(respuesta, "cajas");
+          if (!activo) return;
+          setCajas(disponibles);
+          if (disponibles.length === 1) setCajaId(String(disponibles[0].id));
+          return;
+        }
         const respuesta = await obtenerEmpleados();
+        if (!activo) return;
         const empleados = extraerLista(respuesta, "empleados");
         if (!Array.isArray(empleados)) throw new Error("Respuesta de empleados inválida.");
         const disponibles = empleados.filter(
@@ -44,13 +57,14 @@ function AperturaCajaMock({ onAbrir, guardando, responsableId }) {
         );
         setCajeros(disponibles);
       } catch (err) {
-        setError(err.message || "No se pudieron cargar los cajeros.");
+        if (activo) setError(err.message || "No se pudieron cargar los datos de apertura.");
       } finally {
-        setCargandoCajeros(false);
+        if (activo) setCargandoCajeros(false);
       }
     }
 
     cargarCajeros();
+    return () => { activo = false; };
   }, []);
 
   // Valida los campos antes de pasar los datos al componente Caja.
@@ -59,8 +73,13 @@ function AperturaCajaMock({ onAbrir, guardando, responsableId }) {
     if (guardando) return;
     setError("");
 
-    if (!cajeroId) {
+    if (modoDemostracion && !cajeroId) {
       setError("Selecciona al cajero responsable.");
+      return;
+    }
+
+    if (!modoDemostracion && (!usuario?.employeeId || !cajaId)) {
+      setError("Se requiere un responsable autenticado y una caja disponible.");
       return;
     }
 
@@ -70,7 +89,8 @@ function AperturaCajaMock({ onAbrir, guardando, responsableId }) {
     }
 
     onAbrir({
-      cajeroId: Number(cajeroId),
+      cajeroId: Number(modoDemostracion ? cajeroId : usuario.employeeId),
+      ...(!modoDemostracion ? { cajaId: Number(cajaId) } : {}),
       montoInicial: Number(montoInicial),
     });
   }
@@ -91,6 +111,7 @@ function AperturaCajaMock({ onAbrir, guardando, responsableId }) {
           <Form onSubmit={manejarSubmit}>
             <FormGroup>
               <Label for="cajeroId">Responsable del turno</Label>
+              {modoDemostracion ? <>
               <Input
                 id="cajeroId"
                 type="select"
@@ -111,7 +132,27 @@ function AperturaCajaMock({ onAbrir, guardando, responsableId }) {
                   No hay cajeros o gerentes activos.
                 </small>
               )}
+              </> : <Input id="cajeroId" readOnly value={usuario?.name ?? ""} />}
+              {!modoDemostracion && !usuario?.employeeId && (
+                <small className="text-danger">Tu usuario no tiene un empleado asociado.</small>
+              )}
             </FormGroup>
+
+            {!modoDemostracion && (
+              <FormGroup>
+                <Label for="cajaId">Caja física</Label>
+                <Input id="cajaId" type="select" required value={cajaId}
+                  disabled={guardando} onChange={(e) => setCajaId(e.target.value)}>
+                  <option value="">Selecciona una caja</option>
+                  {cajas.map((caja) => (
+                    <option key={caja.id} value={caja.id}>Caja {caja.numero}</option>
+                  ))}
+                </Input>
+                {cajas.length === 0 && (
+                  <small className="text-danger">No hay cajas disponibles en tu sucursal.</small>
+                )}
+              </FormGroup>
+            )}
 
             <FormGroup>
               <Label for="montoInicial">Monto inicial en efectivo ($)</Label>
@@ -129,7 +170,9 @@ function AperturaCajaMock({ onAbrir, guardando, responsableId }) {
             <Button
               color="primary"
               type="submit"
-              disabled={guardando || cargandoCajeros || cajeros.length === 0}
+              disabled={guardando || cargandoCajeros || (modoDemostracion
+                ? cajeros.length === 0
+                : !usuario?.employeeId || !cajaId || cajas.length === 0)}
             >
               {guardando ? <Spinner size="sm" /> : "Abrir turno"}
             </Button>
@@ -139,16 +182,3 @@ function AperturaCajaMock({ onAbrir, guardando, responsableId }) {
     </div>
   );
 }
-
-function AperturaCajaReal({onAbrir,guardando}) {
-  const user=obtenerUsuarioActual();
-  const [cajas,setCajas]=useState([]),[cajaId,setCajaId]=useState(''),[monto,setMonto]=useState(''),[error,setError]=useState(''),[cargando,setCargando]=useState(true);
-  useEffect(()=>{let activo=true;listarCajasDisponibles().then(r=>{if(!activo)return;const lista=r.data;if(!Array.isArray(lista))throw new Error('Lista de cajas inválida.');setCajas(lista);if(lista.length===1)setCajaId(String(lista[0].id));}).catch(e=>{if(activo)setError(e.message);}).finally(()=>{if(activo)setCargando(false);});return()=>{activo=false;};},[]);
-  return <Form onSubmit={e=>{e.preventDefault();if(!guardando&&cajaId&&monto!==''&&Number.isFinite(Number(monto))&&Number(monto)>=0)onAbrir({cajaId:Number(cajaId),cajeroId:user.employeeId,montoInicial:Number(monto)});}}>
-    {error&&<Alert color="danger">{error}</Alert>}
-    <FormGroup><Label>Responsable autenticado</Label><Input readOnly value={user?.name??''}/></FormGroup>
-    <FormGroup><Label for="real-caja">Caja física</Label><Input id="real-caja" type="select" required value={cajaId} onChange={e=>setCajaId(e.target.value)} disabled={cargando||guardando}><option value="">Seleccionar caja</option>{cajas.map(c=><option key={c.id} value={c.id}>Caja {c.numero}</option>)}</Input>{!cargando&&!cajas.length&&<small>No hay cajas disponibles en tu sucursal.</small>}</FormGroup>
-    <FormGroup><Label for="real-monto">Monto inicial</Label><Input id="real-monto" type="number" min="0" step="0.01" required value={monto} onChange={e=>setMonto(e.target.value)}/></FormGroup>
-    <Button color="primary" disabled={cargando||guardando||!cajaId||monto===''}>Abrir turno</Button></Form>;
-}
-export default function AperturaCaja(props){return modoDemostracion?<AperturaCajaMock {...props}/>:<AperturaCajaReal {...props}/>;}
