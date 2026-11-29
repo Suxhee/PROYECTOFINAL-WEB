@@ -228,9 +228,13 @@ pero no deben utilizarse para registrar nuevas compras.
 Esta funcionalidad permite conservar la información del
 proveedor sin eliminar su registro.
 
-En el modo de demostración, los cambios se mantienen durante
-la ejecución de la aplicación y pueden perderse al recargar
-completamente la página.
+En el modo de demostración, los cambios realizados en los
+proveedores se conservan mediante localStorage, incluyendo
+las modificaciones de sus datos y estados.
+
+La información permanece disponible después de recargar
+la aplicación, siempre que no se eliminen los datos
+almacenados en el navegador.
 
 ## 7. Registro de compras
 
