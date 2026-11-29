@@ -3,6 +3,7 @@
 import { get, post } from './client.js';
 import { seleccionarApi } from './mode.js';
 import { estadoCajaMock, abrirCajaMock, resumenCajaMock, cerrarCajaMock, registrarVentaCajaMock } from '../mocks/caja.js';
+export const listarCajasDisponibles = () => get('/cash-register/available');
 // Consulta si hay un turno abierto y el último cierre disponible.
 export const obtenerEstadoCaja = seleccionarApi(() => get('/cash-register/status'), estadoCajaMock);
 // Envía el cajero responsable y el monto inicial del turno.

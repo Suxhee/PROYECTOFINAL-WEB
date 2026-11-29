@@ -451,7 +451,10 @@ test('Elimina la sesión al cerrar sesión', async () => {
     'clave-prueba'
   );
 
-  cerrarSesion();
+  responder({ success: true, data: null });
+  await cerrarSesion();
+  assert.equal(peticiones[1].url, "/api/auth/logout");
+  assert.equal(peticiones[1].headers.Authorization, "Bearer token-de-prueba");
 
   assert.equal(obtenerUsuarioActual(), null);
 
@@ -460,7 +463,7 @@ test('Elimina la sesión al cerrar sesión', async () => {
   await get('/purchases/payables');
 
   assert.equal(
-    peticiones[1].headers.Authorization,
+    peticiones[2].headers.Authorization,
     undefined
   );
 });

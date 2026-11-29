@@ -7,6 +7,7 @@ import {
   obtenerEstadoCaja
 } from '../../api/caja.js';
 import { modoDemostracion } from '../../api/mode.js';
+import { obtenerUsuarioActual } from '../../api/auth.js';
 
 import ProductGrid from './components/ProductGrid.jsx';
 import Cart from './components/Cart.jsx';
@@ -52,7 +53,7 @@ export default function POS() {
   const [carrito, setCarrito] = useState([]);
 
   // identificar la sucursal de la venta
-  const sucursalId = 1;
+  const sucursalId = modoDemostracion ? 1 : obtenerUsuarioActual()?.branchId;
 
   // guardar el catalogo y las recetas compartidas
   const [productosInventario, setProductosInventario] = useState([]);
