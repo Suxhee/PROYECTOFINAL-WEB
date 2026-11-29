@@ -17,8 +17,8 @@ export function calcularProyeccionStock(insumo, detalle) {
   if (
     insumo.stock == null ||
     insumo.stockMinimo == null ||
-    String(insumo.stock).trim() === '' ||
-    String(insumo.stockMinimo).trim() === '' ||
+    String(insumo.stock).trim() === "" ||
+    String(insumo.stockMinimo).trim() === "" ||
     !Number.isFinite(stockActual) ||
     !Number.isFinite(stockMinimo) ||
     stockActual < 0 ||
@@ -33,8 +33,7 @@ export function calcularProyeccionStock(insumo, detalle) {
 
   const cantidadAdquirida = cantidadPaquete * unidadesPaquete;
   const stockProyectado = stockActual + cantidadAdquirida;
-  const umbralExceso =
-    stockMinimo * CONFIG_ALERTAS_COMPRAS.factorExcesoStock;
+  const umbralExceso = stockMinimo * CONFIG_ALERTAS_COMPRAS.factorExcesoStock;
 
   if (
     !Number.isSafeInteger(cantidadAdquirida) ||
@@ -61,7 +60,7 @@ export function generarAlertasStock(insumos, detalles) {
 
   detalles.forEach((detalle) => {
     const insumo = insumos.find(
-      (item) => String(item.id) === String(detalle.insumoId)
+      (item) => String(item.id) === String(detalle.insumoId),
     );
 
     const proyeccion = calcularProyeccionStock(insumo, detalle);
@@ -73,8 +72,8 @@ export function generarAlertasStock(insumos, detalles) {
     if (proyeccion.excesoStock) {
       alertas.push({
         id: `exceso-${detalle.id}`,
-        tipo: 'EXCESO_STOCK',
-        color: 'warning',
+        tipo: "EXCESO_STOCK",
+        color: "warning",
         titulo: `Posible exceso de inventario: ${insumo.nombre}`,
         mensaje: `La compra elevaría las existencias de ${proyeccion.stockActual} a ${proyeccion.stockProyectado} ${proyeccion.unidad}, superando el umbral preventivo de ${proyeccion.umbralExceso} ${proyeccion.unidad}. Verifica si el abastecimiento es necesario.`,
       });
@@ -83,8 +82,8 @@ export function generarAlertasStock(insumos, detalles) {
     if (proyeccion.abastecimientoInsuficiente) {
       alertas.push({
         id: `insuficiente-${detalle.id}`,
-        tipo: 'ABASTECIMIENTO_INSUFICIENTE',
-        color: 'warning',
+        tipo: "ABASTECIMIENTO_INSUFICIENTE",
+        color: "warning",
         titulo: `Abastecimiento insuficiente: ${insumo.nombre}`,
         mensaje: `Después de la compra quedarían ${proyeccion.stockProyectado} ${proyeccion.unidad}, por debajo del mínimo de ${proyeccion.stockMinimo} ${proyeccion.unidad}.`,
       });
@@ -104,12 +103,10 @@ export function calcularCantidadRecomendada(insumo, detalle) {
 
   const cantidadFaltante = Math.max(
     0,
-    proyeccion.stockMinimo - proyeccion.stockActual
+    proyeccion.stockMinimo - proyeccion.stockActual,
   );
 
-  const paquetesRecomendados = Math.ceil(
-    cantidadFaltante / unidadesPaquete
-  );
+  const paquetesRecomendados = Math.ceil(cantidadFaltante / unidadesPaquete);
 
   return {
     cantidadFaltante,
@@ -124,13 +121,10 @@ export function generarSugerenciasCompra(insumos, detalles) {
 
   detalles.forEach((detalle) => {
     const insumo = insumos.find(
-      (item) => String(item.id) === String(detalle.insumoId)
+      (item) => String(item.id) === String(detalle.insumoId),
     );
 
-    const recomendacion = calcularCantidadRecomendada(
-      insumo,
-      detalle
-    );
+    const recomendacion = calcularCantidadRecomendada(insumo, detalle);
 
     if (!recomendacion || recomendacion.cantidadFaltante === 0) {
       return;
@@ -138,8 +132,8 @@ export function generarSugerenciasCompra(insumos, detalles) {
 
     sugerencias.push({
       id: `sugerencia-${detalle.id}`,
-      tipo: 'CANTIDAD_RECOMENDADA',
-      color: 'info',
+      tipo: "CANTIDAD_RECOMENDADA",
+      color: "info",
       titulo: `Cantidad recomendada: ${insumo.nombre}`,
       mensaje: `Faltan ${recomendacion.cantidadFaltante} ${recomendacion.unidad} para alcanzar el stock mínimo. Se recomienda adquirir al menos ${recomendacion.paquetesRecomendados} paquete(s), equivalentes a ${recomendacion.cantidadRecomendada} ${recomendacion.unidad}.`,
     });
@@ -176,25 +170,23 @@ export function buscarUltimaCompra(
   proveedorId,
   insumoId,
   sucursalId,
-  fechaCompra
+  fechaCompra,
 ) {
   const comprasComparables = compras
     .filter(
       (compra) =>
         String(compra.proveedorId) === String(proveedorId) &&
-        String(compra.sucursalId) === String(sucursalId) &&
-        compra.estado === 'REGISTRADA' &&
+        (sucursalId == null ||
+          String(compra.sucursalId) === String(sucursalId)) &&
+        compra.estado === "REGISTRADA" &&
         compra.fecha &&
         compra.fecha <= fechaCompra &&
         compra.detalles?.some(
-          (detalle) =>
-            String(detalle.insumoId) === String(insumoId)
-        )
+          (detalle) => String(detalle.insumoId) === String(insumoId),
+        ),
     )
     .sort(
-      (a, b) =>
-        b.fecha.localeCompare(a.fecha) ||
-        Number(b.id) - Number(a.id)
+      (a, b) => b.fecha.localeCompare(a.fecha) || Number(b.id) - Number(a.id),
     );
 
   const ultimaCompra = comprasComparables[0];
@@ -204,7 +196,7 @@ export function buscarUltimaCompra(
   }
 
   const detalle = ultimaCompra.detalles.find(
-    (item) => String(item.insumoId) === String(insumoId)
+    (item) => String(item.insumoId) === String(insumoId),
   );
 
   return {
@@ -219,7 +211,7 @@ export function generarAlertasPrecio(
   detalles,
   proveedorId,
   sucursalId,
-  fechaCompra
+  fechaCompra,
 ) {
   if (!proveedorId || !fechaCompra) {
     return [];
@@ -229,7 +221,7 @@ export function generarAlertasPrecio(
 
   detalles.forEach((detalle) => {
     const insumo = insumos.find(
-      (item) => String(item.id) === String(detalle.insumoId)
+      (item) => String(item.id) === String(detalle.insumoId),
     );
 
     if (!insumo) {
@@ -241,16 +233,14 @@ export function generarAlertasPrecio(
       proveedorId,
       detalle.insumoId,
       sucursalId,
-      fechaCompra
+      fechaCompra,
     );
 
     if (!ultimaCompra) {
       return;
     }
 
-    const precioAnterior = calcularCostoUnitario(
-      ultimaCompra.detalle
-    );
+    const precioAnterior = calcularCostoUnitario(ultimaCompra.detalle);
 
     const precioActual = calcularCostoUnitario(detalle);
 
@@ -258,18 +248,16 @@ export function generarAlertasPrecio(
       return;
     }
 
-    const incremento =
-      ((precioActual - precioAnterior) / precioAnterior) * 100;
+    const incremento = ((precioActual - precioAnterior) / precioAnterior) * 100;
 
     if (
       Number.isFinite(incremento) &&
-      incremento >=
-        CONFIG_ALERTAS_COMPRAS.porcentajeIncrementoPrecio - 1e-9
+      incremento >= CONFIG_ALERTAS_COMPRAS.porcentajeIncrementoPrecio - 1e-9
     ) {
       alertas.push({
         id: `precio-${detalle.id}`,
-        tipo: 'INCREMENTO_PRECIO',
-        color: 'warning',
+        tipo: "INCREMENTO_PRECIO",
+        color: "warning",
         titulo: `Incremento de precio: ${insumo.nombre}`,
         mensaje: `El costo por ${insumo.unidad} aumentó un ${incremento.toFixed(2)} %. Precio anterior: $${precioAnterior.toFixed(4)}. Precio actual: $${precioActual.toFixed(4)}. Factura de referencia: ${ultimaCompra.compra.numeroFactura}. Verifica el precio con el proveedor.`,
       });
@@ -281,10 +269,7 @@ export function generarAlertasPrecio(
 export function calcularDiasParaVencimiento(fechaLimite, fechaActual) {
   const formatoFecha = /^\d{4}-\d{2}-\d{2}$/;
 
-  if (
-    !formatoFecha.test(fechaLimite) ||
-    !formatoFecha.test(fechaActual)
-  ) {
+  if (!formatoFecha.test(fechaLimite) || !formatoFecha.test(fechaActual)) {
     return null;
   }
 
@@ -315,15 +300,14 @@ export function obtenerProximosVencimientos(compras, fechaActual) {
       ...compra,
       diasRestantes: calcularDiasParaVencimiento(
         compra.fechaLimite,
-        fechaActual
+        fechaActual,
       ),
     }))
     .filter(
       (compra) =>
         compra.diasRestantes !== null &&
         compra.diasRestantes >= 0 &&
-        compra.diasRestantes <=
-          CONFIG_ALERTAS_COMPRAS.diasProximoVencimiento
+        compra.diasRestantes <= CONFIG_ALERTAS_COMPRAS.diasProximoVencimiento,
     )
     .sort((a, b) => a.diasRestantes - b.diasRestantes);
 }

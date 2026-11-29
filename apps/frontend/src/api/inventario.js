@@ -53,8 +53,14 @@ function normalizarInsumo(insumo) {
     return {
         ...insumo,
         name,
-        quantity: normalizarNumero(insumo.quantity, 'quantity'),
-        minimumQuantity: normalizarNumero(insumo.minimumQuantity, 'minimumQuantity'),
+        quantity: normalizarNumero(
+  insumo.stock ?? insumo.quantity,
+  'quantity'
+),
+minimumQuantity: normalizarNumero(
+  insumo.minStock ?? insumo.minimumQuantity,
+  'minimumQuantity'
+),
     };
 }
 

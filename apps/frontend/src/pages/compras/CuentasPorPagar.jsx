@@ -3,7 +3,7 @@ import { Badge, Row, Col, Card, CardBody } from 'reactstrap';
 import DataTable from '../../components/ui/DataTable.jsx';
 import LoadingSpinner from '../../components/ui/LoadingSpinner.jsx';
 import AlertMessage from '../../components/ui/AlertMessage.jsx';
-import { listarCompras } from '../../api/compras.js';
+import { listarCuentasPorPagar } from '../../api/compras.js';
 import {
   formatearFecha,
   formatearMoneda,
@@ -27,7 +27,7 @@ export default function CuentasPorPagar() {
 
     const cargarCompras = async () => {
       try {
-        const datos = await listarCompras();
+        const datos = await listarCuentasPorPagar();
 
         if (activo) {
           setCompras(datos);

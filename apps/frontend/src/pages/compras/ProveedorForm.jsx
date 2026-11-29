@@ -1,29 +1,24 @@
-import { useState } from 'react';
-import {
-  Button,
-  Row,
-  Col,
-  FormGroup,
-  Input,
-  Label,
-} from 'reactstrap';
+import { useState } from "react";
+import { Button, Row, Col, FormGroup, Input, Label } from "reactstrap";
 
-import FormField from '../../components/ui/FormField.jsx';
+import FormField from "../../components/ui/FormField.jsx";
 
 import {
   esCampoRequerido,
   esCorreoValido,
   esTelefonoValido,
-} from '../../utils/validaciones.js';
+} from "../../utils/validaciones.js";
 
 const valoresIniciales = {
-  compania: '',
-  nombreContacto: '',
-  correo: '',
-  telefono: '',
-  direccion: '',
+  compania: "",
+  nombreContacto: "",
+  correo: "",
+  telefono: "",
+  direccion: "",
   activo: true,
 };
+
+import { modoDemostracion } from "../../api/mode.js";
 
 export default function ProveedorForm({
   proveedor = null,
@@ -43,12 +38,12 @@ export default function ProveedorForm({
 
     setFormulario((anterior) => ({
       ...anterior,
-      [name]: type === 'checkbox' ? checked : value,
+      [name]: type === "checkbox" ? checked : value,
     }));
 
     setErrores((anterior) => ({
       ...anterior,
-      [name]: '',
+      [name]: "",
     }));
   };
 
@@ -56,32 +51,32 @@ export default function ProveedorForm({
     const nuevosErrores = {};
 
     if (!esCampoRequerido(formulario.compania)) {
-      nuevosErrores.compania = 'La compañía es obligatoria.';
+      nuevosErrores.compania = "La compañía es obligatoria.";
     } else if (formulario.compania.trim().length > 50) {
-      nuevosErrores.compania = 'Máximo 50 caracteres.';
+      nuevosErrores.compania = "Máximo 50 caracteres.";
     }
 
-    if (!esCampoRequerido(formulario.nombreContacto)) {
-      nuevosErrores.nombreContacto = 'El contacto es obligatorio.';
+    if (modoDemostracion && !esCampoRequerido(formulario.nombreContacto)) {
+      nuevosErrores.nombreContacto = "El contacto es obligatorio.";
     } else if (formulario.nombreContacto.trim().length > 50) {
-      nuevosErrores.nombreContacto = 'Máximo 50 caracteres.';
+      nuevosErrores.nombreContacto = "Máximo 50 caracteres.";
     }
 
     if (!esCorreoValido(formulario.correo.trim())) {
-      nuevosErrores.correo = 'Ingresa un correo válido.';
+      nuevosErrores.correo = "Ingresa un correo válido.";
     } else if (formulario.correo.trim().length > 50) {
-      nuevosErrores.correo = 'Máximo 50 caracteres.';
+      nuevosErrores.correo = "Máximo 50 caracteres.";
     }
 
     if (
-      formulario.telefono.trim() !== '' &&
+      formulario.telefono.trim() !== "" &&
       !esTelefonoValido(formulario.telefono)
     ) {
-      nuevosErrores.telefono = 'Ingresa un teléfono de 8 dígitos.';
+      nuevosErrores.telefono = "Ingresa un teléfono de 8 dígitos.";
     }
 
     if (formulario.direccion.trim().length > 100) {
-      nuevosErrores.direccion = 'Máximo 100 caracteres.';
+      nuevosErrores.direccion = "Máximo 100 caracteres.";
     }
 
     setErrores(nuevosErrores);
@@ -121,19 +116,20 @@ export default function ProveedorForm({
             required
           />
         </Col>
-
-        <Col md={6}>
-          <FormField
-            id="proveedor-contacto"
-            name="nombreContacto"
-            label="Nombre del contacto *"
-            value={formulario.nombreContacto}
-            onChange={manejarCambio}
-            error={errores.nombreContacto}
-            maxLength={50}
-            required
-          />
-        </Col>
+        {modoDemostracion && (
+          <Col md={6}>
+            <FormField
+              id="proveedor-contacto"
+              name="nombreContacto"
+              label="Nombre del contacto *"
+              value={formulario.nombreContacto}
+              onChange={manejarCambio}
+              error={errores.nombreContacto}
+              maxLength={50}
+              required
+            />
+          </Col>
+        )}
 
         <Col md={6}>
           <FormField
@@ -200,16 +196,12 @@ export default function ProveedorForm({
           Cancelar
         </Button>
 
-        <Button
-          type="submit"
-          color="primary"
-          disabled={guardando}
-        >
+        <Button type="submit" color="primary" disabled={guardando}>
           {guardando
-            ? 'Guardando...'
+            ? "Guardando..."
             : proveedor
-              ? 'Actualizar proveedor'
-              : 'Registrar proveedor'}
+              ? "Actualizar proveedor"
+              : "Registrar proveedor"}
         </Button>
       </div>
     </form>
