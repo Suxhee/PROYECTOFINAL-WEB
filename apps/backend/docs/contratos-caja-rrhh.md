@@ -2,14 +2,14 @@
 
 ## Base y alcance
 
-Aplicar sobre `fix/backend-integration`, después del commit de integración `a1437e2`. Se usó el ZIP de develop `f22e539` y las correcciones de autenticación/SQL de ese commit. Los archivos afectados coinciden con la base anterior ignorando CRLF. El ZIP de entrega es incremental; no reemplaza todo el repositorio. Mantiene CSS, navegación, componentes y mocks originales. Los únicos cambios frontend pertenecen a Caja y RRHH. No cambia POS, compras, inventario ni login.
+Esta integración conserva el diseño, CSS, navegación y componentes de Caja y RRHH, y conecta sus operaciones a SQL Server mediante la API REST. No modifica las páginas de POS, compras, inventario ni login. Los contratos descritos corresponden a las correcciones de estos dos módulos; no implican que el resto del sistema esté terminado.
 
 ## Instalación local
 
-1. Detener ambos servidores. Copiar el contenido del ZIP incremental a la raíz del repositorio (reemplazar solo archivos incluidos). Conservar `.env` y `.git`.
-2. En SSMS, abrir `database/09_integracion_caja_rrhh.sql`, activar Query > SQLCMD Mode y ejecutar como administrador de SQL Server. Apunta a `OrigenesSV_Dev`; cambiar el `USE` si la base de desarrollo actualizada tiene otro nombre. No ejecutar los scripts 01–08 nuevamente sobre una base existente. La migración agrega una tabla, dos índices y procedimientos; no borra datos. Si detecta turnos abiertos duplicados, detener y revisar los datos en lugar de borrar registros. Requiere el esquema y los roles de los scripts 01–08. Hacer copia de seguridad antes de ejecutar.
-3. `apps/backend/.env`: conservar credenciales locales y DB_NAME de la base migrada; `apps/frontend/.env`: `VITE_USE_MOCK=false` y `VITE_API_URL=/api`.
-4. Desde `apps/backend`, `npm run dev`; desde `apps/frontend`, `npm run dev`. No requiere nuevas dependencias. Iniciar sesión con el administrador ya registrado.
+1. Preparar la base según [la guía de instalación SQL](../../../database/README.md). Para instalaciones nuevas, las correcciones de Caja/RRHH y permisos están incorporadas en los siete scripts originales; no existen scripts 08 ni 09 adicionales en la carpeta de instalación actual.
+2. Si la base existente ya recibió las migraciones anteriores de permisos y Caja/RRHH, no repetir los scripts. Si aún no las recibió, recuperar las migraciones históricas desde el historial o el respaldo y revisar el esquema antes de aplicarlas, con copia de seguridad. No ejecutar los scripts de creación sobre una base existente. Si hay turnos abiertos duplicados, revisar los datos sin borrar registros.
+3. `apps/backend/.env`: conservar credenciales locales y `DB_NAME` de la base actualizada; `apps/frontend/.env`: `VITE_USE_MOCK=false` y `VITE_API_URL=/api`. No subir credenciales al repositorio.
+4. Desde `apps/backend`, `npm run dev`; desde `apps/frontend`, `npm run dev`. Si faltan dependencias, instalar primero con `npm ci` en backend y `npm install` en frontend. Iniciar sesión con un usuario autorizado ya registrado.
 
 ### Datos requeridos para caja
 
@@ -37,7 +37,7 @@ Prefijo `/api/cash-register`, token Bearer requerido en modo real.
 | GET /active | — | Lista de turnos abiertos |
 | GET /history | — | Lista de turnos cerrados y conteos |
 | GET /movements | — | Lista `{id,turnoId,cajeroId,cajeroNombre,fecha,tipo,monto,concepto}` |
-| POST /movements | `{turnoId,tipo:'ingreso'|'retiro',monto,concepto}` | Movimiento guardado |
+| POST /movements | `{turnoId,tipo:'ingreso' o 'retiro',monto,concepto}` | Movimiento guardado |
 | POST /close | `{turnoId,efectivoContado,tarjetaContada,digitalContado,observacion}` | Cierre guardado |
 | GET / o /:id | — | Historial general o detalle |
 
@@ -69,4 +69,4 @@ Para comprobar RRHH: registrar empleado de prueba con correo único, editar sala
 - `node --test apps/backend/tests/sql-adapters.test.js`: 9/9. Usa dobles de acceso SQL, no una instancia MSSQL.
 - `node --test apps/frontend/tests/caja-rrhh-contratos.test.js apps/frontend/tests/caja.test.js apps/frontend/tests/rrhh.test.js`: 7/7. Verifica rutas, métodos y cuerpos mediante fetch simulado y pruebas existentes de mocks.
 - Suite frontend completa: 108/109; falla `compras-mock.test.js` también en develop original. JSX analizado sin errores sintácticos. No se realizó build completo ni prueba de navegador, no hay instalación de dependencias/SQL Server disponible en el entorno de revisión.
-- Migración SQL, autenticación, persistencia y flujos reales requieren prueba contra SQL Server. El resto de los módulos no forma parte de esta entrega; los endpoints 501 de otros módulos no están resueltos aquí.
+- La instalación SQL unificada, las migraciones históricas y los flujos reales requieren pruebas contra SQL Server. El resto de los módulos no forma parte de esta entrega; los endpoints 501 de otros módulos no están resueltos aquí.
