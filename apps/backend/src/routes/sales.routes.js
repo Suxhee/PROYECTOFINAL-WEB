@@ -5,7 +5,7 @@ const {authenticate, authorize} = require('../middlewares/auth.middleware');
 router.use(authenticate); //Se requiere haber iniciado sesion
 
 //ROLES
-const PUEDEN_VENDER = ['admin', 'gerente', 'cajero', 'barista']; //Roles que pueden realizar operaciones de venta
+const PUEDEN_VENDER = ['admin', 'gerente', 'cajero']; //Roles que pueden realizar operaciones de venta
 const PUEDEN_CONSULTAR = ['admin', 'gerente', 'cajero']; //Roles que pueden consultar las ventas
 const PUEDEN_ANULAR = ['admin','gerente']; //Roles que pueden anular ventas
 
