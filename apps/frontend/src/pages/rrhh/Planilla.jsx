@@ -9,10 +9,11 @@ import {
   Input,
   Label,
   Spinner,
-  Table,
+  Modal, ModalHeader, ModalBody, ModalFooter,
 } from "reactstrap";
 import { generarPlanilla } from "../../api/rrhh";
 import BoletaPago from "./BoletaPago";
+import TablaPlanilla from "./TablaPlanilla";
 
 const moneda = (valor) =>
   new Intl.NumberFormat("es-SV", {
@@ -40,13 +41,18 @@ export default function Planilla() {
   const [empleadoSeleccionado, setEmpleadoSeleccionado] = useState(null);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState("");
+  const [confirmar, setConfirmar] = useState(false);
 
   // Valida el período, confirma la acción y solicita generar la planilla.
-  async function manejarGeneracion(evento) {
+  function manejarGeneracion(evento) {
     evento.preventDefault();
+    setConfirmar(true);
+  }
+  async function confirmarGeneracion() {
+    setConfirmar(false);
     if (cargando) return;
     if (!Number.isInteger(Number(anio)) || Number(anio) < 2020 || Number(anio) > 2100) { setError("Año inválido."); return; }
-    if (!window.confirm("¿Generar y registrar la planilla de este período?")) return;
+
     setCargando(true);
     setError("");
     setPlanilla(null);
@@ -157,6 +163,11 @@ export default function Planilla() {
         </div>
       </Form>
 
+      <Modal className="rrhh-modal" isOpen={confirmar} toggle={() => setConfirmar(false)}>
+        <ModalHeader toggle={() => setConfirmar(false)}>Registrar planilla</ModalHeader>
+        <ModalBody>Se registrará la quincena {quincena} del mes {mes}/{anio}. Esta acción genera un registro de nómina, no realiza pagos.</ModalBody>
+        <ModalFooter><Button outline onClick={() => setConfirmar(false)}>Cancelar</Button><Button color="primary" onClick={confirmarGeneracion}>Confirmar generación</Button></ModalFooter>
+      </Modal>
       {planilla && (
         <>
           {planilla.simulada && <Alert color="warning">Planilla simulada: cálculo académico, no válido para pagos reales.</Alert>}
@@ -168,73 +179,10 @@ export default function Planilla() {
                   `${mes}/${anio} - quincena ${quincena}`}
               </span>
             </div>
-            <strong>
-              Total líquido: {moneda(totales.liquido)}
-            </strong>
+            <div className="rrhh-total"><small>Total líquido a pagar</small><strong>{moneda(totales.liquido)}</strong></div>
           </div>
 
-          <Table responsive bordered hover>
-            <thead>
-              <tr>
-                <th>Empleado</th>
-                <th>Salario</th>
-                <th>ISSS</th>
-                <th>AFP</th>
-                <th>Renta</th>
-                <th>Líquido</th>
-                <th>Boleta</th>
-              </tr>
-            </thead>
-            <tbody>
-              {empleados.map((empleado) => (
-                <tr key={empleado.id}>
-                  <td>{empleado.nombre}</td>
-                  <td>
-                    {moneda(
-                      obtenerValor(empleado, ["salarioQuincenal", "salario"])
-                    )}
-                  </td>
-                  <td>{moneda(obtenerValor(empleado, ["isss"]))}</td>
-                  <td>{moneda(obtenerValor(empleado, ["afp"]))}</td>
-                  <td>{moneda(obtenerValor(empleado, ["renta"]))}</td>
-                  <td>
-                    {moneda(
-                      obtenerValor(empleado, ["liquidoPagar", "liquido"])
-                    )}
-                  </td>
-                  <td>
-                    <Button
-                      size="sm"
-                      color="secondary"
-                      onClick={() => setEmpleadoSeleccionado(empleado)}
-                    >
-                      Ver boleta
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-              {empleados.length === 0 && (
-                <tr>
-                  <td colSpan="7" className="text-center">
-                    El backend no devolvió empleados para este período.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-            {empleados.length > 0 && (
-              <tfoot>
-                <tr>
-                  <th>Totales</th>
-                  <th>{moneda(totales.salario)}</th>
-                  <th>{moneda(totales.isss)}</th>
-                  <th>{moneda(totales.afp)}</th>
-                  <th>{moneda(totales.renta)}</th>
-                  <th>{moneda(totales.liquido)}</th>
-                  <th />
-                </tr>
-              </tfoot>
-            )}
-          </Table>
+          <TablaPlanilla empleados={empleados} onBoleta={setEmpleadoSeleccionado} />
         </>
       )}
 

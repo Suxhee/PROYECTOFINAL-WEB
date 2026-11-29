@@ -111,7 +111,7 @@ export default function EmpleadoForm({
   }
 
   return (
-    <Modal isOpen={abierto} toggle={guardando ? undefined : onCancelar}>
+    <Modal className="rrhh-modal" isOpen={abierto} toggle={guardando ? undefined : onCancelar}>
       <ModalHeader toggle={guardando ? undefined : onCancelar}>
         {empleado ? "Editar empleado" : "Registrar empleado"}
       </ModalHeader>

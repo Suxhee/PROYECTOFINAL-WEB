@@ -3,6 +3,7 @@
 import { modoDemostracion } from "../../api/mode";
 import { useState } from "react";
 import { Nav, NavItem, NavLink } from "reactstrap";
+import "./rrhh.css";
 import Empleados from "./Empleados";
 import Planilla from "./Planilla";
 import HistorialPlanillas from "./HistorialPlanillas";
@@ -12,14 +13,15 @@ export default function RRHH() {
   const [seccion, setSeccion] = useState("empleados");
 
   return (
-    <div className="container-fluid py-3">
+    <div className="rrhh-page container-fluid py-3">
+      <div className="rrhh-eyebrow">ADMINISTRACIÓN / PERSONAL</div>
       <h2 className="mb-1">Recursos Humanos y Nómina</h2>
       {modoDemostracion && <div className="alert alert-warning">Modo demostración: datos ficticios en memoria. No uses datos personales reales; al recargar se reinicia la sesión.</div>}
       <p className="text-muted">
         Administración de empleados, planillas y comprobantes de pago.
       </p>
 
-      <Nav tabs className="mb-4">
+      <Nav pills className="rrhh-nav mb-4">
         <NavItem>
           <NavLink
             href="#"
@@ -58,9 +60,11 @@ export default function RRHH() {
         </NavItem>
       </Nav>
 
+      <section className="rrhh-panel">
       {seccion === "empleados" && <Empleados />}
       {seccion === "planilla" && <Planilla />}
       {seccion === "historial" && <HistorialPlanillas />}
+      </section>
     </div>
   );
 }

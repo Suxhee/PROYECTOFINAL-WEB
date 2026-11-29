@@ -1,3 +1,5 @@
+import { Modal, ModalBody, ModalHeader, ModalFooter, Button } from "reactstrap";
+
 // Comprobante de pago: presenta los datos de un empleado y el período de su planilla.
 
 const moneda = (valor) =>
@@ -27,41 +29,33 @@ export default function BoletaPago({
   );
 
   return (
-    <div className="card mt-3 boleta-printable">
+    <Modal className="rrhh-modal" isOpen={true} toggle={onCerrar} centered size="lg">
+    <ModalHeader toggle={onCerrar}>Boleta de nómina</ModalHeader>
+    <ModalBody>
+    <div className="boleta-printable p-3">
       <style>
         {`
           @media print {
             body * { visibility: hidden; }
             .boleta-printable, .boleta-printable * { visibility: visible; }
             .boleta-printable {
-              position: absolute;
+              position: fixed;
               left: 0;
               top: 0;
               width: 100%;
+              background: white;
+              z-index: 99999;
               border: 0 !important;
               box-shadow: none !important;
             }
           }
+          @media print { .modal-dialog, .modal-content, .modal-body { transform: none !important; overflow: visible !important; } }
         `}
       </style>
 
-      <div className="card-header d-flex justify-content-between align-items-center">
-        <strong>Boleta de pago</strong>
-        <div className="d-print-none d-flex gap-2">
-          <button className="btn btn-sm btn-outline-secondary" onClick={onCerrar}>
-            Cerrar
-          </button>
-          <button
-            className="btn btn-sm btn-primary"
-            onClick={() => window.print()}
-          >
-            Imprimir
-          </button>
-        </div>
-      </div>
-
       <div className="card-body">
-        <h5>Orígenes SV</h5>
+        <h5 className="text-uppercase fw-bold">Orígenes SV</h5>
+        <p className="text-muted">Detalle de remuneración quincenal · No acredita transferencia bancaria</p>
         {simulada && <p className="fw-bold">SIMULACIÓN ACADÉMICA — NO VÁLIDA PARA PAGOS</p>}
         <p className="mb-1">
           <strong>Empleado:</strong> {empleado.nombre}
@@ -104,5 +98,8 @@ export default function BoletaPago({
         </table>
       </div>
     </div>
+    </ModalBody>
+    <ModalFooter><Button outline onClick={onCerrar}>Cerrar</Button><Button color="primary" onClick={() => window.print()}>Imprimir / guardar PDF</Button></ModalFooter>
+    </Modal>
   );
 }

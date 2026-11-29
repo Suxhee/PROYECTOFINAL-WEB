@@ -5,10 +5,11 @@ import {
   Alert,
   Button,
   Spinner,
-  Table,
+  Table, Input, Modal, ModalHeader, ModalBody,
 } from "reactstrap";
 import { obtenerPlanilla, obtenerPlanillas } from "../../api/rrhh";
 import BoletaPago from "./BoletaPago";
+import TablaPlanilla from "./TablaPlanilla";
 
 // Normaliza la respuesta del listado de planillas.
 function extraerLista(respuesta) {
@@ -32,6 +33,8 @@ export default function HistorialPlanillas() {
   const [error, setError] = useState("");
   const [cargandoDetalle, setCargandoDetalle] = useState(false);
   const [intento, setIntento] = useState(0);
+  const [busqueda, setBusqueda] = useState("");
+  const visibles = planillas.filter(p => String(p.periodo).toLowerCase().includes(busqueda.toLowerCase()));
 
   // Consulta el historial al montar el componente y cuando se reintenta.
   useEffect(() => {
@@ -81,29 +84,32 @@ export default function HistorialPlanillas() {
       {error && <Alert color="danger">{error} <Button size="sm" onClick={() => setIntento(i => i+1)}>Recargar historial</Button></Alert>}
       {cargandoDetalle && <Spinner size="sm" />}
 
-      <Table responsive bordered hover>
+      <Input className="mb-3" aria-label="Buscar período" placeholder="Buscar período (AAAA-MM)" value={busqueda} onChange={e => setBusqueda(e.target.value)} />
+      <div className="rrhh-table-frame">
+      <div className="rrhh-table-bar"><strong>Planillas registradas</strong><span>{visibles.length} resultados</span></div>
+      <Table responsive hover className="rrhh-data-table">
         <thead>
           <tr>
             <th>Período</th>
             <th>Fecha de generación</th>
-            <th>Total</th>
+            <th className="rrhh-number">Total de planilla</th>
             <th>Acción</th>
           </tr>
         </thead>
         <tbody>
-          {planillas.map((planilla) => (
+          {visibles.map((planilla) => (
             <tr key={planilla.id}>
-              <td>{planilla.periodo}</td>
+              <td className="rrhh-name">{planilla.periodo}</td>
               <td>
                 {planilla.fechaGeneracion
                   ? new Date(planilla.fechaGeneracion).toLocaleDateString("es-SV")
                   : "—"}
               </td>
-              <td>{moneda(planilla.total ?? planilla.totalLiquido)}</td>
+              <td className="rrhh-number rrhh-net">{moneda(planilla.total ?? planilla.totalLiquido)}</td>
               <td>
                 <Button
                   size="sm"
-                  color="primary"
+                  color="secondary" outline className="rrhh-action"
                   disabled={cargandoDetalle}
                   onClick={() => verDetalle(planilla.id)}
                 >
@@ -112,65 +118,27 @@ export default function HistorialPlanillas() {
               </td>
             </tr>
           ))}
-          {planillas.length === 0 && (
+          {visibles.length === 0 && (
             <tr>
               <td colSpan="4" className="text-center text-muted">
-                Todavía no hay planillas registradas.
+                No hay planillas que coincidan con la consulta.
               </td>
             </tr>
           )}
         </tbody>
       </Table>
+      <div className="rrhh-table-footer">Mostrando {visibles.length} de {planillas.length} planillas</div>
+      </div>
 
       {detalle && (
-        <div className="card mt-4">
-          <div className="card-header d-flex justify-content-between align-items-center">
+        <Modal isOpen={!empleadoSeleccionado} size="xl" className="rrhh-modal rrhh-detail-modal" toggle={() => setDetalle(null)}>
+          <ModalHeader toggle={() => setDetalle(null)}>
             <strong>Detalle: {detalle.periodo}</strong>
-            <Button
-              size="sm"
-              color="secondary"
-              onClick={() => { setDetalle(null); setEmpleadoSeleccionado(null); }}
-            >
-              Cerrar detalle
-            </Button>
-          </div>
-          <div className="card-body">
-            <Table responsive bordered>
-              <thead>
-                <tr>
-                  <th>Empleado</th>
-                  <th>Salario quincenal</th>
-                  <th>ISSS</th>
-                  <th>AFP</th>
-                  <th>Renta</th>
-                  <th>Líquido</th>
-                  <th>Boleta</th>
-                </tr>
-              </thead>
-              <tbody>
-                {empleados.map((empleado) => (
-                  <tr key={empleado.id}>
-                    <td>{empleado.nombre}</td>
-                    <td>{moneda(empleado.salarioQuincenal ?? empleado.salario)}</td>
-                    <td>{moneda(empleado.isss)}</td>
-                    <td>{moneda(empleado.afp)}</td>
-                    <td>{moneda(empleado.renta)}</td>
-                    <td>{moneda(empleado.liquidoPagar ?? empleado.liquido)}</td>
-                    <td>
-                      <Button
-                        size="sm"
-                        color="secondary"
-                        onClick={() => setEmpleadoSeleccionado(empleado)}
-                      >
-                        Ver boleta
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </Table>
-          </div>
-        </div>
+          </ModalHeader>
+          <ModalBody>
+            <TablaPlanilla empleados={empleados} onBoleta={setEmpleadoSeleccionado} />
+          </ModalBody>
+        </Modal>
       )}
 
       {empleadoSeleccionado && (

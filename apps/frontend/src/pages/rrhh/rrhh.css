@@ -1,0 +1,254 @@
+/* Identidad visual del POS del equipo (pages/pos/pos.css).
+   Variables limitadas a RRHH y sus modales, que Reactstrap monta fuera de la página. */
+.rrhh-page,
+.rrhh-modal {
+  --cafe-oscuro: #433027;
+  --cafe-medio: #795640;
+  --beige: #dcc8b4;
+  --crema: #f7f4ef;
+  --blanco: #ffffff;
+  --borde: #e5dbd0;
+  --texto-secundario: #897564;
+  --rrhh-texto-legible: #725c4d;
+  --rrhh-verde: #27543b;
+  --rrhh-rojo: #a33a35;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--cafe-oscuro);
+}
+
+.rrhh-page {
+  max-width: 1440px;
+  margin: auto;
+  padding: 26px;
+  background: var(--crema);
+  border-radius: 12px;
+  min-height: calc(100vh - 120px);
+}
+.rrhh-eyebrow {
+  font-size: 10px;
+  letter-spacing: 2px;
+  font-weight: 600;
+  color: var(--cafe-medio);
+  margin-bottom: .55rem;
+}
+.rrhh-page > h2 {
+  font-family: Georgia, serif;
+  font-size: clamp(1.85rem, 3vw, 38px);
+  font-weight: 500;
+  margin: 8px 0;
+}
+.rrhh-page h4, .rrhh-page h5, .rrhh-modal .modal-title {
+  font-family: Georgia, serif;
+  color: var(--cafe-oscuro);
+  font-weight: 500;
+}
+.rrhh-page h4 { font-size: 27px; }
+.rrhh-page h5, .rrhh-modal .modal-title { font-size: 23px; }
+.rrhh-page .text-muted, .rrhh-modal .text-muted {
+  color: var(--rrhh-texto-legible) !important;
+}
+
+/* Navegación con el mismo indicador inferior de las categorías del POS. */
+.rrhh-nav { gap: 18px; border-bottom: 1px solid var(--borde); }
+.rrhh-nav .nav-link {
+  color: var(--rrhh-texto-legible);
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  padding: 10px 3px;
+  font-weight: 500;
+}
+.rrhh-nav .nav-link:hover { color: var(--cafe-oscuro); }
+.rrhh-nav .nav-link.active {
+  background: transparent;
+  color: var(--cafe-oscuro);
+  border-bottom-color: var(--cafe-medio);
+  font-weight: 600;
+}
+.rrhh-panel {
+  background: var(--blanco);
+  border: 1px solid var(--borde);
+  padding: clamp(.8rem, 2vw, 1.75rem);
+  border-radius: 12px;
+}
+
+/* Botones, campos y filtros con la misma identidad en página y modales. */
+:is(.rrhh-page, .rrhh-modal) .btn {
+  border-radius: 8px;
+  font-family: inherit;
+  font-weight: 500;
+}
+:is(.rrhh-page, .rrhh-modal) .btn-primary {
+  --bs-btn-color: var(--blanco);
+  --bs-btn-bg: var(--cafe-medio);
+  --bs-btn-border-color: var(--cafe-medio);
+  --bs-btn-hover-color: var(--blanco);
+  --bs-btn-hover-bg: var(--cafe-oscuro);
+  --bs-btn-hover-border-color: var(--cafe-oscuro);
+  --bs-btn-active-bg: var(--cafe-oscuro);
+  --bs-btn-active-border-color: var(--cafe-oscuro);
+  --bs-btn-disabled-bg: var(--cafe-medio);
+  --bs-btn-disabled-border-color: var(--cafe-medio);
+  --bs-btn-focus-shadow-rgb: 121, 86, 64;
+}
+:is(.rrhh-page, .rrhh-modal) .btn-outline-secondary {
+  --bs-btn-color: var(--cafe-medio);
+  --bs-btn-border-color: var(--beige);
+  --bs-btn-hover-color: var(--cafe-oscuro);
+  --bs-btn-hover-bg: var(--crema);
+  --bs-btn-hover-border-color: var(--cafe-medio);
+  --bs-btn-active-color: var(--cafe-oscuro);
+  --bs-btn-active-bg: var(--beige);
+  --bs-btn-active-border-color: var(--cafe-medio);
+  --bs-btn-disabled-color: var(--rrhh-texto-legible);
+  --bs-btn-disabled-border-color: var(--borde);
+  --bs-btn-focus-shadow-rgb: 121, 86, 64;
+}
+:is(.rrhh-page, .rrhh-modal) :is(.form-control, .form-select) {
+  border-color: var(--borde);
+  border-radius: 8px;
+  color: var(--cafe-oscuro);
+  font-family: inherit;
+  font-size: .9rem;
+}
+:is(.rrhh-page, .rrhh-modal) .form-control::placeholder { color: var(--rrhh-texto-legible); }
+:is(.rrhh-page, .rrhh-modal) :is(.form-control, .form-select):focus {
+  border-color: var(--cafe-medio);
+  box-shadow: 0 0 0 .2rem rgba(121, 86, 64, .15);
+}
+:is(.rrhh-page, .rrhh-modal) :is(.form-control, .form-select).is-invalid { border-color: var(--bs-danger); }
+:is(.rrhh-page, .rrhh-modal) .form-label { color: var(--cafe-oscuro); font-weight: 500; font-size: .9rem; }
+:is(.rrhh-page, .rrhh-modal) :is(button, a):focus-visible { outline: 2px solid var(--cafe-medio); outline-offset: 3px; }
+
+/* Tablas administrativas: conservar columnas, ordenamiento y paginación. */
+.rrhh-table-frame {
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--blanco);
+  color: var(--cafe-oscuro);
+}
+.rrhh-table-frame .table-responsive { margin: 0; scrollbar-color: var(--beige) transparent; }
+.rrhh-table-bar, .rrhh-table-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .65rem;
+  padding: .8rem 1rem;
+  font-size: .82rem;
+  color: var(--rrhh-texto-legible);
+}
+.rrhh-table-bar { border-bottom: 1px solid var(--borde); }
+.rrhh-table-bar strong { color: var(--cafe-oscuro); font-size: .92rem; font-weight: 600; }
+.rrhh-table-footer { border-top: 1px solid var(--borde); background: var(--crema); }
+.rrhh-table-frame .rrhh-data-table {
+  margin: 0;
+  font-size: .875rem;
+  vertical-align: middle;
+  --bs-table-color: var(--cafe-oscuro);
+  --bs-table-hover-bg: #f3eee8;
+  --bs-table-hover-color: var(--cafe-oscuro);
+  --bs-table-border-color: var(--borde);
+}
+.rrhh-table-frame .rrhh-data-table :is(th, td) {
+  padding: .85rem;
+  border-color: var(--borde);
+  white-space: nowrap;
+  color: var(--cafe-oscuro);
+}
+.rrhh-table-frame .rrhh-data-table thead th {
+  background: var(--crema);
+  color: var(--cafe-oscuro);
+  font-weight: 600;
+  font-size: .8rem;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--beige);
+}
+.rrhh-table-frame .rrhh-data-table tbody tr:nth-child(even) td { background-color: #fcfaf8; }
+.rrhh-table-frame .rrhh-data-table tbody tr:last-child td { border-bottom: 0; }
+.rrhh-table-frame .rrhh-data-table .rrhh-name { font-weight: 600; }
+.rrhh-table-frame .rrhh-data-table .rrhh-number { text-align: right; font-variant-numeric: tabular-nums; }
+.rrhh-table-frame .rrhh-data-table .rrhh-net { font-weight: 700; color: var(--rrhh-verde); }
+.rrhh-table-frame .rrhh-data-table tfoot :is(th, td) {
+  background: var(--crema);
+  font-weight: 700;
+  border-top: 2px solid var(--beige);
+  border-bottom: 0;
+}
+.rrhh-table-frame .rrhh-deduction-head { border-left: 1px solid var(--beige); border-right: 1px solid var(--beige); }
+.rrhh-sort {
+  display: inline-flex;
+  gap: .4rem;
+  align-items: center;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+.rrhh-sort span { color: var(--cafe-medio); }
+.rrhh-actions { display: flex; align-items: center; gap: .45rem; }
+.rrhh-table-frame .rrhh-action { font-size: .78rem; padding: .35rem .6rem; white-space: nowrap; }
+.rrhh-table-frame .rrhh-action-danger {
+  --bs-btn-color: var(--rrhh-rojo);
+  --bs-btn-border-color: #d9a8a3;
+  --bs-btn-hover-color: #8b2e2a;
+  --bs-btn-hover-bg: #fae8e6;
+  --bs-btn-hover-border-color: #d9a8a3;
+}
+.rrhh-table-frame .rrhh-empty { text-align: center; padding: 2rem !important; color: var(--rrhh-texto-legible); }
+.rrhh-list-meta { font-size: .8rem; color: var(--cafe-medio); margin: .8rem 0; }
+.rrhh-status { display: inline-block; padding: .25rem .65rem; border-radius: 20px; font-size: .78rem; font-weight: 600; }
+.rrhh-status.active { background: #e9f1e9; color: var(--rrhh-verde); }
+.rrhh-status.inactive { background: #eee; color: #555; }
+.rrhh-total { display: flex; flex-direction: column; text-align: right; }
+.rrhh-total strong { font-size: 1.6rem; color: var(--cafe-oscuro); font-variant-numeric: tabular-nums; }
+.rrhh-total small { color: var(--cafe-medio); }
+
+/* Los modales se montan en un portal; se les asigna la misma paleta explícitamente. */
+.rrhh-modal .modal-content { border: 1px solid var(--borde); border-radius: 12px; background: var(--blanco); color: var(--cafe-oscuro); }
+.rrhh-modal .modal-header, .rrhh-modal .modal-footer { background: var(--crema); border-color: var(--borde); }
+.rrhh-modal .modal-header { border-radius: 11px 11px 0 0; }
+.rrhh-modal .modal-footer { border-radius: 0 0 11px 11px; }
+.rrhh-modal .modal-body { padding: 1.25rem; }
+.rrhh-record { margin: 0; }
+.rrhh-record > div { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; padding: .7rem 0; border-bottom: 1px solid var(--borde); }
+.rrhh-record dt { color: var(--rrhh-texto-legible); font-weight: 500; }
+.rrhh-record dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.rrhh-detail-modal { --bs-modal-width: 1200px; }
+.rrhh-modal .boleta-printable h5 { font-family: Georgia, serif; color: var(--cafe-oscuro); font-size: 27px; }
+.rrhh-modal .boleta-printable .table { --bs-table-color: var(--cafe-oscuro); --bs-table-border-color: var(--borde); }
+.rrhh-modal .boleta-printable .table th { background: var(--crema); font-weight: 600; }
+.rrhh-modal .boleta-printable .table td { text-align: right; font-variant-numeric: tabular-nums; }
+.rrhh-modal .boleta-printable .table tr:last-child > * { background: var(--crema); border-top: 2px solid var(--beige); }
+@media (max-width: 576px) {
+  .rrhh-page { padding: 16px; }
+  .rrhh-nav { gap: 12px; }
+  .rrhh-nav .nav-link { font-size: .85rem; }
+  .rrhh-total { text-align: left; }
+}
+@media print {
+  .rrhh-modal .boleta-printable { color: #222; }
+  .rrhh-modal .boleta-printable .table { --bs-table-color: #222; --bs-table-border-color: #bbb; }
+  .rrhh-modal .boleta-printable .table :is(th, td) { background: white !important; }
+}
+
+/* El nombre del registro abre su expediente; la tabla no necesita una columna de acciones. */
+.rrhh-record-link {
+  appearance: none; border: 0; background: none; padding: 0;
+  color: var(--cafe-medio); font: inherit; font-weight: 600;
+  text-align: left; cursor: pointer; text-decoration: underline;
+  text-underline-offset: 3px; text-decoration-color: var(--beige);
+}
+.rrhh-record-link:hover { color: var(--cafe-oscuro); text-decoration-color: currentColor; }
+.rrhh-record-link:disabled { opacity: .6; cursor: default; }
+.rrhh-record-heading { display: flex; justify-content: space-between; align-items: center; gap: 1rem; color: var(--rrhh-texto-legible); font-size: .85rem; }
+.rrhh-employee-record .rrhh-record-section { margin: 1.25rem 0 .35rem; font-size: 1.15rem; }
+.rrhh-employee-record .rrhh-record dd { font-variant-numeric: tabular-nums; }
+.rrhh-record-footer { justify-content: space-between; gap: .75rem; }
+.rrhh-record-footer-main { display: flex; gap: .5rem; flex-wrap: wrap; margin-left: auto; }
+.rrhh-record-deactivate { --bs-btn-color: var(--rrhh-rojo); --bs-btn-border-color: #d9a8a3; --bs-btn-hover-bg: #fae8e6; --bs-btn-hover-color: var(--rrhh-rojo); --bs-btn-hover-border-color: #d9a8a3; }

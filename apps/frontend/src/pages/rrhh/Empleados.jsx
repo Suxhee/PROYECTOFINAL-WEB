@@ -6,7 +6,7 @@ import {
   Button,
   Input,
   Spinner,
-  Table,
+  Table, Modal, ModalHeader, ModalBody, ModalFooter,
 } from "reactstrap";
 import {
   actualizarEmpleado,
@@ -35,6 +35,11 @@ export default function Empleados() {
   const [filtroEstado, setFiltroEstado] = useState("activos");
   const [modalAbierto, setModalAbierto] = useState(false);
   const [empleadoEditar, setEmpleadoEditar] = useState(null);
+  const [baja, setBaja] = useState(null);
+  const [ficha, setFicha] = useState(null);
+  const [orden, setOrden] = useState({ campo: "nombre", asc: true });
+  const [pagina, setPagina] = useState(1);
+  const porPagina = 10;
 
   // Consulta el servicio de RRHH y actualiza el listado.
   const cargarEmpleados = useCallback(async () => {
@@ -57,9 +62,8 @@ export default function Empleados() {
 
   // Aplica los filtros de nombre, cargo y estado sobre los datos cargados.
   const empleadosFiltrados = empleados.filter((empleado) => {
-    const coincideNombre = empleado.nombre
-      ?.toLowerCase()
-      .includes(busqueda.toLowerCase());
+    const consulta = busqueda.trim().toLowerCase();
+    const coincideNombre = `${empleado.nombre ?? ""} ${empleado.dui ?? ""}`.toLowerCase().includes(consulta);
 
     const coincideCargo =
       filtroCargo === "todos" ||
@@ -72,6 +76,24 @@ export default function Empleados() {
 
     return coincideNombre && coincideCargo && coincideEstado;
   });
+
+  const ordenados = [...empleadosFiltrados].sort((a, b) => {
+    const { campo, asc } = orden;
+    const diferencia = campo === "salarioMensual"
+      ? Number(a[campo] ?? 0) - Number(b[campo] ?? 0)
+      : String(a[campo] ?? "").localeCompare(String(b[campo] ?? ""), "es", { numeric: true });
+    return asc ? diferencia : -diferencia;
+  });
+  const totalPaginas = Math.max(1, Math.ceil(ordenados.length / porPagina));
+  const paginaActual = Math.min(pagina, totalPaginas);
+  const visibles = ordenados.slice((paginaActual - 1) * porPagina, paginaActual * porPagina);
+  function ordenar(campo) {
+    setOrden(prev => ({ campo, asc: prev.campo === campo ? !prev.asc : true }));
+    setPagina(1);
+  }
+  function encabezado(campo, titulo, clase = "") {
+    return <th scope="col" className={clase} aria-sort={orden.campo === campo ? (orden.asc ? "ascending" : "descending") : "none"}><button type="button" className="rrhh-sort" onClick={() => ordenar(campo)}>{titulo}<span aria-hidden="true">{orden.campo === campo ? (orden.asc ? "↑" : "↓") : "↕"}</span></button></th>;
+  }
 
   // Abre el formulario sin un empleado seleccionado para crear un registro.
   function abrirNuevo() {
@@ -115,14 +137,7 @@ export default function Empleados() {
 
   // Pide confirmación y desactiva al empleado sin eliminarlo.
   async function darDeBaja(empleado) {
-    if (
-      !window.confirm(
-        `¿Dar de baja a ${empleado.nombre}? Su historial se conservará.`
-      )
-    ) {
-      return;
-    }
-
+    setBaja(null);
     if (guardando) return;
     setGuardando(true);
     setError("");
@@ -154,16 +169,18 @@ export default function Empleados() {
       <div className="row g-2 mb-3">
         <div className="col-md-4">
           <Input
-            placeholder="Buscar por nombre"
+            aria-label="Buscar por nombre o DUI"
+            placeholder="Buscar por nombre o DUI"
             value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
+            onChange={(e) => { setBusqueda(e.target.value); setPagina(1); }}
           />
         </div>
         <div className="col-md-4">
           <Input
             type="select"
             value={filtroCargo}
-            onChange={(e) => setFiltroCargo(e.target.value)}
+            aria-label="Filtrar por cargo"
+            onChange={(e) => { setFiltroCargo(e.target.value); setPagina(1); }}
           >
             <option value="todos">Todos los cargos</option>
             <option value="barista">Barista</option>
@@ -175,7 +192,8 @@ export default function Empleados() {
           <Input
             type="select"
             value={filtroEstado}
-            onChange={(e) => setFiltroEstado(e.target.value)}
+            aria-label="Filtrar por estado"
+            onChange={(e) => { setFiltroEstado(e.target.value); setPagina(1); }}
           >
             <option value="activos">Activos</option>
             <option value="inactivos">Inactivos</option>
@@ -184,61 +202,83 @@ export default function Empleados() {
         </div>
       </div>
 
-      <Table responsive bordered hover>
+      <div className="rrhh-table-frame">
+      <div className="rrhh-table-bar"><strong>Directorio de personal</strong><span>{empleadosFiltrados.length} empleados encontrados</span></div>
+      <Table responsive hover className="rrhh-data-table rrhh-employees-table">
         <thead>
           <tr>
-            <th>Nombre</th>
-            <th>DUI</th>
-            <th>Cargo</th>
-            <th>Salario mensual</th>
-            <th>Ingreso</th>
-            <th>Estado</th>
-            <th>Acciones</th>
+            {encabezado("nombre", "Nombre completo")}
+            {encabezado("dui", "DUI")}
+            {encabezado("cargo", "Cargo")}
+            {encabezado("salarioMensual", "Salario mensual", "rrhh-number")}
+            {encabezado("fechaIngreso", "Fecha de ingreso")}
+            <th scope="col">Estado</th>
           </tr>
         </thead>
         <tbody>
-          {empleadosFiltrados.map((empleado) => (
+          {visibles.map((empleado) => (
             <tr key={empleado.id}>
-              <td>{empleado.nombre}</td>
+              <td className="rrhh-name">
+                <button type="button" className="rrhh-record-link" disabled={guardando} onClick={() => setFicha(empleado)} aria-label={`Abrir ficha de ${empleado.nombre}`}>
+                  {empleado.nombre}
+                </button>
+              </td>
               <td>{empleado.dui}</td>
               <td className="text-capitalize">{empleado.cargo}</td>
-              <td>${Number(empleado.salarioMensual || 0).toFixed(2)}</td>
+              <td className="rrhh-number">${Number(empleado.salarioMensual || 0).toFixed(2)}</td>
               <td>{empleado.fechaIngreso?.slice(0, 10)}</td>
               <td>
-                {empleado.activo === false ? "Inactivo" : "Activo"}
-              </td>
-              <td className="d-flex gap-2">
-                <Button
-                  size="sm"
-                  color="warning"
-                  disabled={guardando}
-                  onClick={() => abrirEdicion(empleado)}
-                >
-                  Editar
-                </Button>
-                {empleado.activo !== false && (
-                  <Button
-                    size="sm"
-                    color="danger"
-                    disabled={guardando}
-                    onClick={() => darDeBaja(empleado)}
-                  >
-                    Dar de baja
-                  </Button>
-                )}
+                <span className={`rrhh-status ${empleado.activo === false ? "inactive" : "active"}`}>{empleado.activo === false ? "Inactivo" : "Activo"}</span>
               </td>
             </tr>
           ))}
           {empleadosFiltrados.length === 0 && (
             <tr>
-              <td colSpan="7" className="text-center text-muted">
+              <td colSpan="6" className="text-center text-muted">
                 No hay empleados que coincidan con los filtros.
               </td>
             </tr>
           )}
         </tbody>
       </Table>
+      <div className="rrhh-table-footer rrhh-pagination">
+        <span>Mostrando {ordenados.length ? (paginaActual - 1) * porPagina + 1 : 0}–{Math.min(paginaActual * porPagina, ordenados.length)} de {ordenados.length}</span>
+        <div className="rrhh-actions"><Button size="sm" outline color="secondary" disabled={paginaActual <= 1} onClick={() => setPagina(paginaActual - 1)}>Anterior</Button><span>{paginaActual} / {totalPaginas}</span><Button size="sm" outline color="secondary" disabled={paginaActual >= totalPaginas} onClick={() => setPagina(paginaActual + 1)}>Siguiente</Button></div>
+      </div></div>
+      <Modal className="rrhh-modal rrhh-employee-record" isOpen={Boolean(ficha)} toggle={() => setFicha(null)} centered size="lg">
+        <ModalHeader toggle={() => setFicha(null)}>{ficha?.nombre || "Ficha de empleado"}</ModalHeader>
+        <ModalBody>
+          <div className="rrhh-record-heading">
+            <span>Expediente de personal</span>
+            <span className={`rrhh-status ${ficha?.activo === false ? "inactive" : "active"}`}>{ficha?.activo === false ? "Inactivo" : "Activo"}</span>
+          </div>
+          <h5 className="rrhh-record-section">Datos de identificación</h5>
+          <dl className="rrhh-record">
+            <div><dt>Nombre completo</dt><dd>{ficha?.nombre ?? "—"}</dd></div>
+            <div><dt>DUI</dt><dd>{ficha?.dui ?? "—"}</dd></div>
+          </dl>
+          <h5 className="rrhh-record-section">Información laboral</h5>
+          <dl className="rrhh-record">
+            <div><dt>Cargo</dt><dd className="text-capitalize">{ficha?.cargo ?? "—"}</dd></div>
+            <div><dt>Salario mensual</dt><dd className="rrhh-number">${Number(ficha?.salarioMensual ?? 0).toFixed(2)}</dd></div>
+            <div><dt>Fecha de ingreso</dt><dd>{ficha?.fechaIngreso?.slice(0,10) ?? "—"}</dd></div>
+            <div><dt>Estado laboral</dt><dd>{ficha?.activo === false ? "Inactivo" : "Activo"}</dd></div>
+          </dl>
+        </ModalBody>
+        <ModalFooter className="rrhh-record-footer">
+          {ficha?.activo !== false && <Button color="danger" outline disabled={guardando} className="rrhh-record-deactivate" onClick={() => { setBaja(ficha); setFicha(null); }}>Dar de baja</Button>}
+          <div className="rrhh-record-footer-main">
+            <Button color="secondary" outline onClick={() => setFicha(null)}>Cerrar</Button>
+            <Button color="primary" disabled={guardando} onClick={() => { abrirEdicion(ficha); setFicha(null); }}>Editar información</Button>
+          </div>
+        </ModalFooter>
+      </Modal>
 
+      <Modal className="rrhh-modal" isOpen={Boolean(baja)} toggle={() => setBaja(null)}>
+        <ModalHeader toggle={() => setBaja(null)}>Dar de baja</ModalHeader>
+        <ModalBody>¿Dar de baja a {baja?.nombre}? Su historial se conservará.</ModalBody>
+        <ModalFooter><Button outline onClick={() => setBaja(null)}>Cancelar</Button><Button color="danger" disabled={guardando} onClick={() => darDeBaja(baja)}>Confirmar baja</Button></ModalFooter>
+      </Modal>
       <EmpleadoForm
         abierto={modalAbierto}
         empleado={empleadoEditar}
