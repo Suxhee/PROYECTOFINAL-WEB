@@ -1,22 +1,15 @@
-# Manual de usuario: Recursos Humanos y Nómina
+# Recursos Humanos y Nómina
 
-El módulo permite gestionar empleados, generar planillas quincenales y consultar boletas de pago.
+## Gestionar empleados
 
-## Gestión de empleados
+1. Abre **RRHH** y usa **Nuevo empleado** para registrar nombre, DUI, cargo, salario y fecha de ingreso.
+2. Busca por nombre, filtra por cargo o estado y usa **Editar** para actualizar el registro.
+3. Usa **Dar de baja** para desactivarlo. Para reactivarlo, filtra por **Inactivos** y selecciona **Reactivar**.
 
-1. Ingresa a **Recursos Humanos y Nómina** y abre la sección **Empleados**.
-2. Registra el nombre completo, DUI, cargo, salario mensual y fecha de ingreso.
-3. Guarda el registro. Desde el listado puedes consultar y actualizar empleados, filtrar por cargo o estado y dar de baja a un empleado sin eliminar su registro.
+## Generar y consultar planillas
 
-## Generación de planilla
+1. Abre **Planilla quincenal** y selecciona **Preparar planilla**. Elige un mes y una quincena. La vista de revisión muestra el intervalo calculado.
+2. En demo, revisa la vista previa y sus deducciones antes de seleccionar **Guardar planilla simulada**. El cálculo es académico y los datos se reinician al recargar la aplicación.
+3. Una vez guardado el período, comprueba su estado y abre **Ver detalle** y **Ver boleta**. La boleta conserva su acción **Imprimir**.
 
-1. Abre la sección de planilla quincenal.
-2. Selecciona el año, mes y quincena correspondiente.
-3. Genera la planilla y revisa los salarios, deducciones y montos líquidos.
-4. Consulta e imprime la boleta de pago correspondiente a cada empleado.
-
-## Historial de planillas
-
-Accede al historial, selecciona el período y consulta su detalle y las boletas de pago disponibles.
-
-**Importante:** las planillas generadas en modo demostración no son válidas para realizar pagos reales.
+En modo real, la API existente recibe el año, mes y número de quincena. Los importes se consultan en el historial una vez generados. La vista previa real necesita que el backend pueda calcularla sin registrar el período.

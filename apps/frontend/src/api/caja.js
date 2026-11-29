@@ -18,3 +18,10 @@ export const registrarVentaCajaSimulada = seleccionarApi(
   async () => { throw new Error('El ingreso real debe registrarse mediante la API de ventas.'); },
   registrarVentaCajaMock
 );
+
+// Extensiones exclusivamente de demostración: no existen endpoints acordados.
+import { listarMovimientosCajaMock, listarCierresCajaMock, registrarMovimientoCajaMock } from '../mocks/caja.js';
+const pendienteCaja = async () => { throw new Error('Función pendiente de integración con el backend.'); };
+export const listarMovimientosCaja = seleccionarApi(pendienteCaja, listarMovimientosCajaMock);
+export const listarCierresCaja = seleccionarApi(pendienteCaja, listarCierresCajaMock);
+export const registrarMovimientoCaja = seleccionarApi(pendienteCaja, registrarMovimientoCajaMock);

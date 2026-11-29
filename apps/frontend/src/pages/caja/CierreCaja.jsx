@@ -33,7 +33,7 @@ function normalizarResumen(respuesta) {
   return resumen;
 }
 
-export default function CierreCaja({ caja, onCerrar, guardando }) {
+export default function CierreCaja({ caja, onCerrar, guardando, ciego = false }) {
   const [esperado, setEsperado] = useState({
     efectivo: 0,
     tarjeta: 0,
@@ -110,16 +110,10 @@ export default function CierreCaja({ caja, onCerrar, guardando }) {
       return;
     }
 
-    if (hayDiferencias && !observacion.trim()) {
-      setError("Explica la diferencia en el campo de observaciones.");
+    if ((ciego || hayDiferencias) && !observacion.trim()) {
+      setError(ciego ? "Registra una observación (indica si no hubo incidencias)." : "Explica la diferencia en el campo de observaciones.");
       return;
     }
-
-    const confirmado = window.confirm(
-      "¿Confirmas el cierre del turno de caja?"
-    );
-
-    if (!confirmado) return;
 
     onCerrar({
       turnoId: caja.id,
@@ -134,13 +128,11 @@ export default function CierreCaja({ caja, onCerrar, guardando }) {
   if (!resumenValido) return <Alert color="danger">{error} <Button size="sm" onClick={() => setIntento(i => i + 1)}>Reintentar</Button></Alert>;
 
   return (
-    <div className="card shadow-sm">
-      <div className="card-header bg-white">
-        <h5 className="mb-0">Cierre y cuadre de caja</h5>
-      </div>
+    <div className="caja-form">
+      
       <div className="card-body">
         <p className="text-muted mb-3">
-          Compara los montos registrados por el sistema con el dinero contado.
+          {ciego ? "Registra los importes verificados de cada medio de pago. Los valores esperados no se muestran en este perfil." : "Compara los montos registrados por el sistema con los importes verificados."}
         </p>
 
         {caja?.cajeroNombre && (
@@ -155,9 +147,9 @@ export default function CierreCaja({ caja, onCerrar, guardando }) {
             <thead>
               <tr>
                 <th>Método de pago</th>
-                <th>Esperado</th>
-                <th>Contado</th>
-                <th>Diferencia</th>
+                {!ciego && <th className="text-end">Esperado</th>}
+                <th>Verificado</th>
+                {!ciego && <th className="text-end">Diferencia</th>}
               </tr>
             </thead>
             <tbody>
@@ -168,7 +160,7 @@ export default function CierreCaja({ caja, onCerrar, guardando }) {
               ].map(([key, label]) => (
                 <tr key={key}>
                   <td>{label}</td>
-                  <td>{moneda(esperado[key])}</td>
+                  {!ciego && <td className="text-end">{moneda(esperado[key])}</td>}
                   <td style={{ minWidth: "145px" }}>
                     <Input
                       type="number"
@@ -179,7 +171,7 @@ export default function CierreCaja({ caja, onCerrar, guardando }) {
                       required
                     />
                   </td>
-                  <td
+                  {!ciego && <td
                     className={
                       Math.abs(diferencias[key]) >= 0.01
                         ? "text-danger fw-bold"
@@ -187,21 +179,21 @@ export default function CierreCaja({ caja, onCerrar, guardando }) {
                     }
                   >
                     {contado[key] === "" ? "—" : moneda(diferencias[key])}
-                  </td>
+                  </td>}
                 </tr>
               ))}
             </tbody>
-            <tfoot>
+            {!ciego && <tfoot>
               <tr>
                 <th colSpan="3">Diferencia total</th>
                 <th className={hayDiferencias ? "text-danger" : "text-success"}>
                   {completo ? moneda(diferenciaTotal) : "—"}
                 </th>
               </tr>
-            </tfoot>
+            </tfoot>}
           </Table>
 
-          {hayDiferencias && (
+          {!ciego && hayDiferencias && (
             <Alert color="warning">
               Se detectaron diferencias. Debes registrar una observación antes
               de cerrar la caja.
@@ -216,11 +208,12 @@ export default function CierreCaja({ caja, onCerrar, guardando }) {
               rows="3"
               value={observacion}
               onChange={(e) => setObservacion(e.target.value)}
-              placeholder="Explica las diferencias, si existen."
+              required={ciego}
+              placeholder={ciego ? "Describe las incidencias o indica que no hubo incidencias." : "Registra cualquier incidencia durante el turno."}
             />
           </FormGroup>
 
-          <Button color="danger" type="submit" disabled={guardando || !completo}>
+          <Button color="primary" type="submit" disabled={guardando || !completo}>
             {guardando ? <Spinner size="sm" /> : "Confirmar cierre"}
           </Button>
         </Form>
