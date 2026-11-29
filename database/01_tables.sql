@@ -478,7 +478,7 @@ CREATE TABLE pago_proveedor
     ON DELETE NO ACTION,
   CONSTRAINT ck_pago_proveedor_monto CHECK (monto >= 0),
   CONSTRAINT ck_pago_prov_metodo_pago
-    CHECK (metodo_pago IN ('EFECTIVO', 'TRANSFERENCIA', 'TARJETA', 'CHEQUE'))
+    CHECK (metodo_pago IN ('EFECTIVO', 'TRANSFERENCIA', 'TARJETA', 'CHEQUE','DIGITAL'))
 );
 GO
 
@@ -672,7 +672,7 @@ CREATE TABLE pago_caja
     FOREIGN KEY (id_factura_pedido) REFERENCES factura_pedido(id_factura_pedido)
     ON UPDATE NO ACTION
     ON DELETE NO ACTION,
-  CONSTRAINT ck_pago_caja_metodo_pago CHECK (metodo_pago IN ('EFECTIVO', 'TARJETA')),
+  CONSTRAINT ck_pago_caja_metodo_pago CHECK (metodo_pago IN ('EFECTIVO', 'TARJETA', 'DIGITAL')),
   CONSTRAINT ck_pago_caja_monto CHECK (monto_total > 0)
 );
 GO
