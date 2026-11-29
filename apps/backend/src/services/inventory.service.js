@@ -1,11 +1,10 @@
+import { createServiceError } from './serviceError.js';
+
 const VALID_MOVEMENT_TYPES = new Set(['IN', 'OUT', 'SET']);
 const QUANTITY_PRECISION = 1000;
 
-function fail(message, status = 400, code = 'INVALID_INVENTORY_ADJUSTMENT') {
-  const error = new Error(message);
-  error.status = status;
-  error.code = code;
-  throw error;
+function fail(message, statusCode = 400, code = 'INVALID_INVENTORY_ADJUSTMENT') {
+  throw createServiceError(message, statusCode, code);
 }
 
 function positiveInteger(value, label) {
@@ -41,10 +40,21 @@ function validateRepository(repository) {
   ];
   const missingMethods = requiredMethods.filter((method) => typeof repository?.[method] !== 'function');
   if (missingMethods.length > 0) {
-    const error = new Error(`Inventory repository is not configured. Missing: ${missingMethods.join(', ')}.`);
-    error.status = 503;
-    error.code = 'INVENTORY_REPOSITORY_NOT_CONFIGURED';
-    throw error;
+    throw createServiceError(
+      `Inventory repository is missing methods: ${missingMethods.join(', ')}.`,
+      503,
+      'INVENTORY_REPOSITORY_NOT_CONFIGURED',
+    );
+  }
+}
+
+function validateAlertRepository(repository) {
+  if (typeof repository?.getLowStockInventory !== 'function') {
+    throw createServiceError(
+      'Inventory repository is missing getLowStockInventory.',
+      503,
+      'INVENTORY_REPOSITORY_NOT_CONFIGURED',
+    );
   }
 }
 
@@ -122,5 +132,42 @@ export async function adjustInventory(adjustment = {}, repository) {
       },
       movement,
     };
+  });
+}
+
+export async function listLowStockAlerts(filters = {}, repository) {
+  validateAlertRepository(repository);
+
+  const branchId = filters.branchId == null
+    ? null
+    : positiveInteger(filters.branchId, 'branchId');
+  const records = await repository.getLowStockInventory({ branchId });
+  if (!Array.isArray(records)) {
+    fail('El repositorio debe devolver una lista de existencias.', 500, 'INVALID_INVENTORY_DATA');
+  }
+
+  return records.flatMap((record) => {
+    const quantity = Number(record.quantity);
+    const minimumQuantity = Number(record.minimumQuantity);
+    if (
+      !Number.isFinite(quantity)
+      || quantity < 0
+      || !Number.isFinite(minimumQuantity)
+      || minimumQuantity < 0
+    ) {
+      fail(`El registro de inventario ${record.id} contiene cantidades inválidas.`, 500, 'INVALID_INVENTORY_DATA');
+    }
+    if (quantity > minimumQuantity) return [];
+
+    return [{
+      inventoryId: record.id,
+      branchId: record.branchId,
+      ingredientId: record.ingredientId,
+      stockItemName: record.ingredientName ?? record.name,
+      quantity,
+      minimumQuantity,
+      unit: record.unit,
+      shortage: Number((minimumQuantity - quantity).toFixed(3)),
+    }];
   });
 }

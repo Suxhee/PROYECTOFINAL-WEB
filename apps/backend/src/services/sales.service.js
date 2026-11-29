@@ -2,14 +2,14 @@
 //Logica del negocio en si
 import { CURRENCY } from '../utils/constants.js';
 import { calculateTotals } from '../utils/taxCalculations.js';
+import { createServiceError } from './serviceError.js';
 
-//const MAX_LINE_QUANTITY = 1000;
+const MAX_LINE_QUANTITY = 1000;
+const MIN_PUBLIC_MENU_SIZE = 12;
+const SALE_TYPES = new Set(['manufactured', 'packaged']);
 
-function fail(message, status = 400, code = 'Venta invalida') {
-  const error = new Error(message);
-  error.status = status;
-  error.code = code;
-  throw error;
+function fail(message, statusCode = 400, code = 'SALES_REQUEST_FAILED') {
+  throw createServiceError(message, statusCode, code);
 }
 
 function positiveInteger(value, label) {
@@ -58,11 +58,75 @@ function validateRepository(repository) {
   ];
   const missingMethods = requiredMethods.filter((method) => typeof repository?.[method] !== 'function');
   if (missingMethods.length > 0) {
-    const error = new Error(`repostorio ausente. falta el metodo: ${missingMethods.join(', ')}.`);
-    error.status = 503;
-    error.code = 'Repositorio no configurado/ falla de conexion';
-    throw error;
+    throw createServiceError(
+      `Sales repository is missing methods: ${missingMethods.join(', ')}.`,
+      503,
+      'SALES_REPOSITORY_NOT_CONFIGURED',
+    );
   }
+}
+
+function validateMenuRepository(repository) {
+  if (typeof repository?.getPublicMenuProducts !== 'function') {
+    throw createServiceError(
+      'Sales repository is missing getPublicMenuProducts.',
+      503,
+      'SALES_REPOSITORY_NOT_CONFIGURED',
+    );
+  }
+}
+
+
+ //getPublicMenuProducts debe devolver productos activos con id, name,
+ //price y saleType. El tipo debe ser manufactured o packaged.
+ //En productos empaquetados, el repositorio también devuelve inventoryId,
+ //que identifica su existencia por sucursal.
+
+export async function getPublicMenu(filters = {}, repository) {
+  validateMenuRepository(repository);
+
+  const branchId = positiveInteger(filters.branchId, 'branchId');
+  const products = await repository.getPublicMenuProducts({ branchId });
+  if (!Array.isArray(products)) {
+    fail('El repositorio debe devolver una lista de productos.', 500 );
+  }
+
+  const activeProducts = products.filter((product) => product.active);
+  const menuProducts = activeProducts.map((product) => {
+    const price = Number(product.price);
+    if (
+      !Number.isSafeInteger(Number(product.id))
+      || Number(product.id) <= 0
+      || typeof product.name !== 'string'
+      || product.name.trim().length === 0
+      || product.price == null
+      || product.price === ''
+      || !Number.isFinite(price)
+      || price < 0
+    ) {
+      fail('El menú contiene un producto con datos inválidos.', 500);
+    }
+    if (!SALE_TYPES.has(product.saleType)) {
+      fail(`El producto ${product.id} tiene un tipo de venta no reconocido.`, 500);
+    }
+    return {
+      id: Number(product.id),
+      name: product.name,
+      price,
+      saleType: product.saleType,
+      currency: CURRENCY,
+    };
+  });
+
+  const manufacturedCount = menuProducts.filter((product) => product.saleType === 'manufactured').length;
+  if (manufacturedCount < MIN_PUBLIC_MENU_SIZE) {
+    fail(
+      `El menú de la sucursal debe tener al menos ${MIN_PUBLIC_MENU_SIZE} productos elaborados activos; hay ${manufacturedCount}.`,
+      503
+    );
+  }
+
+  return menuProducts;
 }
 
 export async function registerSale(saleData = {}, repository) {
@@ -109,25 +173,47 @@ export async function registerSale(saleData = {}, repository) {
         subtotal: fromCents(lineSubtotalCents),
       });
 
+      if (!SALE_TYPES.has(product.saleType)) {
+        fail(`El producto "${product.name}" no tiene un tipo de venta configurado.`, 409, 'INVALID_PRODUCT_SALE_TYPE');
+      }
+
+      if (product.saleType === 'packaged') {
+        // Packaged resale items deduct one finished unit per quantity sold.
+        const inventoryId = positiveInteger(product.inventoryId, `inventoryId del producto ${productId}`);
+        const previous = requirements.get(inventoryId) || { quantity: 0, saleType: 'packaged' };
+        previous.quantity += quantity;
+        requirements.set(inventoryId, previous);
+        continue;
+      }
+
       if (!Array.isArray(product.recipe) || product.recipe.length === 0) {
-        fail(`El producto "${product.name}" no tiene receta configurada.`, 409, 'RECIPE_NOT_CONFIGURED');
+        fail(`El producto elaborado "${product.name}" no tiene receta configurada.`, 409, 'RECIPE_NOT_CONFIGURED');
       }
 
       for (const ingredient of product.recipe) {
+        const inventoryId = positiveInteger(ingredient.inventoryId, `inventoryId de receta ${product.name}`);
         const requiredQuantity = Number(ingredient.quantity) * quantity;
         if (!Number.isFinite(requiredQuantity) || requiredQuantity <= 0) {
           fail(`La receta del producto "${product.name}" contiene una cantidad inválida.`, 409, 'INVALID_RECIPE');
         }
-        const previousQuantity = requirements.get(ingredient.inventoryId) || 0;
+        const previous = requirements.get(inventoryId) || { quantity: 0, saleType: 'manufactured' };
+        if (previous.saleType !== 'manufactured') {
+          fail(`El inventario ${inventoryId} está asignado a tipos de producto incompatibles.`, 409, 'INVALID_INVENTORY_MAPPING');
+        }
         requirements.set(
-          ingredient.inventoryId,
-          Number((previousQuantity + requiredQuantity).toFixed(3)),
+          inventoryId,
+          {
+            quantity: Number((previous.quantity + requiredQuantity).toFixed(3)),
+            saleType: 'manufactured',
+          },
         );
       }
     }
 
     const inventoryChanges = [];
-    for (const [inventoryId, requiredQuantity] of requirements) {
+    // Lock rows in a deterministic order to reduce deadlocks between concurrent sales.
+    for (const [inventoryId, requirement] of [...requirements].sort(([left], [right]) => left - right)) {
+      const { quantity: requiredQuantity, saleType } = requirement;
       const inventory = await repository.getInventoryForUpdate(branchId, inventoryId, { transaction });
       if (!inventory) {
         fail(`No existe el insumo ${inventoryId} para la sucursal ${branchId}.`, 404, 'INVENTORY_NOT_FOUND');
@@ -144,6 +230,7 @@ export async function registerSale(saleData = {}, repository) {
       inventoryChanges.push({
         inventory,
         quantity: requiredQuantity,
+        saleType,
         resultingQuantity: Number((available - requiredQuantity).toFixed(3)),
       });
     }
@@ -176,13 +263,15 @@ export async function registerSale(saleData = {}, repository) {
         branchId,
         inventoryId: change.inventory.id,
         ingredientId: change.inventory.ingredientId,
-        type: 'SALE',
+        type: change.saleType === 'packaged' ? 'PACKAGED_SALE' : 'SALE',
         quantity: change.quantity,
         unit: change.inventory.unit,
         before,
         after: change.resultingQuantity,
         userId,
-        reason: `Consumo de venta ${sale.id}`,
+        reason: change.saleType === 'packaged'
+          ? `Venta de producto empaquetado ${sale.id}`
+          : `Consumo de venta ${sale.id}`,
         referenceId: sale.id,
       }, { transaction });
     }
@@ -190,11 +279,12 @@ export async function registerSale(saleData = {}, repository) {
     return {
       ...sale,
       lines,
-      inventoryConsumed: inventoryChanges.map(({ inventory, quantity }) => ({
+      inventoryChanges: inventoryChanges.map(({ inventory, quantity, saleType }) => ({
         inventoryId: inventory.id,
-        ingredientName: inventory.ingredientName,
+        stockItemName: inventory.ingredientName ?? inventory.name,
         quantity,
         unit: inventory.unit,
+        saleType,
       })),
     };
   });
