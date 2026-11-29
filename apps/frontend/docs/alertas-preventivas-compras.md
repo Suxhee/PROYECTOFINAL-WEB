@@ -173,9 +173,8 @@ Resultado reportado: compilación satisfactoria.
 
 ## 7. Limitaciones actuales
 
-- El módulo utiliza datos simulados.
-- Las existencias no se actualizan realmente al registrar compras.
-- La persistencia depende de la futura integración con el backend.
+- En demostración, registrar una compra actualiza existencias y conserva los movimientos en el estado compartido de `localStorage`.
+- En modo real, el servidor debe actualizar las existencias y conservar los movimientos. La verificación con Express y SQL Server sigue pendiente.
 - La sucursal utilizada es provisionalmente la número 1.
 - Las unidades por paquete deben corresponder a la unidad
   de medida del insumo.

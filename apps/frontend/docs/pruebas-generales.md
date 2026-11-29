@@ -283,10 +283,12 @@ El frontend dispone de una estructura modular que permite verificar sus funciona
 
 La integración de compras e inventario ha permitido utilizar un catálogo compartido y conservar las operaciones realizadas en el entorno simulado.
 
-La compilación de producción finalizó correctamente y las 109 pruebas automatizadas fueron aprobadas sin errores.
+En la verificación inicial se aprobó la compilación y la suite de 109 pruebas. El resultado actualizado figura en la sección siguiente.
 
 Estos resultados respaldan el funcionamiento de las características evaluadas, pero no sustituyen las pruebas de integración con el backend real, SQL Server y el entorno definitivo de producción.
 
-## 14. Actualización B21
+## 14. Verificación B21 y B22
 
 Después del control de calidad de Compras y de añadir la confirmación para facturas sin guardar, la compilación de producción finalizó correctamente y la suite completa pasó con 121 pruebas aprobadas y 0 fallidas. La documentación de Compras registra las doce pruebas nuevas y el recorrido realizado en Chrome con datos de demostración. [Resultados de B21](pruebas-compras.md#10-control-de-calidad-b21)
+
+En B22 se repitió la compilación y se aprobaron las 121 pruebas. Las evidencias de Chrome corresponden a la ejecución del escenario simulado de Compras. [Guía de demostración](demostracion-compras.md)

@@ -354,6 +354,8 @@ El botón de registro permanece deshabilitado mientras se procesa la solicitud.
 Para consultar información adicional sobre la implementación, las pruebas y las actividades pendientes, véase [Integración del módulo de Compras y Proveedores](integracion-backend-compras.md).
 
 
+En B21 los adaptadores incorporaron validación de fechas calendario, cantidades enteras, importes y coherencia de la paginación. El frontend envía la cantidad convertida a unidades y el costo unitario sin introducir un redondeo adicional en la conversión. La escala que acepta el servidor para decimales periódicos, el alcance de unicidad y la confirmación de inventario siguen pendientes de validación real. [Integración de Compras](integracion-backend-compras.md)
+
 ## Caja y RRHH — contrato de integración propuesto
 
 Para Caja y RRHH, el backend actual expone GET `/cash-register/status` y

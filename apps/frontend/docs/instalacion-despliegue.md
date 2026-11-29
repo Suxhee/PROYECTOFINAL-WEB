@@ -31,8 +31,6 @@ Fecha de verificación inicial: 27 de noviembre de 2026.
 
 ## 4. Instalación del proyecto
 
-## 4. Instalación del proyecto
-
 Desde la raíz del repositorio, cuando exista un archivo
 package-lock.json válido y actualizado, ejecutar:
 
@@ -325,7 +323,7 @@ Rama: feature/integracion-compras.
 | Node.js | v24.20.0 |
 | Vite | v6.4.6 |
 
-### 18.2. Resultados de compilación
+### 18.2. Resultados de compilación históricos
 
 | Indicador | Resultado |
 |---|---:|
@@ -339,6 +337,8 @@ Rama: feature/integracion-compras.
 
 ### 18.3. Pruebas automatizadas
 
+B22 volvió a comprobar la compilación del workspace y la suite de 121 pruebas. Para presentar Compras sin backend, sigue la [guía de demostración](demostracion-compras.md).
+
 Desde la raíz del repositorio, ejecutar:
 
 ```sh
@@ -347,10 +347,10 @@ node --experimental-test-module-mocks --test apps/frontend/tests/*.test.js
 
 | Indicador | Resultado |
 |---|---:|
-| Pruebas ejecutadas | 109 |
-| Pruebas aprobadas | 109 |
+| Pruebas ejecutadas | 121 |
+| Pruebas aprobadas | 121 |
 | Pruebas fallidas | 0 |
-| Pruebas relacionadas con compras | 60 |
+| Pruebas relacionadas con compras | 72 |
 | Porcentaje de éxito | 100 % |
 
 La simulación de módulos utiliza una funcionalidad
@@ -365,7 +365,7 @@ Para ejecutar consecutivamente la compilación y las
 pruebas automatizadas:
 
 ```sh
-npm run build && node --experimental-test-module-mocks --test apps/frontend/tests/*.test.js
+npm run build --workspace=origenes-sv-frontend && node --experimental-test-module-mocks --test apps/frontend/tests/*.test.js
 ```
 
 ### 18.5. Alcance de los resultados

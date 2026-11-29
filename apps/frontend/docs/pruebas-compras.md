@@ -273,8 +273,7 @@ La advertencia ExperimentalWarning no representa un fallo de ejecución.
 - Registro transaccional de compras e inventario.
 - Verificación de precisión monetaria del servidor.
 - Validación del contexto de sucursal.
-- Fallos de almacenamiento durante la edición de proveedores.
-- Migración de datos simulados de versiones anteriores.
+- Recuperación de datos dañados y escrituras simultáneas entre pestañas en el almacenamiento compartido con Inventario.
 - Operaciones concurrentes de diferentes usuarios.
 - Integración financiera entre compras y caja.
 - Pruebas conjuntas del sistema desplegado.
@@ -287,7 +286,7 @@ La integración con inventario permite conservar las compras registradas y las e
 
 Las pruebas automatizadas respaldan las validaciones, transformaciones de datos, operaciones HTTP simuladas y mecanismos de persistencia implementados.
 
-Las 60 pruebas relacionadas con compras y las 109 pruebas generales del frontend finalizaron sin errores.
+La ejecución histórica pasó con 109 pruebas, incluidas 60 de Compras. La sección de B21 recoge el resultado ampliado.
 
 Estos resultados no representan una cobertura completa del código ni sustituyen las pruebas de integración con el backend real y SQL Server.
 
@@ -320,3 +319,7 @@ La prueba automatizada de migración verificó la lectura de `origenes-compras-v
 - El almacenamiento conjunto de inventario es compartido. La recuperación de estructuras dañadas y la coordinación de escrituras entre pestañas requieren revisión con el responsable de Inventario.
 - La confirmación protege los cambios al navegar entre las pestañas internas de Compras. El formulario permanece en memoria. Recargar o salir del módulo queda fuera del alcance de esta protección.
 - El cliente envía el JWT como Bearer y guarda la sesión en `sessionStorage`. Las pruebas de autenticación se ejecutaron con respuestas simuladas. La autorización por roles, expiración y revocación corresponden al servidor. Compras muestra los textos con React y no inserta HTML recibido de la API. La revisión de accesibilidad cubrió etiquetas y mensajes visibles, sin prueba de lector de pantalla.
+
+## 11. Evidencias y demostración B22
+
+Se generaron 16 capturas de la aplicación en Chrome con un perfil temporal. El escenario incluye el alta y la edición de un proveedor ficticio, las compras al contado y al crédito, alertas de existencias, precio y vencimiento, filtros, rechazo de una factura repetida y persistencia tras recargar. Se comprobó también que cancelar el aviso de una factura sin guardar conserva sus datos. La suite volvió a pasar con 121 aprobadas y 0 fallidas. [Evidencias del manual](manuales/compras.md#15-capturas-y-evidencias) · [Guía de demostración](demostracion-compras.md)

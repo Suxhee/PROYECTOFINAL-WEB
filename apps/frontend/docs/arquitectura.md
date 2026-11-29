@@ -570,6 +570,8 @@ Este diseño permite:
 
 La escritura conjunta mediante almacenamiento local no equivale a una transacción de SQL Server.
 
+La recuperación de datos dañados y la concurrencia de escrituras entre pestañas siguen pendientes de coordinación con Inventario.
+
 ## 12. Arquitectura del módulo de compras
 
 El módulo de compras se encuentra en el directorio `src/pages/compras`.
@@ -586,6 +588,8 @@ Su implementación separa la navegación interna, la gestión de proveedores, el
 | FacturaCompra.jsx | Registro de facturas, alertas y cálculo de importes. |
 | ListadoCompras.jsx | Historial y filtros de compras. |
 | CuentasPorPagar.jsx | Indicadores financieros y vencimientos. |
+
+B20 limita la paleta y las tipografías DM Sans y Fraunces al módulo y sus diálogos. Las pestañas admiten teclado y el detalle de factura se adapta mediante CSS Grid. B21 compara el formulario con sus valores iniciales antes de navegar entre pestañas. El diálogo conserva o descarta los datos según la decisión del usuario.
 
 ### 12.2. Organización funcional
 
@@ -1073,9 +1077,10 @@ de la siguiente manera:
 |---|---:|
 | alertas-compras.test.js | 22 |
 | compras-adaptadores.test.js | 16 |
-| compras-api.test.js | 14 |
-| compras-mock.test.js | 8 |
-| Total | 60 |
+| compras-api.test.js | 18 |
+| compras-mock.test.js | 14 |
+| compras-borrador.test.js | 2 |
+| Total | 72 |
 
 Las pruebas verifican:
 
@@ -1096,16 +1101,15 @@ Fecha de verificación: 29/11/2026.
 
 | Indicador | Resultado |
 |---|---:|
-| Pruebas ejecutadas | 109 |
-| Pruebas aprobadas | 109 |
+| Pruebas ejecutadas | 121 |
+| Pruebas aprobadas | 121 |
 | Pruebas fallidas | 0 |
 | Porcentaje de éxito | 100 % |
-| Módulos compilados | 306 |
-| Tiempo de compilación | 7.21 segundos |
+| Compilación de producción | Correcta |
 
 Comandos de verificación desde la raíz del repositorio:
 
-    npm run build
+    npm run build --workspace=origenes-sv-frontend
     node --experimental-test-module-mocks --test apps/frontend/tests/*.test.js
 
 Las pruebas fueron verificadas utilizando Node.js
@@ -1125,8 +1129,7 @@ cobertura completa de todos los componentes del sistema.
 Las capturas correspondientes al módulo de compras
 se encuentran en docs/evidencias/compras.
 
-El manual de usuario incluye referencias a estas
-imágenes para demostrar las funcionalidades disponibles.
+El [manual de Compras](manuales/compras.md#15-capturas-y-evidencias) enlaza las 16 evidencias de Chrome y la [guía de demostración](demostracion-compras.md) documenta el escenario reproducible.
 
 ### 17.4. Documentación de pruebas
 
@@ -1251,7 +1254,7 @@ directamente la estructura interna de los componentes.
 El cliente HTTP incorpora mecanismos de autenticación
 mediante tokens JWT.
 
-La compilación exitosa y las 109 pruebas automatizadas
+La compilación exitosa y las 121 pruebas automatizadas
 aprobadas respaldan el funcionamiento de las
 características evaluadas.
 

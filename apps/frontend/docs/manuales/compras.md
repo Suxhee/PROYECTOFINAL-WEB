@@ -111,7 +111,7 @@ seleccionada de manera predeterminada.
 
 Para cambiar de funcionalidad, el usuario debe seleccionar
 la pestaña correspondiente. El contenido se actualiza sin
-recargar completamente la página.
+recargar completamente la página. Las flechas Izquierda y Derecha, Inicio y Fin mueven el foco entre pestañas. Intro o Espacio abre la pestaña enfocada. B20 incorporó la paleta del restaurante, DM Sans para controles y Fraunces para encabezados, con una disposición adaptada a pantallas pequeñas.
 
 Las funcionalidades disponibles permiten gestionar el proceso
 de compra desde la identificación del proveedor hasta la
@@ -371,7 +371,7 @@ Si existen datos incorrectos, el sistema presenta un listado de errores bajo el 
 
 Si ocurre un error durante el registro, se muestra el mensaje correspondiente y se conservan los datos ingresados para que el usuario pueda corregirlos o intentar nuevamente.
 
-Las alertas preventivas son recomendaciones y no impiden registrar una compra que cumple las validaciones obligatorias.
+Las alertas preventivas son recomendaciones y no impiden registrar una compra que cumple las validaciones obligatorias. B21 añadió validaciones en el servicio además del formulario y un bloqueo inmediato durante el envío.
 
 En el modo de demostración, después de registrar correctamente una compra:
 
@@ -386,6 +386,10 @@ Si el registro falla por una factura duplicada o por un error de almacenamiento,
 En modo real, el backend es responsable de registrar la compra y actualizar las existencias mediante sus operaciones de base de datos.
 
 La integración con SQL Server todavía requiere verificación.
+
+### 7.6. Cambios sin guardar
+
+Si cambias de pestaña dentro de Compras después de editar la factura, el sistema pide confirmación. **Seguir editando** o **Escape** conserva los datos. **Descartar cambios** abre la pestaña solicitada y restablece la factura. Una factura intacta, devuelta a sus valores iniciales o guardada correctamente permite cambiar de pestaña directamente. Si falla el registro, los datos siguen protegidos. Esta confirmación se aplica a las pestañas internas de Compras. Recargar o salir del módulo puede perder lo que aún no se guardó.
 
 ## 8. Compras al contado y al crédito
 
@@ -939,11 +943,7 @@ El funcionamiento definitivo con la base de datos requiere pruebas conjuntas con
 
 Las siguientes evidencias muestran las funcionalidades del módulo de compras y proveedores durante su ejecución en el entorno de demostración.
 
-Las capturas corresponden a una versión anterior del módulo y se conservan como evidencia histórica del desarrollo.
-
-La distribución visual, los insumos disponibles y algunos campos del formulario pueden diferir de la versión actual.
-
-Las capturas deberán actualizarse después de completar la integración y el diseño visual definitivo del sistema.
+Las 16 capturas se tomaron en Chrome con un perfil temporal y el diseño de B20 y las validaciones de B21. Las operaciones se realizaron con datos iniciales simulados y el proveedor ficticio de la [guía de demostración](../demostracion-compras.md).
 
 ### 15.1. Listado de proveedores
 
@@ -1035,6 +1035,8 @@ Figura 14. Mensajes de validación durante el registro de compras.
 
 Figura 15. Adaptación de la interfaz del módulo a dispositivos móviles.
 
----
+### 15.16. Protección de cambios sin guardar
 
-Fin del manual de usuario del módulo de Compras y Proveedores del sistema Restaurante Orígenes SV.
+![Confirmación antes de descartar una factura sin guardar](../evidencias/compras/16-cambios-sin-guardar.png)
+
+Figura 16. Confirmación antes de abandonar una factura modificada al elegir otra pestaña.

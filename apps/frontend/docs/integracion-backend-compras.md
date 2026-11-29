@@ -237,9 +237,10 @@ Se incorporaron pruebas automatizadas utilizando el módulo `node:test`.
 |---|---:|
 | alertas-compras.test.js | 22 |
 | compras-adaptadores.test.js | 16 |
-| compras-api.test.js | 14 |
-| compras-mock.test.js | 8 |
-| Total de pruebas relacionadas con compras | 60 |
+| compras-api.test.js | 18 |
+| compras-mock.test.js | 14 |
+| compras-borrador.test.js | 2 |
+| Total de pruebas relacionadas con compras | 72 |
 
 Las pruebas comprueban:
 
@@ -276,8 +277,8 @@ Entorno: Node.js v24.20.0 y Vite v6.4.6.
 |---|---:|
 | Módulos compilados | 306 |
 | Tiempo de compilación | 7.21 segundos |
-| Pruebas generales ejecutadas | 109 |
-| Pruebas aprobadas | 109 |
+| Pruebas generales ejecutadas | 121 |
+| Pruebas aprobadas | 121 |
 | Pruebas fallidas | 0 |
 
 Las pruebas HTTP utilizan respuestas simuladas y no requieren una conexión activa con SQL Server.
@@ -296,6 +297,8 @@ Las pruebas HTTP utilizan respuestas simuladas y no requieren una conexión acti
 - Comprobar específicamente los fallos de almacenamiento durante la edición de proveedores.
 
 El almacenamiento simulado está destinado al desarrollo y demostración. No sustituye una base de datos transaccional ni garantiza la consistencia de operaciones concurrentes entre diferentes usuarios.
+
+La comprobación con servidor real debe resolver el contrato de contacto, sucursal, conversión de paquetes y `cant_unidad`, tipos de documento, categorías e importaciones de modelos. El registro transaccional, la precisión de costo unitario, la autorización y la respuesta ante una confirmación perdida también quedan pendientes. En demostración, la recuperación de datos dañados y las escrituras concurrentes entre pestañas requieren coordinación con Inventario. [Escenario verificado en demostración](demostracion-compras.md)
 
 ## 12. Referencias históricas del repositorio
 

@@ -107,3 +107,7 @@ Ubicación: `src/utils/validaciones.js`.
 - esCampoRequerido
 - esTelefonoValido
 - esNumeroPositivo
+
+## Formularios de Compras
+
+`FacturaCompra` y `ProveedorForm` reutilizan `FormField` y aplican validaciones de `src/utils/validacionesCompras.js`. El servicio vuelve a validar antes de guardar. La vista de factura usa grupos de campos por insumo y `Compras` presenta un diálogo Reactstrap con navegación de teclado y foco contenido al intentar abandonar cambios locales. [Manual de Compras](manuales/compras.md#76-cambios-sin-guardar)

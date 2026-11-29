@@ -45,8 +45,13 @@ servidor de desarrollo.
 Mantener `VITE_USE_MOCK=true` para el modo de demostración. El modo real requiere
 que el backend implemente los endpoints del contrato.
 
+## Demostración de Compras
+
+La guía de Compras incluye el arranque del frontend en modo demostración, los datos ficticios, los importes esperados y tres recorridos. La suite completa se ejecuta con Node.js 24.20.0 y el indicador de simulación de módulos. [Guía de demostración](docs/demostracion-compras.md) · [Pruebas generales](docs/pruebas-generales.md)
+
 ## Documentación
 
+- [Manual de Compras](docs/manuales/compras.md)
 - [Manual de Caja](docs/manuales/caja.md)
 - [Manual de RRHH](docs/manuales/rrhh.md)
 - [Documentación de API](docs/api.md)
