@@ -43,6 +43,7 @@ export default function FacturaCompra({ informarCambios, informarGuardado }) {
   const [proveedores, setProveedores] = useState([]);
   const [comprasHistoricas, setComprasHistoricas] = useState([]);
   const [errorHistorial, setErrorHistorial] = useState("");
+  const historialBloqueado = modoDemostracion && Boolean(errorHistorial);
   const [cargandoHistorial, setCargandoHistorial] = useState(true);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
@@ -261,7 +262,7 @@ export default function FacturaCompra({ informarCambios, informarGuardado }) {
   const manejarEnvio = async (event) => {
     event.preventDefault();
 
-    if (envioEnCurso.current || inventario.loading || inventario.error) return;
+    if (envioEnCurso.current || inventario.loading || inventario.error || historialBloqueado) return;
 
     setMensajeExito("");
     setErrorRegistro("");
@@ -608,7 +609,11 @@ export default function FacturaCompra({ informarCambios, informarGuardado }) {
           </p>
         )}
 
-        {errorHistorial && (
+        {historialBloqueado ? (
+          <AlertMessage color="danger">
+            {errorHistorial} El registro de compras está bloqueado hasta recuperar el historial.
+          </AlertMessage>
+        ) : errorHistorial && (
           <AlertMessage color="warning">
             No se pudo consultar el historial de precios. Las alertas de
             incrementos no están disponibles. Puedes continuar registrando la
@@ -685,6 +690,7 @@ export default function FacturaCompra({ informarCambios, informarGuardado }) {
               guardando ||
               inventario.loading ||
               Boolean(inventario.error) ||
+              historialBloqueado ||
               insumos.length === 0
             }
           >

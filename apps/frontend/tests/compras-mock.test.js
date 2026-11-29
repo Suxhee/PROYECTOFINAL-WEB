@@ -45,7 +45,7 @@ const {
   actualizarProveedor,
 } = await import("../src/api/compras.js");
 
-const { obtenerColeccion } = await import(
+const { obtenerColeccion, guardarColeccion, registrarSalidaVenta } = await import(
   "../src/mocks/inventarioStore.js"
 );
 async function generarCompra(cambios = {}) {
@@ -364,4 +364,91 @@ test("Lee historial antiguo y bloquea identificadores repetidos sin sobrescribir
   await assert.rejects(listarCompras(), /datos guardados de compras/);
   await assert.rejects(crearCompra({ ...compra, numeroFactura: "OTRA" }), /datos guardados de compras/);
   assert.equal(almacenamiento.get("origenes-compras-v1"), danado);
+});
+
+test("Recupera la clave antigua por sí sola y migra sin repetir movimientos", async () => {
+  const iniciales = await listarCompras();
+  const antigua = { ...iniciales[0], id: 7000, numeroFactura: "LEGADO-7000" };
+  const clave = "origenes-compras-v1";
+  const original = JSON.stringify([...iniciales, antigua]);
+  almacenamiento.set(clave, original);
+
+  assert.deepEqual(await listarCompras(), [...iniciales, antigua]);
+  assert.deepEqual(await listarCompras(), [...iniciales, antigua]);
+  const insumos = obtenerColeccion("insumos");
+  guardarColeccion("insumos", insumos);
+  assert.deepEqual(await listarCompras(), [...iniciales, antigua]);
+  assert.deepEqual(obtenerColeccion("movimientos"), []);
+
+  const datos = await generarCompra();
+  await assert.rejects(crearCompra({ ...datos, numeroFactura: "LEGADO-7000" }), /ya está registrado/);
+  falloAlGuardar = true;
+  await assert.rejects(crearCompra(datos), /Error simulado de almacenamiento/);
+  falloAlGuardar = false;
+  assert.deepEqual(await listarCompras(), [...iniciales, antigua]);
+  assert.deepEqual(obtenerColeccion("insumos"), insumos);
+  assert.deepEqual(obtenerColeccion("movimientos"), []);
+
+  const nueva = await crearCompra(datos);
+  assert.deepEqual(await listarCompras(), [...iniciales, antigua, nueva]);
+  assert.deepEqual(await listarCompras(), [...iniciales, antigua, nueva]);
+  assert.equal(obtenerColeccion("insumos").find((item) => item.id === 1).quantity,
+    insumos.find((item) => item.id === 1).quantity + 200);
+  assert.equal(obtenerColeccion("movimientos").length, 1);
+  assert.equal(almacenamiento.get(clave), original);
+});
+
+test("Aísla un historial antiguo ilegible y permite guardar una venta sin sustituirlo", async () => {
+  const datos = await generarCompra();
+  const clave = "origenes-compras-v1";
+  for (const valor of ["{", "{}", "null", "[{}]"]) {
+    almacenamiento.clear();
+    almacenamiento.set(clave, valor);
+    assert.ok(obtenerColeccion("insumos").length);
+    assert.ok(obtenerColeccion("productos").length);
+    assert.ok(obtenerColeccion("recetas").length);
+    await assert.rejects(listarCompras(), /datos guardados de compras/);
+    await assert.rejects(crearCompra(datos), /datos guardados de compras/);
+    assert.equal(almacenamiento.size, 1);
+
+    registrarSalidaVenta([{ productoId: 16, cantidad: 1 }], 1, "venta-aislada");
+    assert.equal(obtenerColeccion("productos").find((producto) => producto.id === 16).stock, 9);
+    assert.equal(obtenerColeccion("movimientos").length, 1);
+    await assert.rejects(listarCompras(), /datos guardados de compras/);
+    assert.equal(almacenamiento.get(clave), valor);
+  }
+});
+
+test("Conserva el estado conjunto ilegible o incompleto y rechaza escrituras", () => {
+  guardarColeccion("insumos", obtenerColeccion("insumos"));
+  const [clave, original] = [...almacenamiento.entries()][0];
+  const incompleto = JSON.parse(original);
+  delete incompleto.movimientos;
+  for (const valor of ["{", "null", JSON.stringify(incompleto)]) {
+    almacenamiento.set(clave, valor);
+    assert.throws(() => obtenerColeccion("insumos"), /datos guardados de inventario/);
+    assert.throws(() => registrarSalidaVenta([{ productoId: 16, cantidad: 1 }], 1), /datos guardados de inventario/);
+    assert.equal(almacenamiento.get(clave), valor);
+  }
+});
+
+test("Rechaza un historial actual dañado aunque exista una copia antigua válida", async () => {
+  const datos = await generarCompra();
+  const iniciales = await listarCompras();
+  guardarColeccion("insumos", obtenerColeccion("insumos"));
+  const [clave, original] = [...almacenamiento.entries()][0];
+  const antigua = JSON.stringify(iniciales);
+  almacenamiento.set("origenes-compras-v1", antigua);
+  for (const historial of [
+    null,
+    [{ id: 7001, proveedorId: 1, numeroFactura: "INCOMPLETA" }],
+    [...iniciales, { ...iniciales[0], id: 7001, numeroFactura: " fac-001 " }],
+  ]) {
+    const valor = JSON.stringify({ ...JSON.parse(original), compras: historial });
+    almacenamiento.set(clave, valor);
+    assert.ok(obtenerColeccion("insumos").length);
+    await assert.rejects(crearCompra(datos), /datos guardados de compras/);
+    assert.equal(almacenamiento.get(clave), valor);
+    assert.equal(almacenamiento.get("origenes-compras-v1"), antigua);
+  }
 });

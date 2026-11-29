@@ -42,17 +42,6 @@ function comprobarProveedor(proveedor) {
   return limpiarProveedor(proveedor);
 }
 
-function leerCompras() {
-  const compras = obtenerColeccion("compras");
-  if (compras.some((compra) => !esIdCompraValido(compra?.id) ||
-    typeof compra.numeroFactura !== "string" ||
-    (compra.detalles != null && !Array.isArray(compra.detalles))) ||
-    new Set(compras.map((compra) => Number(compra.id))).size !== compras.length) {
-    throw new Error("Los datos guardados de compras no son válidos.");
-  }
-  return compras;
-}
-
 const esperar = () => new Promise((resolve) => setTimeout(resolve, 300));
 
 // Servicios de compras
@@ -61,7 +50,7 @@ export const listarCompras = async ({ incluirDetalles = false } = {}) => {
   if (USE_MOCK) {
     await esperar();
 
-    const registrosCompras = leerCompras();
+    const registrosCompras = obtenerColeccion("compras");
 
     return registrosCompras.map((compra) => ({
       ...compra,
@@ -132,7 +121,7 @@ export const crearCompra = async (compra) => {
     validarDatosCompra(compra);
     await esperar();
 
-    const registrosCompras = leerCompras();
+    const registrosCompras = obtenerColeccion("compras");
 
     const proveedor = leerProveedores().find(
       (item) => Number(item.id) === Number(compra.proveedorId) && item.activo,

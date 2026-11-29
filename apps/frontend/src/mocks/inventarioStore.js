@@ -2,6 +2,8 @@ import { insumos } from './insumos.js';
 import { productos } from './productos.js';
 import { recetas } from './recetas.js';
 import { compras as mockCompras } from './compras.js';
+import { esFechaCompraValida, esIdCompraValido } from '../utils/validacionesCompras.js';
+import { esNumeroValido } from '../utils/validaciones.js';
 
 // Identifica la versión del catálogo compartido.
 const versionCatalogo = encodeURIComponent(
@@ -9,30 +11,26 @@ const versionCatalogo = encodeURIComponent(
 );
 
 const CLAVE = `origenes_inventario_v4_${versionCatalogo}`;
+const CLAVE_COMPRAS_ANTIGUAS = 'origenes-compras-v1';
 const mismoId = (a, b) => String(a) === String(b);
+
+function leerJSONGuardado(clave, mensaje) {
+    try {
+        const valor = localStorage.getItem(clave);
+        return valor === null ? undefined : JSON.parse(valor);
+    } catch (error) {
+        throw new Error(mensaje, { cause: error });
+    }
+}
 
 // Almacenamiento conjunto para guardar los movimientos en una sola operación.
 function obtenerEstado() {
-    const guardado = localStorage.getItem(CLAVE);
-
-    if (guardado !== null) {
-        const estado = JSON.parse(guardado);
-
+    const estado = leerJSONGuardado(CLAVE, 'No se pudieron leer los datos guardados de inventario.');
+    if (estado !== undefined) {
         if (!['insumos', 'productos', 'recetas', 'movimientos']
-            .every(nombre => Array.isArray(estado[nombre]))) {
-            throw new Error('Los datos del inventario no son válidos.');
+            .every(nombre => Array.isArray(estado?.[nombre]))) {
+            throw new Error('Los datos guardados de inventario no son válidos.');
         }
-if (!Array.isArray(estado.compras)) {
-    const comprasGuardadas = localStorage.getItem('origenes-compras-v1');
-
-    estado.compras = comprasGuardadas !== null
-        ? JSON.parse(comprasGuardadas)
-        : structuredClone(mockCompras);
-
-    if (!Array.isArray(estado.compras)) {
-        throw new Error('Los datos de compras no son válidos.');
-    }
-}
         return estado;
     }
 
@@ -47,8 +45,44 @@ if (!Array.isArray(estado.compras)) {
         })),
         recetas: structuredClone(recetas),
         movimientos: [],
-        compras: structuredClone(mockCompras),
     };
+}
+
+function validarHistorialCompras(compras) {
+    if (!Array.isArray(compras) || compras.some(compra =>
+        !esIdCompraValido(compra?.id) || !esIdCompraValido(compra.proveedorId) ||
+        typeof compra.numeroFactura !== 'string' || !compra.numeroFactura.trim() ||
+        !esFechaCompraValida(compra.fecha) ||
+        !['CONTADO', 'CREDITO'].includes(compra.condicionPago) ||
+        typeof compra.pagada !== 'boolean' ||
+        ![compra.subtotal, compra.iva, compra.total].every(valor =>
+            esNumeroValido(valor) && Number(valor) >= 0) ||
+        (compra.detalles != null && (!Array.isArray(compra.detalles) ||
+            compra.detalles.some(detalle => !esIdCompraValido(detalle?.insumoId)))))) {
+        throw new Error('Los datos guardados de compras no son válidos.');
+    }
+
+    const ids = new Set();
+    const facturas = new Set();
+    for (const compra of compras) {
+        const id = Number(compra.id);
+        const factura = `${Number(compra.proveedorId)}:${compra.numeroFactura.trim().toUpperCase()}`;
+        if (ids.has(id) || facturas.has(factura)) {
+            throw new Error('Los datos guardados de compras contienen identificadores o facturas repetidos.');
+        }
+        ids.add(id);
+        facturas.add(factura);
+    }
+    return compras;
+}
+
+function obtenerHistorialCompras(estado) {
+    if (Object.hasOwn(estado, 'compras')) {
+        return validarHistorialCompras(estado.compras);
+    }
+
+    const antiguo = leerJSONGuardado(CLAVE_COMPRAS_ANTIGUAS, 'No se pudieron leer los datos guardados de compras.');
+    return validarHistorialCompras(antiguo === undefined ? structuredClone(mockCompras) : antiguo);
 }
 
 function guardarEstado(estado) {
@@ -57,6 +91,7 @@ function guardarEstado(estado) {
 
 export function obtenerColeccion(nombre) {
     const estado = obtenerEstado();
+    if (nombre === 'compras') return obtenerHistorialCompras(estado);
 
     if (!Array.isArray(estado[nombre])) {
         throw new Error('La colección solicitada no existe.');
@@ -68,7 +103,10 @@ export function obtenerColeccion(nombre) {
 export function guardarColeccion(nombre, datos) {
     const estado = obtenerEstado();
 
-    if (!Array.isArray(estado[nombre]) || !Array.isArray(datos)) {
+    if (nombre === 'compras') {
+        obtenerHistorialCompras(estado);
+        validarHistorialCompras(datos);
+    } else if (!Array.isArray(estado[nombre]) || !Array.isArray(datos)) {
         throw new Error('No se puede guardar la colección.');
     }
 
@@ -284,6 +322,7 @@ function registrarMovimiento(estado, tipo, referencia, sucursalId) {
 // Aumenta las existencias según los paquetes de una compra.
 export function registrarEntradaCompra(compra, guardarCompra = false) {
     const estado = obtenerEstado();
+    const compras = guardarCompra ? obtenerHistorialCompras(estado) : null;
     const { id, sucursalId, detalles } = compra;
 
     if (movimientoDuplicado(estado, 'compra', id, sucursalId)) {
@@ -300,25 +339,17 @@ export function registrarEntradaCompra(compra, guardarCompra = false) {
             cantidadPositiva(detalle.unidadesPaquete),
     }));
 
-    if (guardarCompra) {
-    const duplicada = estado.compras.some(item =>
-        mismoId(item.proveedorId, compra.proveedorId) &&
-        item.numeroFactura.toUpperCase() ===
-            compra.numeroFactura.toUpperCase()
-    );
-
-    if (duplicada) {
-        throw new Error('El número de factura ya está registrado.');
+    if (compras) {
+        const duplicada = compras.some(item =>
+            mismoId(item.proveedorId, compra.proveedorId) &&
+            item.numeroFactura.trim().toUpperCase() === compra.numeroFactura.trim().toUpperCase()
+        );
+        if (duplicada) throw new Error('El número de factura ya está registrado.');
     }
-}
 
-modificarInsumos(estado, movimientos, sucursalId, 'entrada');
-
-if (guardarCompra) {
-    estado.compras.push(structuredClone(compra));
-}
-
-registrarMovimiento(estado, 'compra', id, sucursalId);
+    modificarInsumos(estado, movimientos, sucursalId, 'entrada');
+    if (compras) estado.compras = [...compras, structuredClone(compra)];
+    registrarMovimiento(estado, 'compra', id, sucursalId);
 
     return estado.insumos;
 }
