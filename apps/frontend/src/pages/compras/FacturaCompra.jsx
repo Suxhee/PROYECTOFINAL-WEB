@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Row, Col, Button, Input, Label } from "reactstrap";
 import { modoDemostracion } from "../../api/mode.js";
 
@@ -7,9 +7,13 @@ import AlertMessage from "../../components/ui/AlertMessage.jsx";
 import LoadingSpinner from "../../components/ui/LoadingSpinner.jsx";
 
 import {
-  esCampoRequerido,
-  esNumeroPositivo,
-} from "../../utils/validaciones.js";
+  calcularSubtotalCentavos,
+  calcularTotalesCompra,
+  esCantidadCompraValida,
+  esCostoCompraValido,
+  esFechaCompraValida,
+} from "../../utils/validacionesCompras.js";
+import { esCampoRequerido } from "../../utils/validaciones.js";
 import {
   listarProveedores,
   crearCompra,
@@ -22,25 +26,9 @@ import {
   generarSugerenciasCompra,
   generarAlertasPrecio,
 } from "../../utils/alertasCompras.js";
+import { crearDetalleVacio, crearEncabezadoVacio, hayCambiosCompra } from "./borradorCompra.js";
 
-const obtenerFechaActual = () => {
-  const fecha = new Date();
-
-  const anio = fecha.getFullYear();
-  const mes = String(fecha.getMonth() + 1).padStart(2, "0");
-  const dia = String(fecha.getDate()).padStart(2, "0");
-
-  return `${anio}-${mes}-${dia}`;
-};
-const crearDetalleVacio = (id) => ({
-  id,
-  insumoId: "",
-  cantidadPaquete: "1",
-  unidadesPaquete: "1",
-  costoPaquete: "",
-});
-const TASA_IVA = 0.13;
-export default function FacturaCompra() {
+export default function FacturaCompra({ informarCambios, informarGuardado }) {
   const inventario = useInsumos();
 
   const insumos = inventario.data
@@ -60,19 +48,18 @@ export default function FacturaCompra() {
   const [error, setError] = useState("");
   const [errores, setErrores] = useState([]);
   const [guardando, setGuardando] = useState(false);
+  const envioEnCurso = useRef(false);
   const [mensajeExito, setMensajeExito] = useState("");
   const [errorRegistro, setErrorRegistro] = useState("");
 
-  const [encabezado, setEncabezado] = useState({
-    proveedorId: "",
-    numeroFactura: "",
-    fecha: obtenerFechaActual(),
-    tipoDocumento: "ccf",
-    categoria: "costo",
-    condicionPago: "CONTADO",
-    fechaLimite: "",
-  });
+  const [encabezado, setEncabezado] = useState(crearEncabezadoVacio);
+  const encabezadoInicial = useRef(encabezado);
   const [detalles, setDetalles] = useState([crearDetalleVacio(1)]);
+  const modificado = hayCambiosCompra(encabezado, detalles, encabezadoInicial.current);
+
+  useEffect(() => {
+    informarCambios(modificado);
+  }, [informarCambios, modificado]);
 
   useEffect(() => {
     let activo = true;
@@ -164,23 +151,11 @@ export default function FacturaCompra() {
     );
   };
 
-  const calcularSubtotalDetalle = (detalle) => {
-    const cantidad = Number(detalle.cantidadPaquete);
-    const costo = Number(detalle.costoPaquete);
-
-    return Math.round(cantidad * costo * 100) / 100;
-  };
-  const subtotal =
-    Math.round(
-      detalles.reduce(
-        (acumulado, detalle) => acumulado + calcularSubtotalDetalle(detalle),
-        0,
-      ) * 100,
-    ) / 100;
-
-  const iva = Math.round(subtotal * TASA_IVA * 100) / 100;
-
-  const total = Math.round((subtotal + iva) * 100) / 100;
+  const calcularSubtotalDetalle = (detalle) => calcularSubtotalCentavos(detalle) / 100;
+  const totales = calcularTotalesCompra(detalles);
+  const subtotal = totales.subtotal / 100;
+  const iva = totales.iva / 100;
+  const total = totales.total / 100;
   const esCredito = encabezado.condicionPago === "CREDITO";
 
   const pagada = !esCredito;
@@ -214,8 +189,8 @@ export default function FacturaCompra() {
       nuevosErrores.push("El número de factura es obligatorio.");
     }
 
-    if (!esCampoRequerido(encabezado.fecha)) {
-      nuevosErrores.push("La fecha de compra es obligatoria.");
+    if (!esFechaCompraValida(encabezado.fecha)) {
+      nuevosErrores.push("Ingresa una fecha de compra válida.");
     }
 
     if (!["CONTADO", "CREDITO"].includes(encabezado.condicionPago)) {
@@ -230,8 +205,8 @@ export default function FacturaCompra() {
     }
 
     if (esCredito) {
-      if (!esCampoRequerido(encabezado.fechaLimite)) {
-        nuevosErrores.push("La fecha límite de pago es obligatoria.");
+      if (!esFechaCompraValida(encabezado.fechaLimite)) {
+        nuevosErrores.push("Ingresa una fecha límite de pago válida.");
       } else if (encabezado.fechaLimite < encabezado.fecha) {
         nuevosErrores.push(
           "La fecha límite no puede ser anterior a la fecha de compra.",
@@ -254,28 +229,13 @@ export default function FacturaCompra() {
         nuevosErrores.push(`Fila ${fila}: selecciona un insumo válido.`);
       }
 
-      if (
-        !esNumeroPositivo(detalle.cantidadPaquete) ||
-        !Number.isInteger(Number(detalle.cantidadPaquete))
-      ) {
+      if (!esCantidadCompraValida(detalle.cantidadPaquete, detalle.unidadesPaquete)) {
         nuevosErrores.push(
-          `Fila ${fila}: la cantidad de paquetes debe ser un entero positivo.`,
+          `Fila ${fila}: ingresa cantidades enteras positivas dentro del rango permitido.`,
         );
       }
 
-      if (
-        !esNumeroPositivo(detalle.unidadesPaquete) ||
-        !Number.isInteger(Number(detalle.unidadesPaquete))
-      ) {
-        nuevosErrores.push(
-          `Fila ${fila}: las unidades por paquete deben ser un entero positivo.`,
-        );
-      }
-
-      if (
-        !esNumeroPositivo(detalle.costoPaquete) ||
-        !/^\d+(\.\d{1,2})?$/.test(String(detalle.costoPaquete))
-      ) {
+      if (!esCostoCompraValido(detalle.costoPaquete)) {
         nuevosErrores.push(
           `Fila ${fila}: ingresa un costo positivo con máximo dos decimales.`,
         );
@@ -290,8 +250,8 @@ export default function FacturaCompra() {
       nuevosErrores.push("No se permiten insumos duplicados.");
     }
 
-    if (!Number.isFinite(total) || total <= 0) {
-      nuevosErrores.push("El total de la compra debe ser mayor que cero.");
+    if (!Number.isSafeInteger(totales.total) || total <= 0) {
+      nuevosErrores.push("El total de la compra debe ser positivo y estar dentro del rango permitido.");
     }
 
     setErrores(nuevosErrores);
@@ -301,7 +261,7 @@ export default function FacturaCompra() {
   const manejarEnvio = async (event) => {
     event.preventDefault();
 
-    if (guardando || inventario.loading || inventario.error) return;
+    if (envioEnCurso.current || inventario.loading || inventario.error) return;
 
     setMensajeExito("");
     setErrorRegistro("");
@@ -310,7 +270,9 @@ export default function FacturaCompra() {
       return;
     }
 
+    envioEnCurso.current = true;
     setGuardando(true);
+    informarGuardado(true);
 
     try {
       const datosCompra = {
@@ -340,22 +302,17 @@ export default function FacturaCompra() {
         `Compra ${compraRegistrada.numeroFactura} registrada correctamente. Total: ${formatearMoneda(compraRegistrada.total)}.`,
       );
 
-      setEncabezado({
-        proveedorId: "",
-        numeroFactura: "",
-        fecha: obtenerFechaActual(),
-        tipoDocumento: "ccf",
-        categoria: "costo",
-        condicionPago: "CONTADO",
-        fechaLimite: "",
-      });
-
+      encabezadoInicial.current = crearEncabezadoVacio();
+      setEncabezado(encabezadoInicial.current);
       setDetalles([crearDetalleVacio(1)]);
       setErrores([]);
+      informarCambios(false);
     } catch (error) {
       setErrorRegistro(error.message);
     } finally {
+      envioEnCurso.current = false;
       setGuardando(false);
+      informarGuardado(false);
     }
   };
 

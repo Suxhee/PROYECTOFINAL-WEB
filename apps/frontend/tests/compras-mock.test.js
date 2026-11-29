@@ -259,3 +259,109 @@ test("Un proveedor fallido no modifica los datos en memoria", async () => {
     false
   );
 });
+
+test("Valida proveedores al guardar y conserva la edición anterior si falla", async () => {
+  const original = (await listarProveedores())[0];
+  const datos = { ...original, correo: " Nuevo@example.com " };
+  for (const cambio of [
+    { compania: "   " },
+    { nombreContacto: " " },
+    { correo: "invalido@" },
+    { telefono: "12A45678" },
+    { compania: "x".repeat(51) },
+    { direccion: "x".repeat(101) },
+  ]) {
+    await assert.rejects(crearProveedor({ ...datos, ...cambio }));
+  }
+
+  await assert.rejects(crearProveedor({ ...datos, correo: " CAFE@EXAMPLE.COM " }), /correo ya/);
+  const actualizado = await actualizarProveedor(original.id, { ...datos, activo: false });
+  assert.equal(actualizado.correo, "nuevo@example.com");
+  assert.equal(actualizado.activo, false);
+  const guardado = almacenamiento.get("origenes-proveedores-v1");
+  falloAlGuardar = true;
+  await assert.rejects(actualizarProveedor(original.id, { ...datos, activo: true }), /almacenamiento/);
+  assert.equal(almacenamiento.get("origenes-proveedores-v1"), guardado);
+  assert.deepEqual((await listarProveedores())[0], actualizado);
+});
+
+test("Rechaza proveedores guardados dañados y conserva los datos originales", async () => {
+  const [proveedor] = await listarProveedores();
+  const clave = "origenes-proveedores-v1";
+  for (const datos of ["{", JSON.stringify([proveedor, proveedor])]) {
+    almacenamiento.set(clave, datos);
+    await assert.rejects(listarProveedores(), /datos guardados de proveedores/);
+    await assert.rejects(crearProveedor({ ...proveedor, correo: "otro@example.com" }), /datos guardados/);
+    assert.equal(almacenamiento.get(clave), datos);
+  }
+});
+
+test("Rechaza compras inválidas antes de modificar el almacenamiento", async () => {
+  const compra = await generarCompra();
+  const [detalle] = compra.detalles;
+  const casos = [
+    { numeroFactura: " " },
+    { proveedorId: 99999 },
+    { proveedorId: 4 },
+    { detalles: [] },
+    { detalles: [{ ...detalle, insumoId: 99999 }] },
+    { detalles: [detalle, { ...detalle, insumoId: String(detalle.insumoId) }] },
+    { fecha: "2026-02-30" },
+    { condicionPago: "OTRA" },
+    { condicionPago: "CREDITO", fechaLimite: "2026-11-28" },
+    ...[-1, 0, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER].map((cantidadPaquete) =>
+      ({ detalles: [{ ...detalle, cantidadPaquete }] })),
+    ...[0, -1, NaN, Infinity, 1.001, "1e2"].map((costoPaquete) =>
+      ({ detalles: [{ ...detalle, costoPaquete }] })),
+  ];
+  for (const caso of casos) await assert.rejects(crearCompra({ ...compra, ...caso }));
+  assert.equal(almacenamiento.size, 0);
+});
+
+test("Dos registros concurrentes de la misma factura generan una sola entrada", async () => {
+  const compra = await generarCompra();
+  const resultados = await Promise.allSettled([
+    crearCompra(compra),
+    crearCompra({ ...compra, numeroFactura: ` ${compra.numeroFactura.toLowerCase()} ` }),
+  ]);
+  assert.equal(resultados.filter((resultado) => resultado.status === "fulfilled").length, 1);
+  assert.equal(obtenerColeccion("movimientos").length, 1);
+  const compras = await listarCompras();
+  assert.equal(compras.filter((item) => item.numeroFactura === compra.numeroFactura).length, 1);
+});
+
+test("Calcula subtotal, IVA y total en centavos para una compra a crédito", async () => {
+  const compra = await generarCompra({
+    condicionPago: "CREDITO",
+    fechaLimite: "2026-12-01",
+    detalles: [
+      { insumoId: 1, cantidadPaquete: 3, unidadesPaquete: 7, costoPaquete: 0.10 },
+      { insumoId: 2, cantidadPaquete: 2, unidadesPaquete: 3, costoPaquete: 0.04 },
+    ],
+  });
+  const guardada = await crearCompra(compra);
+  assert.deepEqual(guardada.detalles.map((detalle) => detalle.subtotal), [0.30, 0.08]);
+  assert.equal(guardada.subtotal, 0.38);
+  assert.equal(guardada.iva, 0.05);
+  assert.equal(guardada.total, 0.43);
+  assert.equal(guardada.pagada, false);
+});
+
+test("Lee historial antiguo y bloquea identificadores repetidos sin sobrescribirlo", async () => {
+  const compra = await generarCompra();
+  await crearCompra(compra);
+  const [clave, json] = [...almacenamiento.entries()].find(([nombre]) =>
+    nombre.startsWith("origenes_inventario_v4_"));
+  const estado = JSON.parse(json);
+  const { compras } = estado;
+  delete estado.compras;
+  almacenamiento.set("origenes-compras-v1", JSON.stringify(compras));
+  almacenamiento.set(clave, JSON.stringify(estado));
+  assert.deepEqual(await listarCompras(), compras);
+
+  const danado = JSON.stringify([...compras, compras.at(-1)]);
+  almacenamiento.set("origenes-compras-v1", danado);
+  await assert.rejects(listarCompras(), /datos guardados de compras/);
+  await assert.rejects(crearCompra({ ...compra, numeroFactura: "OTRA" }), /datos guardados de compras/);
+  assert.equal(almacenamiento.get("origenes-compras-v1"), danado);
+});

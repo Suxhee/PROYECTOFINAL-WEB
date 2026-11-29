@@ -96,6 +96,23 @@ function verificarPeticion(indice, metodo, ruta) {
   return peticion;
 }
 
+test('Propaga estados HTTP y fallos de conexión sin reintentar', async () => {
+  for (const codigo of [400, 401, 403, 404, 409, 500, 503]) {
+    responder({}, codigo);
+    await assert.rejects(listarCompras(), new RegExp(`HTTP ${codigo}`));
+  }
+  assert.equal(peticiones.length, 7);
+  await assert.rejects(listarCompras(), /comunicación con el servidor/);
+  assert.equal(peticiones.length, 8);
+});
+
+test('Rechaza JSON inválido en una respuesta HTTP', async () => {
+  globalThis.fetch = async () => new Response('{', {
+    headers: { 'Content-Type': 'application/json' },
+  });
+  await assert.rejects(listarCompras(), /interpretar la respuesta/);
+});
+
 const proveedorBackend = {
   id: 1,
   name: 'Proveedor de café',
@@ -135,6 +152,23 @@ const compraBackend = {
     },
   ],
 };
+
+test('Rechaza páginas que repiten compras antes de pedir sus detalles', async () => {
+  const pagina = { success: true, data: [compraBackend], pagination: { pages: 2 } };
+  responder(pagina);
+  responder(pagina);
+  await assert.rejects(listarCompras({ incluirDetalles: true }), /repetidas/);
+  assert.equal(peticiones.length, 2);
+});
+
+test('Rechaza importes no numéricos en el historial', async () => {
+  responder({
+    success: true,
+    data: [{ ...compraBackend, total: 'Infinity' }],
+    pagination: { pages: 1 },
+  });
+  await assert.rejects(listarCompras(), /compra inválida/);
+});
 
 const compraFrontend = {
   proveedorId: 1,

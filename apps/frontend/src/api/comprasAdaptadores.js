@@ -1,3 +1,6 @@
+import { esIdCompraValido, validarDatosCompra } from "../utils/validacionesCompras.js";
+import { calcularDiasParaVencimiento } from "../utils/alertasCompras.js";
+
 export function extraerDatos(respuesta) {
   if (respuesta?.success !== true || respuesta.data == null) {
     throw new Error(
@@ -19,6 +22,9 @@ export function extraerLista(respuesta) {
 }
 
 export function normalizarProveedor(proveedor) {
+  if (!esIdCompraValido(proveedor?.id) || typeof proveedor.name !== "string" || !proveedor.name.trim()) {
+    throw new Error("El servidor devolvió un proveedor inválido.");
+  }
   return {
     id: Number(proveedor.id),
     compania: proveedor.name,
@@ -42,12 +48,9 @@ export function prepararProveedor(proveedor) {
   };
 }
 export function calcularDiasCredito(fecha, fechaLimite) {
-  const inicio = Date.parse(`${fecha}T00:00:00Z`);
-  const fin = Date.parse(`${fechaLimite}T00:00:00Z`);
+  const dias = calcularDiasParaVencimiento(fechaLimite, fecha);
 
-  const dias = (fin - inicio) / 86400000;
-
-  if (!Number.isInteger(dias) || dias < 0) {
+  if (dias === null || dias < 0) {
     throw new Error("La fecha límite de pago no es válida.");
   }
 
@@ -55,6 +58,7 @@ export function calcularDiasCredito(fecha, fechaLimite) {
 }
 
 export function prepararCompra(compra) {
+  validarDatosCompra(compra);
   const esCredito = compra.condicionPago === "CREDITO";
 
   return {
@@ -72,17 +76,6 @@ export function prepararCompra(compra) {
       const unidades = Number(detalle.unidadesPaquete);
       const costo = Number(detalle.costoPaquete);
 
-      if (
-        !Number.isSafeInteger(paquetes) ||
-        !Number.isSafeInteger(unidades) ||
-        paquetes <= 0 ||
-        unidades <= 0 ||
-        !Number.isFinite(costo) ||
-        costo <= 0
-      ) {
-        throw new Error("El detalle de la compra no es válido.");
-      }
-
       return {
         inventoryItemId: Number(detalle.insumoId),
         quantity: paquetes * unidades,
@@ -93,12 +86,22 @@ export function prepararCompra(compra) {
 }
 
 export function normalizarCompra(compra) {
+  if (!esIdCompraValido(compra?.id) || !esIdCompraValido(compra.supplierId) ||
+    (compra.documentNumber != null && typeof compra.documentNumber !== "string") ||
+    !["credito", "contado"].includes(compra.paymentCondition) ||
+    !["pagada", "pendiente"].includes(compra.paymentStatus) ||
+    ![compra.subtotal, compra.iva, compra.total].every((valor) =>
+      ["number", "string"].includes(typeof valor) && String(valor).trim() &&
+      Number.isFinite(Number(valor)) && Number(valor) >= 0) ||
+    (compra.items != null && !Array.isArray(compra.items))) {
+    throw new Error("El servidor devolvió una compra inválida.");
+  }
   return {
     id: Number(compra.id),
     proveedorId: Number(compra.supplierId),
     proveedor: compra.supplier?.name ?? "",
     sucursalId: compra.branchId ?? null,
-    numeroFactura: compra.documentNumber,
+    numeroFactura: compra.documentNumber ?? "",
     fecha: compra.date,
     tipoDocumento: compra.documentType,
     categoria: compra.category,

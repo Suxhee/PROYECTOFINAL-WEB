@@ -11,17 +11,47 @@ import { mockProveedores } from "../mocks/proveedores.js";
 import { actualizarInventarioPorCompra } from "./inventario.js";
 import { modoDemostracion } from "./mode.js";
 import { cargarDatos, guardarDatos } from "../mocks/comprasStore.js";
+import {
+  calcularSubtotalCentavos,
+  calcularTotalesCompra,
+  esIdCompraValido,
+  limpiarProveedor,
+  validarDatosCompra,
+  validarProveedor,
+} from "../utils/validacionesCompras.js";
 import { obtenerColeccion } from "../mocks/inventarioStore.js";
 
 const USE_MOCK = modoDemostracion;
 
 const CLAVE_PROVEEDORES = "origenes-proveedores-v1";
 
-let proveedores = USE_MOCK
-  ? cargarDatos(CLAVE_PROVEEDORES, mockProveedores)
-  : [];
+function leerProveedores() {
+  const registros = cargarDatos(CLAVE_PROVEEDORES, mockProveedores);
+  if (registros.some((item) => !esIdCompraValido(item?.id) ||
+    typeof item.compania !== "string" || typeof item.correo !== "string" ||
+    typeof item.activo !== "boolean") ||
+    new Set(registros.map((item) => Number(item.id))).size !== registros.length) {
+    throw new Error("Los datos guardados de proveedores no son válidos.");
+  }
+  return registros;
+}
 
-let registrosCompras = [];
+function comprobarProveedor(proveedor) {
+  const errores = validarProveedor(proveedor, USE_MOCK);
+  if (Object.keys(errores).length) throw new Error(Object.values(errores).join(" "));
+  return limpiarProveedor(proveedor);
+}
+
+function leerCompras() {
+  const compras = obtenerColeccion("compras");
+  if (compras.some((compra) => !esIdCompraValido(compra?.id) ||
+    typeof compra.numeroFactura !== "string" ||
+    (compra.detalles != null && !Array.isArray(compra.detalles))) ||
+    new Set(compras.map((compra) => Number(compra.id))).size !== compras.length) {
+    throw new Error("Los datos guardados de compras no son válidos.");
+  }
+  return compras;
+}
 
 const esperar = () => new Promise((resolve) => setTimeout(resolve, 300));
 
@@ -31,11 +61,11 @@ export const listarCompras = async ({ incluirDetalles = false } = {}) => {
   if (USE_MOCK) {
     await esperar();
 
-    registrosCompras = obtenerColeccion("compras");
+    const registrosCompras = leerCompras();
 
     return registrosCompras.map((compra) => ({
       ...compra,
-      detalles: compra.detalles.map((detalle) => ({
+      detalles: (compra.detalles ?? []).map((detalle) => ({
         ...detalle,
       })),
     }));
@@ -44,18 +74,32 @@ export const listarCompras = async ({ incluirDetalles = false } = {}) => {
   const compras = [];
   let pagina = 1;
   let totalPaginas = 1;
+  const ids = new Set();
 
   do {
     const respuesta = await get(`/purchases?page=${pagina}&limit=100`);
 
-    compras.push(...extraerLista(respuesta));
-
-    totalPaginas = Number(respuesta.pagination?.pages);
-
-    if (!Number.isSafeInteger(totalPaginas) || totalPaginas < 0) {
+    const lista = extraerLista(respuesta);
+    const valorPaginas = respuesta.pagination?.pages;
+    const paginas = valorPaginas === 0 || valorPaginas === "0"
+      ? 0
+      : esIdCompraValido(valorPaginas) ? Number(valorPaginas) : NaN;
+    if (!Number.isSafeInteger(paginas) || paginas < 0 ||
+      (pagina > 1 && paginas !== totalPaginas) ||
+      (lista.length === 0 && paginas > 0 && pagina < paginas) ||
+      (paginas === 0 && lista.length > 0)) {
       throw new Error("La paginación del servidor no es válida.");
     }
 
+    for (const compra of lista) {
+      const id = Number(compra?.id);
+      if (!esIdCompraValido(compra?.id) || ids.has(id)) {
+        throw new Error("La paginación contiene compras inválidas o repetidas.");
+      }
+      ids.add(id);
+      compras.push(compra);
+    }
+    totalPaginas = paginas;
     pagina++;
   } while (pagina <= totalPaginas);
 
@@ -85,12 +129,13 @@ export const listarCompras = async ({ incluirDetalles = false } = {}) => {
 // Registrar compra
 export const crearCompra = async (compra) => {
   if (USE_MOCK) {
+    validarDatosCompra(compra);
     await esperar();
 
-    registrosCompras = obtenerColeccion("compras");
+    const registrosCompras = leerCompras();
 
-    const proveedor = proveedores.find(
-      (item) => item.id === Number(compra.proveedorId) && item.activo,
+    const proveedor = leerProveedores().find(
+      (item) => Number(item.id) === Number(compra.proveedorId) && item.activo,
     );
 
     if (!proveedor) {
@@ -101,18 +146,10 @@ export const crearCompra = async (compra) => {
     const tipoDocumento = compra.tipoDocumento ?? "ccf";
     const categoria = compra.categoria ?? "costo";
 
-    if (!["factura", "ccf"].includes(tipoDocumento)) {
-      throw new Error("El tipo de documento no es válido.");
-    }
-
-    if (!["costo", "gasto"].includes(categoria)) {
-      throw new Error("La categoría de compra no es válida.");
-    }
-
     const facturaDuplicada = registrosCompras.some(
       (item) =>
-        item.proveedorId === proveedor.id &&
-        item.numeroFactura.toUpperCase() === numeroFactura.toUpperCase(),
+        Number(item.proveedorId) === Number(proveedor.id) &&
+        item.numeroFactura.trim().toUpperCase() === numeroFactura.toUpperCase(),
     );
 
     if (facturaDuplicada) {
@@ -126,26 +163,20 @@ export const crearCompra = async (compra) => {
       cantidadPaquete: Number(detalle.cantidadPaquete),
       unidadesPaquete: Number(detalle.unidadesPaquete),
       costoPaquete: Number(detalle.costoPaquete),
-      subtotal:
-        Math.round(
-          Number(detalle.cantidadPaquete) * Number(detalle.costoPaquete) * 100,
-        ) / 100,
+      subtotal: calcularSubtotalCentavos(detalle) / 100,
     }));
 
-    const subtotal =
-      Math.round(
-        detalles.reduce(
-          (acumulado, detalle) => acumulado + detalle.subtotal,
-          0,
-        ) * 100,
-      ) / 100;
-
-    const iva = Math.round(subtotal * 0.13 * 100) / 100;
-
-    const total = Math.round((subtotal + iva) * 100) / 100;
+    const totales = calcularTotalesCompra(detalles);
+    const id = registrosCompras.reduce(
+      (siguiente, item) => Math.max(siguiente, Number(item.id) + 1),
+      Date.now(),
+    );
+    if (!esIdCompraValido(id) || !esIdCompraValido(compra.sucursalId)) {
+      throw new Error("El identificador de la compra o sucursal no es válido.");
+    }
 
     const nuevaCompra = {
-      id: Math.max(Date.now(), ...registrosCompras.map((item) => item.id + 1)),
+      id,
       proveedorId: proveedor.id,
       proveedor: proveedor.compania,
       sucursalId: Number(compra.sucursalId),
@@ -157,16 +188,14 @@ export const crearCompra = async (compra) => {
       fechaLimite:
         compra.condicionPago === "CREDITO" ? compra.fechaLimite : null,
       estado: "REGISTRADA",
-      subtotal,
-      iva,
-      total,
+      subtotal: totales.subtotal / 100,
+      iva: totales.iva / 100,
+      total: totales.total / 100,
       pagada: compra.condicionPago === "CONTADO",
       detalles,
     };
 
     await actualizarInventarioPorCompra(nuevaCompra, true);
-
-    registrosCompras = obtenerColeccion("compras");
 
     return {
       ...nuevaCompra,
@@ -188,7 +217,7 @@ export const listarProveedores = async () => {
   if (USE_MOCK) {
     await esperar();
 
-    return proveedores.map((proveedor) => ({
+    return leerProveedores().map((proveedor) => ({
       ...proveedor,
     }));
   }
@@ -205,13 +234,15 @@ export const listarProveedores = async () => {
 
 // Registrar proveedor
 export const crearProveedor = async (proveedor) => {
+  const datos = comprobarProveedor(proveedor);
   if (USE_MOCK) {
     await esperar();
 
-    const correo = proveedor.correo.trim().toLowerCase();
+    const proveedores = leerProveedores();
+    const { correo } = datos;
 
     const existeCorreo = proveedores.some(
-      (item) => item.correo.toLowerCase() === correo,
+      (item) => item.correo.trim().toLowerCase() === correo,
     );
 
     if (existeCorreo) {
@@ -219,24 +250,21 @@ export const crearProveedor = async (proveedor) => {
     }
 
     const nuevoProveedor = {
-      ...proveedor,
-      id: Math.max(Date.now(), ...proveedores.map((item) => item.id + 1)),
-      correo,
-      activo: proveedor.activo ?? true,
+      ...datos,
+      id: proveedores.reduce((siguiente, item) => Math.max(siguiente, Number(item.id) + 1), Date.now()),
     };
 
+    if (!esIdCompraValido(nuevoProveedor.id)) throw new Error("No se pudo asignar un identificador al proveedor.");
     const proveedoresActualizados = [...proveedores, nuevoProveedor];
 
     guardarDatos(CLAVE_PROVEEDORES, proveedoresActualizados);
-
-    proveedores = proveedoresActualizados;
 
     return { ...nuevoProveedor };
   }
 
   const respuesta = await post(
     "/purchases/suppliers",
-    prepararProveedor(proveedor),
+    prepararProveedor(datos),
   );
 
   return normalizarProveedor(extraerDatos(respuesta));
@@ -244,19 +272,22 @@ export const crearProveedor = async (proveedor) => {
 
 // Actualizar proveedor
 export const actualizarProveedor = async (id, proveedor) => {
+  if (!esIdCompraValido(id)) throw new Error("El identificador del proveedor no es válido.");
+  const datos = comprobarProveedor(proveedor);
   if (USE_MOCK) {
     await esperar();
 
-    const existeProveedor = proveedores.some((item) => item.id === id);
+    const proveedores = leerProveedores();
+    const existeProveedor = proveedores.some((item) => Number(item.id) === Number(id));
 
     if (!existeProveedor) {
       throw new Error("Proveedor no encontrado.");
     }
 
-    const correo = proveedor.correo.trim().toLowerCase();
+    const { correo } = datos;
 
     const existeCorreo = proveedores.some(
-      (item) => item.id !== id && item.correo.toLowerCase() === correo,
+      (item) => Number(item.id) !== Number(id) && item.correo.trim().toLowerCase() === correo,
     );
 
     if (existeCorreo) {
@@ -264,21 +295,19 @@ export const actualizarProveedor = async (id, proveedor) => {
     }
 
     const proveedoresActualizados = proveedores.map((item) =>
-      item.id === id ? { ...item, ...proveedor, id, correo } : item,
+      Number(item.id) === Number(id) ? { ...item, ...datos } : item,
     );
 
     guardarDatos(CLAVE_PROVEEDORES, proveedoresActualizados);
 
-    proveedores = proveedoresActualizados;
-
     return {
-      ...proveedores.find((item) => item.id === id),
+      ...proveedoresActualizados.find((item) => Number(item.id) === Number(id)),
     };
   }
 
   const respuesta = await put(
     `/purchases/suppliers/${id}`,
-    prepararProveedor(proveedor),
+    prepararProveedor(datos),
   );
 
   return normalizarProveedor(extraerDatos(respuesta));

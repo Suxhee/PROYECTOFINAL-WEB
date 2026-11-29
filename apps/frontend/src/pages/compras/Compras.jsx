@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react';
-import { Nav, NavItem, NavLink } from 'reactstrap';
+import {
+  Button, Modal, ModalBody, ModalFooter, ModalHeader, Nav, NavItem, NavLink,
+} from 'reactstrap';
 
 import PageHeader from '../../components/ui/PageHeader.jsx';
 import Proveedores from './Proveedores.jsx';
@@ -17,7 +19,29 @@ const pestanas = [
 
 export default function Compras() {
   const [pestanaActiva, setPestanaActiva] = useState('proveedores');
+  const [pestanaPendiente, setPestanaPendiente] = useState(null);
+  const [facturaModificada, setFacturaModificada] = useState(false);
+  const [guardandoCompra, setGuardandoCompra] = useState(false);
   const pestanaConFoco = useRef([]);
+
+  function cambiarPestana(id) {
+    if (id === pestanaActiva || guardandoCompra) return;
+    if (pestanaActiva === 'nueva-compra' && facturaModificada) {
+      setPestanaPendiente(id);
+      return;
+    }
+    setPestanaActiva(id);
+  }
+
+  function cancelarCambio() {
+    setPestanaPendiente(null);
+  }
+
+  function descartarFactura() {
+    setFacturaModificada(false);
+    setPestanaActiva(pestanaPendiente);
+    cancelarCambio();
+  }
 
   function moverFoco(event, indice) {
     const ultima = pestanas.length - 1;
@@ -51,11 +75,12 @@ export default function Compras() {
               id={`compras-tab-${pestana.id}`}
               aria-controls={`compras-panel-${pestana.id}`}
               aria-selected={pestanaActiva === pestana.id}
+              aria-disabled={guardandoCompra && pestanaActiva !== pestana.id}
               tabIndex={pestanaActiva === pestana.id ? 0 : -1}
               innerRef={(elemento) => { pestanaConFoco.current[indice] = elemento; }}
               active={pestanaActiva === pestana.id}
               onKeyDown={(event) => moverFoco(event, indice)}
-              onClick={() => setPestanaActiva(pestana.id)}
+              onClick={() => cambiarPestana(pestana.id)}
             >
               {pestana.label}
             </NavLink>
@@ -73,9 +98,36 @@ export default function Compras() {
           hidden={pestanaActiva !== id}
           tabIndex={0}
         >
-          {pestanaActiva === id && <Vista />}
+          {pestanaActiva === id && (
+            id === 'nueva-compra' ? (
+              <Vista
+                informarCambios={setFacturaModificada}
+                informarGuardado={setGuardandoCompra}
+              />
+            ) : <Vista />
+          )}
         </div>
       ))}
+
+      <Modal
+        isOpen={pestanaPendiente !== null}
+        toggle={cancelarCambio}
+        wrapClassName="compras-dialogo"
+        labelledBy="compras-descartar-titulo"
+        centered
+        trapFocus
+      >
+        <ModalHeader id="compras-descartar-titulo" toggle={cancelarCambio}>
+          ¿Descartar cambios de la compra?
+        </ModalHeader>
+        <ModalBody>
+          Si cambias de pestaña, perderás los datos que todavía no has guardado.
+        </ModalBody>
+        <ModalFooter>
+          <Button color="secondary" onClick={cancelarCambio}>Seguir editando</Button>
+          <Button color="primary" onClick={descartarFactura}>Descartar cambios</Button>
+        </ModalFooter>
+      </Modal>
     </div>
   );
 }

@@ -3,11 +3,8 @@ import { Button, Row, Col, FormGroup, Input, Label } from "reactstrap";
 
 import FormField from "../../components/ui/FormField.jsx";
 
-import {
-  esCampoRequerido,
-  esCorreoValido,
-  esTelefonoValido,
-} from "../../utils/validaciones.js";
+import { limpiarProveedor, validarProveedor } from "../../utils/validacionesCompras.js";
+import { modoDemostracion } from "../../api/mode.js";
 
 const valoresIniciales = {
   compania: "",
@@ -17,8 +14,6 @@ const valoresIniciales = {
   direccion: "",
   activo: true,
 };
-
-import { modoDemostracion } from "../../api/mode.js";
 
 export default function ProveedorForm({
   proveedor = null,
@@ -47,58 +42,15 @@ export default function ProveedorForm({
     }));
   };
 
-  const validarFormulario = () => {
-    const nuevosErrores = {};
-
-    if (!esCampoRequerido(formulario.compania)) {
-      nuevosErrores.compania = "La compañía es obligatoria.";
-    } else if (formulario.compania.trim().length > 50) {
-      nuevosErrores.compania = "Máximo 50 caracteres.";
-    }
-
-    if (modoDemostracion && !esCampoRequerido(formulario.nombreContacto)) {
-      nuevosErrores.nombreContacto = "El contacto es obligatorio.";
-    } else if (formulario.nombreContacto.trim().length > 50) {
-      nuevosErrores.nombreContacto = "Máximo 50 caracteres.";
-    }
-
-    if (!esCorreoValido(formulario.correo.trim())) {
-      nuevosErrores.correo = "Ingresa un correo válido.";
-    } else if (formulario.correo.trim().length > 50) {
-      nuevosErrores.correo = "Máximo 50 caracteres.";
-    }
-
-    if (
-      formulario.telefono.trim() !== "" &&
-      !esTelefonoValido(formulario.telefono)
-    ) {
-      nuevosErrores.telefono = "Ingresa un teléfono de 8 dígitos.";
-    }
-
-    if (formulario.direccion.trim().length > 100) {
-      nuevosErrores.direccion = "Máximo 100 caracteres.";
-    }
-
-    setErrores(nuevosErrores);
-
-    return Object.keys(nuevosErrores).length === 0;
-  };
-
   const manejarEnvio = (event) => {
     event.preventDefault();
+    if (guardando) return;
 
-    if (!validarFormulario()) {
-      return;
-    }
+    const nuevosErrores = validarProveedor(formulario, modoDemostracion);
+    setErrores(nuevosErrores);
+    if (Object.keys(nuevosErrores).length) return;
 
-    onSubmit({
-      compania: formulario.compania.trim(),
-      nombreContacto: formulario.nombreContacto.trim(),
-      correo: formulario.correo.trim().toLowerCase(),
-      telefono: formulario.telefono.trim(),
-      direccion: formulario.direccion.trim(),
-      activo: formulario.activo,
-    });
+    onSubmit(limpiarProveedor(formulario));
   };
 
   return (

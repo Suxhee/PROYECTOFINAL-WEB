@@ -1,19 +1,15 @@
 export function cargarDatos(clave, iniciales) {
   try {
     const guardado = localStorage.getItem(clave);
+    if (guardado === null) return structuredClone(iniciales);
 
-    if (guardado !== null) {
-      const datos = JSON.parse(guardado);
-
-      if (Array.isArray(datos)) {
-        return datos;
-      }
-    }
+    const datos = JSON.parse(guardado);
+    if (Array.isArray(datos)) return datos;
   } catch (error) {
-    console.warn('No se pudieron recuperar los datos:', error);
+    throw new Error("No se pudieron leer los datos guardados de proveedores.", { cause: error });
   }
 
-  return structuredClone(iniciales);
+  throw new Error("Los datos guardados de proveedores no son válidos.");
 }
 
 export function guardarDatos(clave, datos) {

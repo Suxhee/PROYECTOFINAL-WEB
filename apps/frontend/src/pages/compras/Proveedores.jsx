@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Badge,
   Button,
@@ -23,6 +23,7 @@ export default function Proveedores() {
   const [proveedores, setProveedores] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
+  const envioEnCurso = useRef(false);
 
   const [error, setError] = useState('');
   const [exito, setExito] = useState('');
@@ -85,6 +86,8 @@ export default function Proveedores() {
   };
 
   const guardarProveedor = async (datos) => {
+    if (envioEnCurso.current) return;
+    envioEnCurso.current = true;
     setGuardando(true);
     setErrorFormulario('');
 
@@ -118,6 +121,7 @@ export default function Proveedores() {
     } catch (error) {
       setErrorFormulario(error.message);
     } finally {
+      envioEnCurso.current = false;
       setGuardando(false);
     }
   };
