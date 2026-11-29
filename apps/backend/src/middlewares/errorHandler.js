@@ -1,25 +1,17 @@
-function errorHandler(error, req, res, next) {
-  console.error(error);
-
-  const statusCode = error.statusCode || 500;
-  
-  res.status(statusCode).json({
-    error: statusCode === 500 ? 'Internal Server error.' : error.message,
-  });
+function errorHandler(error,req,res,next){
+  if(res.headersSent) return next(error);
+  const number=error.original?.number ?? error.parent?.number;
+  let status=Number(error.statusCode || error.status || 500);
+  if([2601,2627].includes(number)) status=409;
+  else if([515,547,2628,8152].includes(number)) status=400;
+  else if([51002,51003,51004,52014].includes(number)) status=403;
+  else if(number>=51000 && number<59000) status=409;
+  if(!Number.isInteger(status)||status<400||status>599) status=500;
+  // No devolver consultas, contraseñas o detalles internos del motor.
+  if(status>=500) console.error(error.name, number || '', error.code || '');
+  const message=status>=500?'Error interno del servidor.': number>=51000 && number<59000?'La operación fue rechazada por las reglas de la base de datos.':status===409?'El registro entra en conflicto con datos existentes.': [515,547,2628,8152].includes(number)?'Datos incompatibles con el esquema SQL.':error.message;
+  res.status(status).json({success:false,message});
 }
-
-function asyncHandler(fn){
-  return (req, res, next) => {
-    Promise.resolve()
-      .then (()=> fn(req, res, next))
-      .catch(next)
-};
-}
-
-function httpError(statusCode, message) {
-  const error = new Error(message || "Not found");
-  error.statusCode = statusCode || 404;
-  return error;
-}
-
-module.exports = { errorHandler, asyncHandler, httpError };
+function asyncHandler(fn){return (req,res,next)=>Promise.resolve().then(()=>fn(req,res,next)).catch(next);}
+function httpError(statusCode,message){return Object.assign(new Error(message),{statusCode});}
+module.exports={errorHandler,asyncHandler,httpError};

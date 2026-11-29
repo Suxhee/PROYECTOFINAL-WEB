@@ -7,6 +7,7 @@ import {
   obtenerEstadoCaja
 } from '../../api/caja.js';
 import { modoDemostracion } from '../../api/mode.js';
+import { obtenerUsuarioActual } from '../../api/auth.js';
 
 import ProductGrid from './components/ProductGrid.jsx';
 import Cart from './components/Cart.jsx';
@@ -52,7 +53,7 @@ export default function POS() {
   const [carrito, setCarrito] = useState([]);
 
   // identificar la sucursal de la venta
-  const sucursalId = 1;
+  const sucursalId = modoDemostracion ? 1 : obtenerUsuarioActual()?.branchId;
 
   // guardar el catalogo y las recetas compartidas
   const [productosInventario, setProductosInventario] = useState([]);
@@ -516,7 +517,8 @@ export default function POS() {
 
     // evitar confirmaciones duplicadas
     bloqueoVenta.current = true;
-
+    // comprobar si ya se desconto el inventario
+    let inventarioDescontado = false;
     // registrar el ingreso en caja
     try {
 
@@ -540,6 +542,8 @@ export default function POS() {
       venta.id
       );
 
+      inventarioDescontado = true;
+
       await registrarVentaCajaSimulada({
         turnoId: venta.cajaId,
         total: venta.total,
@@ -548,16 +552,25 @@ export default function POS() {
 
     } catch (err) {
 
-      setMensaje(
-        err.message || 'No se pudo registrar el ingreso en caja.'
-      );
+    if (inventarioDescontado) {
+    setMensaje(
+      'Se descontó el inventario, pero no se registró el ingreso en caja. Revisa las existencias antes de continuar.'
+    );
 
-      setModalPago(false);
-      void refrescar();
+    setCarrito([]);
+    cerrarAlertaStock();
 
-      return;
-
+    } else {
+    setMensaje(
+      err.message || 'No se pudo registrar la venta.'
+    );
     }
+
+    setModalPago(false);
+    void refrescar();
+
+    return;
+  }
 
     // mostrar la informacion de la venta de prueba
     console.log('Venta simulada:', {
@@ -613,7 +626,7 @@ export default function POS() {
         <div>
 
           <span className="pos-eyebrow">
-            ORÍGENES SV · CAFÉ DE EL SALVADOR
+            VENTAS Y FACTURACIÓN
           </span>
 
           <h1>Punto de venta</h1>
@@ -645,14 +658,31 @@ export default function POS() {
         </Alert>
 
       )}
+      
+      {/* mostrar el estado del inventario */}
+        {cargandoInventario && (
+      <Alert color="info">
+      Consultando las existencias del inventario...
+      </Alert>
+      )}
+
+        {errorInventario && (
+      <Alert color="danger">
+        {errorInventario}
+      </Alert>
+      )}
 
       <div className="pos-layout">
 
         {/* catalogo de productos */}
         <ProductGrid
-          productos={catalogo}
-          onAgregar={agregarProducto}
-        />
+        productos={
+        cargandoInventario || errorInventario
+        ? []
+        : catalogo
+        }
+      onAgregar={agregarProducto}
+      />
 
         {/* pedido actual */}
         <Cart

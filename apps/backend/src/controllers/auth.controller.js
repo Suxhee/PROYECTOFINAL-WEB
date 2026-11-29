@@ -1,6 +1,4 @@
 const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
-const { User } = require('../models/index.model');
 const env = require('../config/env');
 
 const ROLES_VALIDOS = ['admin', 'gerente', 'cajero', 'barista']; //roles existentes
