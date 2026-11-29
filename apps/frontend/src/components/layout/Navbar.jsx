@@ -26,8 +26,8 @@ export default function Navbar() {
   const caja = useCajaEstado();
   const stock = useAlertasStock();
 
-  const actualizarCaja = caja.actualizar;
-  const actualizarStock = stock.actualizar;
+  const actualizarCaja = caja.refrescar;
+  const actualizarStock = stock.recargar;
 
   useEffect(() => {
     actualizarCaja();
@@ -75,11 +75,11 @@ export default function Navbar() {
 
         <div className="ms-md-auto d-flex flex-wrap gap-3 text-white small py-2">
           <span>
-            Caja: {caja.loading
+            Caja: {caja.cargando
               ? 'cargando'
               : caja.error
                 ? 'sin conexión'
-                : caja.data?.estado ?? 'sin datos'}
+                : caja.abierta === true ? 'abierta' : caja.abierta === false ? 'cerrada' : 'sin datos'}
           </span>
 
           <span>
