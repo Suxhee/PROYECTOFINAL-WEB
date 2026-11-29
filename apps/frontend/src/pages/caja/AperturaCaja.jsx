@@ -20,10 +20,10 @@ function extraerLista(respuesta, propiedad) {
   throw new Error("Respuesta de empleados inválida.");
 }
 
-export default function AperturaCaja({ onAbrir, guardando }) {
+export default function AperturaCaja({ onAbrir, guardando, responsableId }) {
   const [cajeros, setCajeros] = useState([]);
-  const [cajeroId, setCajeroId] = useState("");
-  const [montoInicial, setMontoInicial] = useState("50");
+  const [cajeroId, setCajeroId] = useState(responsableId ? String(responsableId) : "");
+  const [montoInicial, setMontoInicial] = useState("");
   const [cargandoCajeros, setCargandoCajeros] = useState(true);
   const [error, setError] = useState("");
 
@@ -37,7 +37,7 @@ export default function AperturaCaja({ onAbrir, guardando }) {
         const disponibles = empleados.filter(
           (empleado) =>
             empleado.activo !== false &&
-            String(empleado.cargo).toLowerCase() === "cajero"
+            ["cajero", "gerente"].includes(String(empleado.cargo).toLowerCase())
         );
         setCajeros(disponibles);
       } catch (err) {
@@ -73,10 +73,8 @@ export default function AperturaCaja({ onAbrir, guardando }) {
   }
 
   return (
-    <div className="card shadow-sm">
-      <div className="card-header bg-white">
-        <h5 className="mb-0">Apertura de caja</h5>
-      </div>
+    <div className="caja-form">
+      
       <div className="card-body">
         <p className="text-muted">
           Registra quién inicia el turno y cuánto efectivo recibe.
@@ -89,15 +87,16 @@ export default function AperturaCaja({ onAbrir, guardando }) {
         ) : (
           <Form onSubmit={manejarSubmit}>
             <FormGroup>
-              <Label for="cajeroId">Cajero responsable</Label>
+              <Label for="cajeroId">Responsable del turno</Label>
               <Input
                 id="cajeroId"
                 type="select"
+                disabled={Boolean(responsableId)}
                 value={cajeroId}
                 onChange={(e) => setCajeroId(e.target.value)}
                 required
               >
-                <option value="">Selecciona un cajero</option>
+                <option value="">Selecciona un responsable</option>
                 {cajeros.map((cajero) => (
                   <option key={cajero.id} value={cajero.id}>
                     {cajero.nombre}
@@ -106,7 +105,7 @@ export default function AperturaCaja({ onAbrir, guardando }) {
               </Input>
               {cajeros.length === 0 && (
                 <small className="text-danger">
-                  No hay empleados activos con cargo de cajero.
+                  No hay cajeros o gerentes activos.
                 </small>
               )}
             </FormGroup>
@@ -125,7 +124,7 @@ export default function AperturaCaja({ onAbrir, guardando }) {
             </FormGroup>
 
             <Button
-              color="success"
+              color="primary"
               type="submit"
               disabled={guardando || cargandoCajeros || cajeros.length === 0}
             >

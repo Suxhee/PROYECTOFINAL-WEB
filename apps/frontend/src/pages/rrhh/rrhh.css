@@ -1,15 +1,21 @@
-/* Identidad visual del POS del equipo (pages/pos/pos.css).
-   Variables limitadas a RRHH y sus modales, que Reactstrap monta fuera de la página. */
+/* Paleta oficial Orígenes SV; estilos limitados a rrhh y sus modales. */
 .rrhh-page,
 .rrhh-modal {
-  --cafe-oscuro: #433027;
-  --cafe-medio: #795640;
-  --beige: #dcc8b4;
-  --crema: #f7f4ef;
-  --blanco: #ffffff;
-  --borde: #e5dbd0;
-  --texto-secundario: #897564;
-  --rrhh-texto-legible: #725c4d;
+  --color-1: #F6EEE3; /* Crema */
+  --color-2: #E39184; /* Coral */
+  --color-3: #D07E57; /* Terracota */
+  --color-4: #A86D2D; /* Ocre */
+  --color-5: #302B28; /* Carbón */
+  --color-6: #FFFFFF; /* Blanco */
+
+  --cafe-oscuro: var(--color-5);
+  --cafe-medio: var(--color-5);
+  --beige: color-mix(in srgb, var(--color-4) 35%, var(--color-1));
+  --crema: var(--color-1);
+  --blanco: var(--color-6);
+  --borde: color-mix(in srgb, var(--color-4) 22%, var(--color-1));
+  --texto-secundario: color-mix(in srgb, var(--color-5) 80%, var(--color-4));
+  --rrhh-texto-legible: color-mix(in srgb, var(--color-5) 80%, var(--color-4));
   --rrhh-verde: #27543b;
   --rrhh-rojo: #a33a35;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -90,7 +96,7 @@
   --bs-btn-active-border-color: var(--cafe-oscuro);
   --bs-btn-disabled-bg: var(--cafe-medio);
   --bs-btn-disabled-border-color: var(--cafe-medio);
-  --bs-btn-focus-shadow-rgb: 121, 86, 64;
+  --bs-btn-focus-shadow-rgb: 168, 109, 45;
 }
 :is(.rrhh-page, .rrhh-modal) .btn-outline-secondary {
   --bs-btn-color: var(--cafe-medio);
@@ -103,7 +109,7 @@
   --bs-btn-active-border-color: var(--cafe-medio);
   --bs-btn-disabled-color: var(--rrhh-texto-legible);
   --bs-btn-disabled-border-color: var(--borde);
-  --bs-btn-focus-shadow-rgb: 121, 86, 64;
+  --bs-btn-focus-shadow-rgb: 168, 109, 45;
 }
 :is(.rrhh-page, .rrhh-modal) :is(.form-control, .form-select) {
   border-color: var(--borde);
@@ -115,7 +121,7 @@
 :is(.rrhh-page, .rrhh-modal) .form-control::placeholder { color: var(--rrhh-texto-legible); }
 :is(.rrhh-page, .rrhh-modal) :is(.form-control, .form-select):focus {
   border-color: var(--cafe-medio);
-  box-shadow: 0 0 0 .2rem rgba(121, 86, 64, .15);
+  box-shadow: 0 0 0 .2rem rgba(168, 109, 45, .15);
 }
 :is(.rrhh-page, .rrhh-modal) :is(.form-control, .form-select).is-invalid { border-color: var(--bs-danger); }
 :is(.rrhh-page, .rrhh-modal) .form-label { color: var(--cafe-oscuro); font-weight: 500; font-size: .9rem; }
@@ -148,7 +154,7 @@
   font-size: .875rem;
   vertical-align: middle;
   --bs-table-color: var(--cafe-oscuro);
-  --bs-table-hover-bg: #f3eee8;
+  --bs-table-hover-bg: var(--color-1);
   --bs-table-hover-color: var(--cafe-oscuro);
   --bs-table-border-color: var(--borde);
 }
@@ -166,7 +172,7 @@
   vertical-align: middle;
   border-bottom: 1px solid var(--beige);
 }
-.rrhh-table-frame .rrhh-data-table tbody tr:nth-child(even) td { background-color: #fcfaf8; }
+.rrhh-table-frame .rrhh-data-table tbody tr:nth-child(even) td { background-color: color-mix(in srgb, var(--color-1) 35%, var(--color-6)); }
 .rrhh-table-frame .rrhh-data-table tbody tr:last-child td { border-bottom: 0; }
 .rrhh-table-frame .rrhh-data-table .rrhh-name { font-weight: 600; }
 .rrhh-table-frame .rrhh-data-table .rrhh-number { text-align: right; font-variant-numeric: tabular-nums; }
@@ -195,16 +201,16 @@
 .rrhh-table-frame .rrhh-action { font-size: .78rem; padding: .35rem .6rem; white-space: nowrap; }
 .rrhh-table-frame .rrhh-action-danger {
   --bs-btn-color: var(--rrhh-rojo);
-  --bs-btn-border-color: #d9a8a3;
+  --bs-btn-border-color: var(--color-2);
   --bs-btn-hover-color: #8b2e2a;
-  --bs-btn-hover-bg: #fae8e6;
-  --bs-btn-hover-border-color: #d9a8a3;
+  --bs-btn-hover-bg: color-mix(in srgb, var(--color-2) 22%, var(--color-6));
+  --bs-btn-hover-border-color: var(--color-2);
 }
 .rrhh-table-frame .rrhh-empty { text-align: center; padding: 2rem !important; color: var(--rrhh-texto-legible); }
 .rrhh-list-meta { font-size: .8rem; color: var(--cafe-medio); margin: .8rem 0; }
 .rrhh-status { display: inline-block; padding: .25rem .65rem; border-radius: 20px; font-size: .78rem; font-weight: 600; }
 .rrhh-status.active { background: #e9f1e9; color: var(--rrhh-verde); }
-.rrhh-status.inactive { background: #eee; color: #555; }
+.rrhh-status.inactive { background: var(--color-1); color: var(--color-5); }
 .rrhh-total { display: flex; flex-direction: column; text-align: right; }
 .rrhh-total strong { font-size: 1.6rem; color: var(--cafe-oscuro); font-variant-numeric: tabular-nums; }
 .rrhh-total small { color: var(--cafe-medio); }
@@ -251,4 +257,95 @@
 .rrhh-employee-record .rrhh-record dd { font-variant-numeric: tabular-nums; }
 .rrhh-record-footer { justify-content: space-between; gap: .75rem; }
 .rrhh-record-footer-main { display: flex; gap: .5rem; flex-wrap: wrap; margin-left: auto; }
-.rrhh-record-deactivate { --bs-btn-color: var(--rrhh-rojo); --bs-btn-border-color: #d9a8a3; --bs-btn-hover-bg: #fae8e6; --bs-btn-hover-color: var(--rrhh-rojo); --bs-btn-hover-border-color: #d9a8a3; }
+.rrhh-record-deactivate { --bs-btn-color: var(--rrhh-rojo); --bs-btn-border-color: var(--color-2); --bs-btn-hover-bg: color-mix(in srgb, var(--color-2) 22%, var(--color-6)); --bs-btn-hover-color: var(--rrhh-rojo); --bs-btn-hover-border-color: var(--color-2); }
+
+/* Acentos oficiales: contraste de lectura con carbón, no blanco sobre coral. */
+:is(.rrhh-page, .rrhh-modal) .btn-primary {
+  --bs-btn-hover-bg: var(--color-3); --bs-btn-hover-border-color: var(--color-3);
+  --bs-btn-hover-color: var(--color-5); --bs-btn-active-bg: var(--color-2);
+  --bs-btn-active-border-color: var(--color-2); --bs-btn-active-color: var(--color-5);
+}
+:is(.rrhh-page, .rrhh-modal) .btn-outline-secondary { --bs-btn-hover-border-color: var(--color-4); }
+:is(.rrhh-page, .rrhh-modal) :is(.form-control,.form-select):focus { border-color: var(--color-4); box-shadow: 0 0 0 .18rem rgba(168,109,45,.22); }
+:is(.rrhh-page, .rrhh-modal) .alert-warning { --bs-alert-color: var(--color-5); --bs-alert-bg: color-mix(in srgb, var(--color-4) 12%, var(--color-1)); --bs-alert-border-color: var(--borde); border-left: 3px solid var(--color-4); }
+.rrhh-nav .nav-link.active { border-bottom-color:var(--color-4); }
+.rrhh-record-link { text-decoration-color:var(--color-4); }
+.rrhh-sort span { color:var(--color-5); }
+
+
+/* Escala tipográfica administrativa de Orígenes SV (Caja y RRHH).
+   Solo pantalla: conservar las dimensiones originales de los documentos impresos. */
+@media screen {
+  :is(.rrhh-page, .rrhh-modal) {
+    --admin-font-body: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --admin-font-heading: Georgia, serif;
+    --admin-title: clamp(1.75rem, 3vw, 2.375rem);
+    --admin-section: 1.625rem;
+    --admin-modal-title: 1.375rem;
+    --admin-body: 1rem;
+    --admin-control: .9375rem;
+    --admin-table: .875rem;
+    --admin-small: .8125rem;
+    --admin-eyebrow: .6875rem;
+    font-family: var(--admin-font-body);
+    font-size: var(--admin-body);
+    line-height: 1.5;
+  }
+  .rrhh-page h2 {
+    font-family: var(--admin-font-heading);
+    font-size: var(--admin-title);
+    font-weight: 500;
+    line-height: 1.2;
+  }
+  :is(.rrhh-page, .rrhh-modal) h4:not(.caja-ticket *, .boleta-printable *) {
+    font-family: var(--admin-font-heading);
+    font-size: var(--admin-section);
+    font-weight: 500;
+    line-height: 1.25;
+  }
+  :is(.rrhh-page, .rrhh-modal) h5:not(.caja-ticket *, .boleta-printable *),
+  .rrhh-modal .modal-title {
+    font-family: var(--admin-font-heading);
+    font-size: var(--admin-modal-title);
+    font-weight: 500;
+    line-height: 1.3;
+  }
+  :is(.rrhh-page, .rrhh-modal) :is(.btn, .form-control, .form-select) {
+    font-family: var(--admin-font-body);
+    font-size: var(--admin-control);
+    line-height: 1.5;
+  }
+  :is(.rrhh-page, .rrhh-modal) :is(.btn-sm, .form-control-sm, .form-select-sm) {
+    font-size: var(--admin-table);
+  }
+  :is(.rrhh-page, .rrhh-modal) :is(label, .form-label) {
+    font-size: var(--admin-small);
+    font-weight: 600;
+  }
+  :is(.rrhh-page, .rrhh-modal) .table:not(.caja-ticket *, .boleta-printable *) {
+    font-size: var(--admin-table);
+    line-height: 1.5;
+  }
+  :is(.rrhh-page, .rrhh-modal) .table:not(.caja-ticket *, .boleta-printable *) :is(th, td) {
+    padding: .75rem .75rem;
+  }
+  :is(.rrhh-page, .rrhh-modal) .table:not(.caja-ticket *, .boleta-printable *) thead th {
+    font-size: var(--admin-small);
+    font-weight: 600;
+  }
+  :is(.rrhh-page, .rrhh-modal) :is(.badge, .small, small):not(.caja-ticket *, .boleta-printable *) {
+    font-size: var(--admin-small);
+  }
+  .rrhh-eyebrow { font-size: var(--admin-eyebrow); font-weight: 600; }
+  .rrhh-page > h2 { font-size: var(--admin-title); }
+  .rrhh-nav .nav-link { font-size: var(--admin-body); line-height: 1.5; }
+  .rrhh-page > p { font-size: var(--admin-control); }
+  .rrhh-page > .alert, .rrhh-table-bar, .rrhh-table-footer, .rrhh-list-meta, .rrhh-status { font-size: var(--admin-small); }
+  .rrhh-table-bar strong { font-size: var(--admin-control); }
+  .rrhh-table-frame .rrhh-data-table { font-size: var(--admin-table); }
+  .rrhh-table-frame .rrhh-data-table :is(th, td) { padding: .75rem .75rem; }
+  .rrhh-table-frame .rrhh-data-table thead th { font-size: var(--admin-small); font-weight: 600; }
+  .rrhh-table-frame .rrhh-action { font-size: var(--admin-table); }
+  .rrhh-employee-record .rrhh-record-section { font-size: var(--admin-modal-title); }
+}
+
