@@ -290,3 +290,33 @@ Las pruebas automatizadas respaldan las validaciones, transformaciones de datos,
 Las 60 pruebas relacionadas con compras y las 109 pruebas generales del frontend finalizaron sin errores.
 
 Estos resultados no representan una cobertura completa del código ni sustituyen las pruebas de integración con el backend real y SQL Server.
+
+## 10. Control de calidad B21
+
+La ejecución final de B21 conservó las 109 pruebas anteriores y añadió doce. La compilación de producción finalizó correctamente. El resultado fue **121 aprobadas y 0 fallidas**.
+
+| Gravedad | Hallazgo | Corrección y comprobación |
+| --- | --- | --- |
+| Alta | Una lectura fallida de proveedores podía sustituir el catálogo por los datos iniciales y permitir una escritura sobre el registro original. | Se leen los datos antes de operar. Solo se usan datos iniciales cuando no hay un registro previo. Se rechazan datos ilegibles e identificadores repetidos. Las pruebas comprueban que una lectura o edición fallida conserva los datos anteriores. |
+| Alta | El servicio simulado podía aceptar compras mal formadas al invocarse sin pasar por el formulario. | Se validan proveedor, número, fechas, condición, documento, categoría, detalles, identificadores, cantidades y costos. Se probaron proveedores inexistentes e inactivos, insumos inexistentes y repetidos, facturas en blanco, cantidades decimales o fuera del rango seguro, valores no finitos y ausencia de escritura ante errores. |
+| Media | La protección visual del botón dependía de que React alcanzara a renderizar el estado de guardado. | Una referencia bloquea el envío de forma inmediata. Se comprobó un doble envío de formulario en Chrome y dos llamadas concurrentes a la compra simulada. El historial y el inventario recibieron una sola entrada. |
+| Media | El formulario y el servicio redondeaban importes por separado. | Ambos calculan en centavos, aplican IVA del 13 % al subtotal y redondean el impuesto una vez. Contado se mantiene pagado y crédito conserva el total como saldo pendiente. La prueba de importes pequeños comprueba subtotal de $0.38, IVA de $0.05 y total de $0.43. |
+| Media | La paginación podía repetir compras o cambiar el número de páginas durante el recorrido. También podían llegar importes no numéricos. | Se comprueba la coherencia de las páginas y se rechazan identificadores repetidos e importes inválidos. Las simulaciones HTTP cubren 400, 401, 403, 404, 409, 500, 503, JSON inválido y fallo de conexión. |
+| Media | Al cambiar de pestaña dentro de Compras se podía perder una factura modificada. | Nueva compra compara los datos actuales con los valores iniciales. El diálogo permite seguir editando o descartar los cambios. Se agregaron dos pruebas para detectar valores cambiados, cambios revertidos y modificaciones de partidas. |
+
+### Resultados en Chrome
+
+Se usó un perfil temporal en modo demostración. Se comprobó el rechazo de campos obligatorios y de un correo duplicado con mayúsculas, el alta de un proveedor, su edición a inactivo y su exclusión del selector de compras. El formulario de factura mostró errores al enviarse incompleto.
+
+Se simuló un fallo de escritura de inventario. La factura conservó los campos y el almacenamiento no recibió una escritura parcial. Al restablecer el almacenamiento se registró una compra al contado de $11.30 y otra al crédito de $33.90. El café pasó de 180 a 190 y luego a 205 g. Después de recargar quedaron las dos facturas en el historial y los 205 g en inventario. De las dos compras, solo la de crédito apareció en Cuentas por pagar.
+
+Se confirmó que una factura intacta o devuelta a sus valores iniciales permite cambiar de pestaña directamente. Con cambios pendientes, el diálogo se abrió al activar otra pestaña con el teclado. Seguir editando y Escape conservaron el número de factura. Descartar abrió la pestaña solicitada y dejó vacío el formulario al volver. Después del fallo de escritura los datos siguieron protegidos. Tras un registro exitoso se pudo cambiar de pestaña sin aviso.
+
+La prueba automatizada de migración verificó la lectura de `origenes-compras-v1` cuando el estado conjunto anterior no incluía compras. El inventario simulado guarda historial, existencias y movimiento mediante una escritura conjunta. Esta comprobación cubre el fallo de escritura dentro de una sesión. Dos pestañas independientes aún pueden competir sobre el mismo estado compartido.
+
+### Límites y decisiones pendientes
+
+- B23 debe comprobar las restricciones del servidor, la unicidad transaccional, el momento de confirmación del inventario y el comportamiento si un POST fue aplicado pero su respuesta se perdió. También debe confirmar la precisión de `unitCost` cuando el costo por paquete dividido entre las unidades produce un decimal periódico.
+- El almacenamiento conjunto de inventario es compartido. La recuperación de estructuras dañadas y la coordinación de escrituras entre pestañas requieren revisión con el responsable de Inventario.
+- La confirmación protege los cambios al navegar entre las pestañas internas de Compras. El formulario permanece en memoria. Recargar o salir del módulo queda fuera del alcance de esta protección.
+- El cliente envía el JWT como Bearer y guarda la sesión en `sessionStorage`. Las pruebas de autenticación se ejecutaron con respuestas simuladas. La autorización por roles, expiración y revocación corresponden al servidor. Compras muestra los textos con React y no inserta HTML recibido de la API. La revisión de accesibilidad cubrió etiquetas y mensajes visibles, sin prueba de lector de pantalla.
