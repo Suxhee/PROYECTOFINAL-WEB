@@ -1,9 +1,9 @@
-import jwt from 'jsonwebtoken';
+const jwt = require('jsonwebtoken');
 
-export function auth(req, res, next){
+function auth(req, res, next){
   const authorization = req.headers.authorization || "";
 
-  if (!authorization.startsWith("Bearer")) {
+  if (!authorization.startsWith("Bearer ")) {
     return res.status(401).json({ error: "Token requerido" });
   }
 
@@ -13,7 +13,7 @@ export function auth(req, res, next){
     req.user = jwt.verify(token, process.env.JWT_SECRET,
       {
         algorithms: ["HS256"],
-        isuuer: "order-system-api",
+        issuer: "order-system-api",
         audience: "order-system-web"
       });
 
@@ -25,3 +25,5 @@ export function auth(req, res, next){
     });
   }
 }
+
+module.exports = { auth };

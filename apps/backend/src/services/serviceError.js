@@ -8,7 +8,7 @@ const PUBLIC_MESSAGES = {
 
 const GENERIC_SERVER_MESSAGE = 'Ocurrió un error del servidor. Intenta más tarde.';
 
-export function createServiceError(internalMessage, statusCode = 500, code = 'SERVICE_ERROR') {
+function createServiceError(internalMessage, statusCode = 500, code = 'SERVICE_ERROR') {
   const validStatusCode = Number.isInteger(statusCode) && statusCode >= 400 && statusCode <= 599
     ? statusCode
     : 500;
@@ -22,3 +22,5 @@ export function createServiceError(internalMessage, statusCode = 500, code = 'SE
   error.internalMessage = internalMessage;
   return error;
 }
+
+module.exports = { createServiceError };

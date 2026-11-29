@@ -1,13 +1,13 @@
 const { Op } = require('sequelize');
-const { sequelize, Employee, Payroll, PayrollDetail } = require('../models'); //*S* 
-const servicioPlanilla = require('../services/payroll.service'); //*D*
-const { round2 } = require('../utils/taxCalculations'); //*D*
+const { sequelize, Employee, Payroll, PayrollDetail } = require('../models/index.model');
+const servicioPlanilla = require('../services/payroll.service'); 
+const { round2 } = require('../utils/taxCalculations'); 
 
 const DUI_REGEX = /^\d{8}-\d$/; // Formato del DUI salvadoreño: 8 digitos, guion y 1 digito.
 const esFecha = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(new Date(`${s}T00:00:00`).getTime()); // Revisa que un texto sea una fecha valida con formato AAAA-MM-DD.
 
 const incluirDetalle = [ // Al traer una planilla, incluye el detalle de cada empleado.
-  { model: PayrollDetail, as: 'details', include: [{ model: Employee, as: 'employee' }] }, // TODO-SOFIA: alias 'details' y 'employee'
+  { model: PayrollDetail, as: 'details', include: [{ model: Employee, as: 'employee' }] }, 
 ];
 
 //==============================================

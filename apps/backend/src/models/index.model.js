@@ -11,7 +11,7 @@ const sequelize = new Sequelize(
     dialectOptions: {
       options: {
         encrypt: process.env.DB_ENCRYPT !== 'false',
-        trustServerCertificate: process.env.DB_TRUST_CERT === 'true',
+        trustServerCertificate: process.env.DB_TRUST_SERVER_CERTIFICATE === 'true',
         requestTimeout: 30000,
       },
     },
@@ -30,7 +30,7 @@ const definiciones = [
   require('./product.model'),    // Producto
   require('./recipe.model'),     // Receta, DetalleReceta
   require('./inventory.model'),  // Insumo, SucursalInsumo, Merma, Movimiento
-  require('./sale.model'),       // Pedido, DetallePedido, FacturaPedido, Caja, TurnoCaja, PagoCaja, CuadreParcial
+  require('./sales.model'),      // Pedido, DetallePedido, FacturaPedido, Caja, TurnoCaja, PagoCaja, CuadreParcial
   require('./purchase.model'),   // Proveedor, CompraInventario, DetalleCompra, FacturaCompra, PagoProveedor
   require('./employee.model'),   // CargoEmpleado, Empleado, AsignacionSucursal y nomina
 ];

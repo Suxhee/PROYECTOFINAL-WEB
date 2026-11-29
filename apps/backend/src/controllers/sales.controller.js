@@ -1,6 +1,6 @@
 
 const { Op } = require('sequelize');
-const { Sale, SaleItem, Product, CashRegisterSession, User } = require('../models');
+const { Sale, SaleItem, Product, CashRegisterSession, User } = require('../models/index.model');
 const servicioVentas = require('../services/sales.service');
 const { round2 } = require('../utils/taxCalculations');
 

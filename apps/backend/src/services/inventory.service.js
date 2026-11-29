@@ -1,4 +1,4 @@
-import { createServiceError } from './serviceError.js';
+const { createServiceError } = require('./serviceError');
 
 const VALID_MOVEMENT_TYPES = new Set(['IN', 'OUT', 'SET']);
 const QUANTITY_PRECISION = 1000;
@@ -58,7 +58,7 @@ function validateAlertRepository(repository) {
   }
 }
 
-export async function adjustInventory(adjustment = {}, repository) {
+async function adjustInventory(adjustment = {}, repository) {
   validateRepository(repository);
 
   const branchId = positiveInteger(adjustment.branchId, 'branchId');
@@ -135,7 +135,7 @@ export async function adjustInventory(adjustment = {}, repository) {
   });
 }
 
-export async function listLowStockAlerts(filters = {}, repository) {
+async function listLowStockAlerts(filters = {}, repository) {
   validateAlertRepository(repository);
 
   const branchId = filters.branchId == null
@@ -171,3 +171,5 @@ export async function listLowStockAlerts(filters = {}, repository) {
     }];
   });
 }
+
+module.exports = { adjustInventory, listLowStockAlerts };

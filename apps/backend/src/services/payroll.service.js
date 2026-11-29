@@ -1,12 +1,12 @@
-import {
+const {
   AFP_EMPLEADO,
   AFP_MAXIMO_QUINCENAL,
   CURRENCY,
   HACIENDA_QUINCENAL,
   ISSS_EMPLEADO,
   ISSS_MAXIMO_QUINCENAL,
-} from '../utils/constants.js';
-import { createServiceError } from './serviceError.js';
+} = require('../utils/constants');
+const { createServiceError } = require('./serviceError');
 
 function fail(message, statusCode = 400, code = 'INVALID_PAYROLL_PERIOD') {
   throw createServiceError(message, statusCode, code);
@@ -82,7 +82,7 @@ function nonNegativeAmount(value, label) {
   return money(amount);
 }
 
-export async function calculatePayroll(period = {}, repository) {
+async function calculatePayroll(period = {}, repository) {
   validateRepository(repository);
 
   const year = parsePositiveInteger(period.year, 'year');
@@ -169,3 +169,5 @@ export async function calculatePayroll(period = {}, repository) {
     warning: 'Verifica las tasas, topes y base de cálculo con asesoría contable antes de procesar pagos.',
   };
 }
+
+module.exports = { calculatePayroll };

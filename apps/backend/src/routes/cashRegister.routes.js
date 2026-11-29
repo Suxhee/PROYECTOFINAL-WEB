@@ -1,6 +1,7 @@
 const router = require('express').Router();// Router agrupa las rutas de este recurso
 const controlador = require('../controllers/cashRegister.controller');// Funciones que atienden cada ruta.
-const { authenticate, authorize } = require('../middlewares/auth.middleware'); // authenticate: exige token valido. authorize: exige que el rol sea uno de los indicados.
+const { auth: authenticate } = require('../middlewares/auth');
+const { roles: authorize } = require('../middlewares/roles');
 
 router.use(authenticate);// Todas las rutas requieren haber iniciado sesion.
 

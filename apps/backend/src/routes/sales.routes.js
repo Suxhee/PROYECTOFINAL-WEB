@@ -1,6 +1,7 @@
 const router = require('express').Router(); 
 const controlador = require('../controllers/sales.controller');
-const {authenticate, authorize} = require('../middlewares/auth.middleware');
+const { auth: authenticate } = require('../middlewares/auth');
+const { roles: authorize } = require('../middlewares/roles');
 
 router.use(authenticate); //Se requiere haber iniciado sesion
 

@@ -1,5 +1,5 @@
 const { Op } = require('sequelize');
-const { sequelize, Product, Recipe, RecipeItem, InventoryItem } = require('../models'); 
+const { sequelize, Product, Recipe, RecipeItem, InventoryItem } = require('../models/index.model');
 const { round2 } = require('../utils/taxCalculations'); 
 
 const TIPOS_PRODUCTO = ['elaborado', 'reventa']; // elaborado=lleva receta / reventa=se vende tal cual

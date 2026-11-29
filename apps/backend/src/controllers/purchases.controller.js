@@ -1,7 +1,7 @@
 const { Op } = require('sequelize');
-const { sequelize, Supplier, Purchase, PurchaseItem, InventoryItem } = require('../models'); //*S*
-const servicioInventario = require('../services/inventory.service'); //*D*
-const { calculateIVA, round2 } = require('../utils/taxCalculations'); //*D*
+const { sequelize, Supplier, Purchase, PurchaseItem, InventoryItem } = require('../models/index.model');
+const servicioInventario = require('../services/inventory.service'); 
+const { calculateIVA, round2 } = require('../utils/taxCalculations'); 
 
 // Valores permitidos para validar lo que manda el frontend.
 const TIPOS_DOCUMENTO = ['factura', 'ccf'];

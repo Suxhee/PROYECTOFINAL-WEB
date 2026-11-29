@@ -1,8 +1,8 @@
 // Registro de ventas
 //Logica del negocio en si
-import { CURRENCY } from '../utils/constants.js';
-import { calculateTotals } from '../utils/taxCalculations.js';
-import { createServiceError } from './serviceError.js';
+const { CURRENCY } = require('../utils/constants');
+const { calculateTotals } = require('../utils/taxCalculations');
+const { createServiceError } = require('./serviceError');
 
 const MAX_LINE_QUANTITY = 1000;
 const MIN_PUBLIC_MENU_SIZE = 12;
@@ -82,7 +82,7 @@ function validateMenuRepository(repository) {
  //En productos empaquetados, el repositorio también devuelve inventoryId,
  //que identifica su existencia por sucursal.
 
-export async function getPublicMenu(filters = {}, repository) {
+async function getPublicMenu(filters = {}, repository) {
   validateMenuRepository(repository);
 
   const branchId = positiveInteger(filters.branchId, 'branchId');
@@ -129,7 +129,7 @@ export async function getPublicMenu(filters = {}, repository) {
   return menuProducts;
 }
 
-export async function registerSale(saleData = {}, repository) {
+async function registerSale(saleData = {}, repository) {
   validateRepository(repository);
 
   const branchId = positiveInteger(saleData.branchId, 'branchId');
@@ -289,3 +289,5 @@ export async function registerSale(saleData = {}, repository) {
     };
   });
 }
+
+module.exports = { getPublicMenu, registerSale };

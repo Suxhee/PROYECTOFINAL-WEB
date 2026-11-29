@@ -1,6 +1,6 @@
 const { Op } = require('sequelize');
-const { InventoryItem, InventoryMovement, User } = require('../models'); //*S* 
-const servicioInventario = require('../services/inventory.service'); //*D* 
+const { InventoryItem, InventoryMovement, User } = require('../models/index.model');
+const servicioInventario = require('../services/inventory.service'); 
 
 const TIPOS_AJUSTE = ['entrada', 'salida', 'merma', 'conteo'];// Tipos de ajuste de stock permitidos.
 

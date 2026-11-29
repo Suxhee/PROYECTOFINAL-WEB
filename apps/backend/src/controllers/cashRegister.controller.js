@@ -1,6 +1,6 @@
 const { Op } = require('sequelize'); 
-const { CashRegisterSession, Sale, User } = require('../models'); // //*S*
-const { round2 } = require('../utils/taxCalculations'); //*D*
+const { CashRegisterSession, Sale, User } = require('../models/index.model');
+const { round2 } = require('../utils/taxCalculations'); 
 
 const METODOS = ['efectivo', 'tarjeta', 'bitcoin', 'chivo']; //formas de pago
 const ROLES_GERENCIA = ['admin', 'gerente']; //roles que pueden ver y cerrar cajas de otros usuarios *D*

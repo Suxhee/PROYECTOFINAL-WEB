@@ -1,6 +1,6 @@
 const env = require('./src/config/env');  //validaciones de variables de entorno *D*
 const app = require('./src/app'); //configuracion de express
-const { sequelize } = require('./src/models');//conexion a la base de datos *S*
+const { sequelize } = require('./src/models/index.model');//conexion a la base de datos *S*
 
 const PORT = env.PORT || 3000;
 
@@ -10,9 +10,6 @@ const iniciar = async () => {
   try {
     await sequelize.authenticate(); //prueba la conexion
     console.log('✔ Se ha conectado a la base de datos exitosamente');
-
-    await sequelize.sync(); //crea tablas que falten
-    console.log('✔ Los modelos se han sincronizado');
 
     const servidor = app.listen(PORT, () => { //se abre el servidor
       console.log(`✔ API Origenes SV en http://localhost:${PORT}`);

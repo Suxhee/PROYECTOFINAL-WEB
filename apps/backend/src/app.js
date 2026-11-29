@@ -4,7 +4,7 @@ const helmet = require('helmet');// agrega cabeceras de seguridad HTTP.
 const morgan = require('morgan');//muestra en consola cada peticion que lleg.
 
 const env = require('./config/env'); 
-const manejadorErrores = require('./middlewares/errorHandler.middleware');
+const { errorHandler: manejadorErrores } = require('./middlewares/errorHandler');
 
 
 //-------Rutas de cada modulo.-------
