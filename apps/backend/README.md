@@ -1,17 +1,102 @@
 # Backend Orígenes SV — integración con SQL Server
 
-API REST de Orígenes SV, construida con Node.js, Express y Sequelize para SQL Server.
+API REST construida con Node.js, Express y Sequelize para SQL Server. El backend forma parte de los workspaces npm configurados en la raíz del monorepo.
 
-## Inicio local
+## Requisitos
 
-1. Instalar Node.js 22.16 o posterior compatible. En `apps/backend`: `npm ci`.
-2. Copiar `.env.example` a `.env` y completar los datos reales de la instancia SQL Server. No subir `.env` a Git. Para una instancia con nombre, usar su host y puerto TCP real (habilitar TCP/IP según administración de SQL Server). No asumir que el puerto es 1433.
-3. Preparar SQL Server según [la guía de base de datos](../../database/README.md). Para una instalación nueva, ejecutar 01, 02, 05, 03, 04, 06 y 07 en ese orden. Las tablas, procedimientos y permisos de Caja y RRHH ya están incorporados. Si la base existente recibió las migraciones anteriores, no repetirlas; si no, recuperar las migraciones históricas y revisar el esquema antes de actualizar. No ejecutar los scripts de instalación sobre una base existente. No hay sincronización automática de Sequelize.
-4. Usar una cuenta SQL de servicio asociada a `rol_aplicacion`, según `database/07_security.sql`. No usar una cuenta administradora en producción. La API comprueba roles y sucursal; los procedimientos aplican sus propias validaciones. No se otorga lectura de `password_hash` a `rol_aplicacion`.
-5. La base debe tener sucursales, empleados, asignaciones, cajas y usuarios reales de prueba. Si no existe ninguna cuenta, crear el primer ADMIN mediante `node scripts/create-first-admin.js` desde `apps/backend`, configurando temporalmente en el entorno `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_BRANCH_ID`, `ADMIN_EMPLOYEE_ID`. No se crean datos ni credenciales ficticias automáticamente. El empleado y la sucursal deben existir y cumplir las restricciones del procedimiento.
-6. Generar JWT_SECRET aleatorio (mínimo 32 caracteres) con `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`. Guardarlo solo en `.env`. `DB_TRUST_SERVER_CERTIFICATE=true` es solo para una instancia local de desarrollo con certificado autofirmado; usar certificado válido y false en producción.
-7. `npm run dev` desde `apps/backend`. Comprobar `GET http://127.0.0.1:3000/api/health`.
-8. En otra terminal desde la raíz, ejecutar `cd apps/frontend` y `npm install`. Crear `.env` a partir de `.env.example` solo si no existe y configurar `VITE_API_URL=/api` y `VITE_USE_MOCK=false`. Ejecutar `npm run dev`. El proxy de Vite conecta `/api` con el backend. No hay `package.json` en la raíz; ejecutar cada aplicación desde su carpeta.
+- Node.js 22.16 o posterior compatible (recomendado); los workspaces declaran un mínimo de 20.19.0.
+- npm y una instancia accesible de SQL Server (local o en Docker).
+- Base de datos creada, datos iniciales y una cuenta SQL con los permisos necesarios.
+
+## Instalación
+
+Desde la raíz del repositorio:
+
+```sh
+npm install
+```
+
+Preparar SQL Server según la [guía de base de datos](../../database/README.md). Para una instalación nueva, ejecutar los scripts 01, 02, 05, 03, 04, 06 y 07 en ese orden. Las correcciones de Caja y RRHH y sus permisos están incorporados. No ejecutar estos scripts sobre una base existente. Si la base ya recibió las migraciones anteriores, no repetirlas; de lo contrario, respaldar y revisar el esquema antes de aplicar las migraciones históricas. Sequelize no crea ni altera las tablas automáticamente.
+
+## Variables de entorno
+
+Crear `apps/backend/.env` a partir de `.env.example` si aún no existe, sin sobrescribir una configuración local existente. Ajustar los valores a la instancia:
+
+```dotenv
+NODE_ENV=development
+PORT=3000
+CORS_ORIGIN=http://127.0.0.1:5173
+DB_HOST=127.0.0.1
+DB_PORT=1434
+DB_NAME=OrigenesSV
+DB_USER=
+DB_PASSWORD=
+DB_ENCRYPT=true
+DB_TRUST_SERVER_CERTIFICATE=true
+JWT_SECRET=
+JWT_SESSION_MINUTES=480
+```
+
+- Completar `DB_NAME` con el nombre real de la base (por ejemplo, `OrigenesSV_Dev` si se instaló con ese nombre).
+- `DB_PORT` es el puerto TCP publicado en el host. En Docker, el mapeo `1434:1433` corresponde al puerto 1434 del host y al 1433 del contenedor. Para una instancia con nombre, comprobar el puerto TCP real.
+- Usar una cuenta de servicio asociada a `rol_aplicacion`, según `database/07_security.sql`, en vez de una cuenta administradora en producción. La API valida roles y sucursal; los procedimientos aplican sus propias restricciones. No se concede lectura directa de `password_hash` a ese rol.
+- `DB_TRUST_SERVER_CERTIFICATE=true` se reserva para desarrollo local con certificado autofirmado. En producción usar un certificado válido y mantener su verificación (`false`).
+- `JWT_SESSION_MINUTES` define la duración de la sesión en minutos (480 equivale a ocho horas). Generar un secreto aleatorio de al menos 32 caracteres con:
+
+```sh
+node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"
+```
+
+Guardar el resultado únicamente en `JWT_SECRET` dentro de `.env`. Nunca publicar los archivos `.env` ni compartir sus secretos.
+
+En Windows se puede editar desde la raíz con `notepad apps\\backend\\.env`; en Linux, con `nano apps/backend/.env`.
+
+En `apps/frontend/.env` (crear a partir de su `.env.example` si no existe), configurar:
+
+```dotenv
+VITE_API_URL=/api
+VITE_USE_MOCK=false
+```
+
+Con `false` el frontend utiliza el backend real; con `true`, el modo de demostración.
+
+## Datos iniciales y primer administrador
+
+La base necesita sucursales, empleados, asignaciones, cajas y usuarios. Si aún no existe ninguna cuenta, desde `apps/backend` configurar temporalmente las variables de entorno `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_BRANCH_ID` y `ADMIN_EMPLOYEE_ID`, y ejecutar:
+
+```sh
+node scripts/create-first-admin.js
+```
+
+El empleado y la sucursal deben existir y cumplir las restricciones del procedimiento. No se crean datos ni credenciales ficticias automáticamente.
+
+## Ejecutar frontend y backend
+
+Iniciar SQL Server (por ejemplo, mediante Docker Compose si se usa esa configuración). Desde la raíz:
+
+```sh
+npm run dev
+```
+
+El comando inicia ambas aplicaciones. Con los puertos predeterminados:
+
+- Frontend: http://127.0.0.1:5173
+- API: http://127.0.0.1:3000/api
+- Comprobación de salud: http://127.0.0.1:3000/api/health
+
+El proxy de Vite comunica `/api` con el backend. Presionar `Ctrl+C` para detener los servidores. El lanzador de la raíz permite configurar `BACKEND_PORT` y `FRONTEND_PORT`; mantener el origen CORS y el proxy coherentes si se cambian.
+
+### Ejecutar únicamente el backend
+
+Desde la raíz:
+
+```sh
+npm run dev:backend
+```
+
+También se puede ejecutar `npm run dev` desde `apps/backend`; en ese caso se utiliza `PORT` del `.env` o el valor predeterminado 3000. Para ejecutar solo el frontend desde la raíz, usar `npm run dev:frontend`.
+
+El backend comprueba la conexión a SQL Server antes de arrancar. La base especificada en `DB_NAME` debe existir.
 
 ## Alcance y pendientes
 

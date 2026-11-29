@@ -1,17 +1,35 @@
 
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500&display=swap');
+
 /* colores principales del pos */
 
+.pos-page,
+.pos-payment-modal,
+.pos-receipt-modal,
+.pos-stock-alert {
+  --font-heading: 'Fraunces', serif;
+  --font-body: 'DM Sans', sans-serif;
+
+  --color-1: #F6EEE3;
+  --color-2: #E39184;
+  --color-3: #D07E57;
+  --color-4: #A86D2D;
+  --color-5: #302B28;
+  --color-6: #FFFFFF;
+}
+
 .pos-page {
-  --cafe-oscuro: #433027;
-  --cafe-medio: #795640;
-  --beige: #dcc8b4;
-  --crema: #f7f4ef;
-  --blanco: #ffffff;
-  --borde: #e5dbd0;
-  --texto-secundario: #897564;
+  --cafe-oscuro: var(--color-5);
+  --cafe-medio: var(--color-4);
+  --beige: var(--color-2);
+  --crema: var(--color-1);
+  --blanco: var(--color-6);
+  --borde: #e5d9ce;
+  --texto-secundario: #716761;
 
   background: var(--crema);
   color: var(--cafe-oscuro);
+  font-family: var(--font-body);
   padding: 26px;
   border-radius: 12px;
   min-height: calc(100vh - 120px);
@@ -23,46 +41,69 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 20px;
+  gap: 24px;
+  background: #F6EEE3;
+  border-radius: 10px;
+  padding: 24px;
   margin-bottom: 32px;
 }
 
 .pos-eyebrow {
+  display: inline-block;
+  background: #FFFFFF;
+  color: #302B28;
+  font-family: 'DM Sans', sans-serif;
   font-size: 10px;
-  letter-spacing: 2px;
-  font-weight: 600;
-  color: var(--cafe-medio);
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  padding: 8px 14px;
+  border-radius: 999px;
+  margin-bottom: 12px;
 }
 
 .pos-header h1 {
-  font-family: Georgia, serif;
-  font-size: 38px;
-  font-weight: 500;
-  margin: 8px 0;
+  font-family: 'Fraunces', serif;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #1F1A17;
+  margin: 0 0 8px 0;
 }
 
 .pos-header p {
+  font-family: 'DM Sans', sans-serif;
   font-size: 14px;
-  color: var(--texto-secundario);
+  color: #716761;
   margin: 0;
 }
 
 /* nombre y frase del restaurante */
 
 .pos-brand {
-  text-align: right;
+  border-left: 1px solid #E5D9CE;
+  padding-left: 24px;
+  min-width: 240px;
+  text-align: left;
 }
 
 .pos-brand span {
   display: block;
-  font-family: Georgia, serif;
-  font-size: 35px;
-  letter-spacing: -1px;
+  font-family: 'Fraunces', serif;
+  font-size: 32px;
+  font-weight: 800;
+  color: #1F1A17;
+  line-height: 1;
 }
 
 .pos-brand small {
+  display: block;
+  margin-top: 8px;
+  font-family: 'Fraunces', serif;
   font-size: 11px;
-  color: var(--texto-secundario);
+  font-weight: 500;
+  font-style: italic;
+  color: #6F625A;
 }
 
 /* dividir el catalogo y el carrito */
@@ -89,8 +130,9 @@
 }
 
 .pos-catalog-title h2 {
-  font-family: Georgia, serif;
+  font-family: var(--font-heading);
   font-size: 27px;
+  font-weight: 600;
   margin: 0 0 5px;
 }
 
@@ -115,7 +157,7 @@
 }
 
 .pos-search-container:focus-within {
-  border-color: var(--cafe-medio);
+  border-color: var(--beige);
 }
 
 .pos-search-icon {
@@ -146,46 +188,46 @@
   background: transparent;
   border: none;
   color: var(--texto-secundario);
+  font-family: var(--font-body);
   font-size: 22px;
+  font-weight: 600;
   cursor: pointer;
 }
 
-/* categorias con linea inferior */
+/* categorias */
 
 .pos-categories {
   display: flex;
   flex-wrap: wrap;
-  gap: 18px;
-  border-bottom: 1px solid var(--borde);
+  gap: 8px;
   margin-bottom: 24px;
 }
 
 .pos-page .pos-category {
-  background: transparent;
+  background: var(--color-2);
   border: none;
-  border-bottom: 3px solid transparent;
-  border-radius: 0;
-  padding: 10px 3px;
-  color: var(--texto-secundario);
+  border-radius: 8px;
+  padding: 10px 16px;
+  color: var(--color-5);
+  font-family: var(--font-body);
   font-size: 13px;
   font-weight: 500;
   box-shadow: none;
 }
 
 .pos-page .pos-category:hover {
-  background: transparent;
+  background: var(--color-3);
   color: var(--cafe-oscuro);
 }
 
 .pos-page .pos-category.active {
-  background: transparent;
-  color: var(--cafe-oscuro);
-  border-bottom-color: var(--cafe-medio);
+  background: var(--color-5);
+  color: var(--color-6);
   font-weight: 600;
 }
 
 .pos-page .pos-category:focus-visible {
-  outline: 2px solid var(--cafe-medio);
+  outline: 2px solid var(--beige);
   outline-offset: 2px;
 }
 
@@ -219,7 +261,7 @@
 .pos-product-image {
   width: 100%;
   aspect-ratio: 1 / 1;
-  background: #eee5da;
+  background: var(--crema);
   border-radius: 8px;
   overflow: hidden;
   display: flex;
@@ -234,7 +276,7 @@
 }
 
 .pos-product-image span {
-  font-family: Georgia, serif;
+  font-family: var(--font-body);
   font-size: 14px;
   color: var(--texto-secundario);
 }
@@ -250,9 +292,11 @@
 .pos-product-category {
   color: var(--texto-secundario);
   font-size: 11px;
+  font-weight: 500;
 }
 
 .pos-product-name {
+  font-family: var(--font-body);
   font-size: 15px;
   font-weight: 600;
   line-height: 1.4;
@@ -273,6 +317,7 @@
 
 .pos-product-footer strong {
   font-size: 18px;
+  font-weight: 700;
   color: var(--cafe-oscuro);
 }
 
@@ -286,12 +331,15 @@
   font-size: 22px;
   border: none;
   border-radius: 8px;
-  background: var(--cafe-medio);
-  color: var(--blanco);
+  background: var(--beige);
+  color: var(--cafe-oscuro);
+  font-family: var(--font-body);
+  font-weight: 600;
 }
 
 .pos-page .pos-add-button:hover {
-  background: var(--cafe-oscuro);
+  background: var(--color-3);
+  color: var(--cafe-oscuro);
 }
 
 .pos-page .pos-add-button:disabled {
@@ -319,7 +367,7 @@
 .pos-ticket {
   position: sticky;
   top: 24px;
-  background: #fffefa;
+  background: var(--blanco);
   border: 1px solid var(--borde);
   border-radius: 12px;
   padding: 24px;
@@ -328,8 +376,9 @@
 }
 
 .pos-ticket h2 {
-  font-family: Georgia, serif;
+  font-family: var(--font-heading);
   font-size: 24px;
+  font-weight: 600;
   padding-bottom: 16px;
   margin-bottom: 18px;
   border-bottom: 1px dashed var(--beige);
@@ -351,8 +400,9 @@
 }
 
 .pos-empty h3 {
-  font-family: Georgia, serif;
+  font-family: var(--font-heading);
   font-size: 23px;
+  font-weight: 600;
 }
 
 .pos-empty p {
@@ -361,7 +411,10 @@
 }
 
 .pos-page .pos-reset-button {
-  background: var(--cafe-medio);
+  background: var(--beige);
+  color: var(--cafe-oscuro);
+  font-family: var(--font-body);
+  font-weight: 600;
   border: none;
   border-radius: 8px;
   font-size: 13px;
@@ -411,12 +464,13 @@
     position: static;
   }
 
-  .pos-brand {
-    display: none;
+  .pos-header {
+    flex-direction: column;
+    align-items: flex-start;
   }
 
-  .pos-header h1 {
-    font-size: 30px;
+  .pos-brand {
+    width: 100%;
   }
 
   .pos-categories {
@@ -448,7 +502,9 @@
 }
 
 .pos-page .pos-ticket-header h2 {
+  font-family: var(--font-heading);
   font-size: 23px;
+  font-weight: 600;
   margin: 0;
   padding: 0;
   border: none;
@@ -465,6 +521,7 @@
   padding: 0;
   background: transparent;
   color: var(--texto-secundario);
+  font-family: var(--font-body);
   border: 1px solid transparent;
   border-radius: 6px;
 }
@@ -505,6 +562,7 @@
 }
 
 .pos-cart-empty h3 {
+  font-family: var(--font-heading);
   font-size: 15px;
   font-weight: 600;
   margin-bottom: 6px;
@@ -539,6 +597,7 @@
   grid-row: 1;
   font-size: 14px;
   font-weight: 600;
+  font-family: var(--font-body);
   line-height: 1.4;
   margin: 0;
 }
@@ -550,7 +609,7 @@
   grid-row: 1;
   justify-self: end;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
@@ -573,12 +632,14 @@
   align-items: center;
   background: transparent;
   color: var(--cafe-oscuro);
+  font-family: var(--font-body);
   border: none;
   border-radius: 5px;
   width: 27px;
   height: 26px;
   padding: 0;
   font-size: 15px;
+  font-weight: 600;
   box-shadow: none;
 }
 
@@ -592,6 +653,7 @@
   text-align: center;
   font-size: 12px;
   font-weight: 600;
+  font-family: var(--font-body);
 }
 
 /* boton para eliminar el producto */
@@ -603,7 +665,9 @@
   background: transparent;
   border: none;
   color: var(--texto-secundario);
+  font-family: var(--font-body);
   font-size: 19px;
+  font-weight: 600;
   line-height: 1;
   padding: 4px 0 4px 8px;
   cursor: pointer;
@@ -647,6 +711,7 @@
 
 .pos-summary-total strong:last-child {
   font-size: 25px;
+  font-weight: 700;
 }
 
 /* boton de cobro */
@@ -663,15 +728,17 @@
   width: 100%;
   font-size: 14px;
   font-weight: 600;
+  font-family: var(--font-body);
 }
 
 .pos-page .pos-checkout-button:hover {
-  background: var(--cafe-medio);
+  background: var(--beige);
+  color: var(--cafe-oscuro);
 }
 
 .pos-page .pos-checkout-button:disabled {
-  background: var(--beige);
-  color: var(--cafe-oscuro);
+  background: #dddddd;
+  color: var(--texto-secundario);
   opacity: 0.65;
   cursor: not-allowed;
 }
@@ -696,21 +763,23 @@
 /* colores y tamaño del modal de pago */
 
 .pos-payment-modal {
-  --cafe-oscuro: #433027;
-  --cafe-medio: #795640;
-  --beige: #dcc8b4;
-  --crema: #f7f4ef;
-  --borde: #e5dbd0;
-  --texto-secundario: #897564;
+  --cafe-oscuro: var(--color-5);
+  --cafe-medio: var(--color-4);
+  --beige: var(--color-2);
+  --crema: var(--color-1);
+  --blanco: var(--color-6);
+  --borde: #e5d9ce;
+  --texto-secundario: #716761;
 
   max-width: 800px;
   color: var(--cafe-oscuro);
+  font-family: var(--font-body);
 }
 
 /* contenedor principal */
 
 .pos-payment-modal .modal-content {
-  background: #fffefa;
+  background: var(--blanco);
   border: 1px solid var(--borde);
   border-radius: 12px;
   overflow: hidden;
@@ -724,6 +793,7 @@
 }
 
 .pos-payment-modal .modal-title {
+  font-family: var(--font-heading);
   font-size: 20px;
   font-weight: 600;
 }
@@ -754,6 +824,7 @@
 }
 
 .pos-payment-modal label {
+  font-family: var(--font-body);
   font-size: 13px;
   font-weight: 600;
   margin-bottom: 7px;
@@ -767,18 +838,24 @@
 
 .pos-payment-modal .form-control,
 .pos-payment-modal .form-select {
-  background-color: #ffffff;
+  background-color: var(--blanco);
   border: 1px solid var(--borde);
   border-radius: 7px;
   color: var(--cafe-oscuro);
+  font-family: var(--font-body);
+  font-weight: 400;
   font-size: 13px;
   min-height: 40px;
 }
 
 .pos-payment-modal .form-control:focus,
 .pos-payment-modal .form-select:focus {
-  border-color: var(--cafe-medio);
-  box-shadow: 0 0 0 2px #dcc8b44d;
+  border-color: var(--beige);
+  box-shadow: 0 0 0 2px #e391844d;
+}
+
+.pos-payment-modal .form-control::placeholder {
+  color: var(--texto-secundario);
 }
 
 /* datos del credito fiscal */
@@ -811,11 +888,13 @@
   gap: 10px;
   width: 100%;
   padding: 10px 12px;
-  background: #ffffff;
+  background: var(--blanco);
   border: 1px solid var(--borde);
   color: var(--cafe-oscuro);
+  font-family: var(--font-body);
   border-radius: 7px;
   font-size: 13px;
+  font-weight: 600;
   text-align: left;
 }
 
@@ -826,8 +905,8 @@
 }
 
 .pos-payment-modal .pos-payment-method.seleccionado {
-  background: #f1e9de;
-  border-color: var(--cafe-medio);
+  background: #e3918440;
+  border-color: var(--beige);
   color: var(--cafe-oscuro);
   font-weight: 600;
 }
@@ -843,17 +922,19 @@
 }
 
 .pos-payment-method.seleccionado .pos-method-indicator {
-  border: 4px solid var(--cafe-medio);
-  background: #ffffff;
+  border: 4px solid var(--beige);
+  background: var(--blanco);
 }
 
 /* opcion para pagar el monto exacto */
 
 .pos-exact-amount {
-  background: transparent;
+  background: #89551f;
   border: none;
-  color: var(--cafe-medio);
+  color: var(--blanco);
+  font-family: var(--font-body);
   font-size: 12px;
+  font-weight: 600;
   padding: 7px 0 0;
   cursor: pointer;
   text-decoration: underline;
@@ -919,12 +1000,14 @@
 }
 
 .pos-payment-product-name {
+  font-family: var(--font-body);
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
 .pos-payment-product strong {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
@@ -951,6 +1034,7 @@
 
 .pos-payment-grand-total span {
   color: var(--texto-secundario);
+  font-family: var(--font-body);
   font-size: 13px;
 }
 
@@ -959,6 +1043,7 @@
   font-weight: 700;
   line-height: 1.3;
   font-variant-numeric: tabular-nums;
+  color: var(--cafe-oscuro);
 }
 
 /* cambio o monto faltante */
@@ -968,14 +1053,15 @@
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  background: #eae0d5;
+  background: #e391844d;
+  color: var(--cafe-oscuro);
   border-radius: 7px;
   padding: 12px;
   margin-top: 16px;
 }
 
 .pos-payment-change span {
-  color: var(--cafe-medio);
+  color: var(--cafe-oscuro);
   font-size: 12px;
 }
 
@@ -1015,34 +1101,38 @@
   padding: 10px 20px;
   font-size: 13px;
   font-weight: 600;
+  font-family: var(--font-body);
   border-radius: 7px;
 }
 
 .pos-payment-modal .btn-outline-secondary {
-  color: var(--cafe-medio);
-  border-color: var(--beige);
+  color: var(--cafe-oscuro);
+  border-color: var(--borde);
+  background: transparent;
 }
 
 .pos-payment-modal .btn-outline-secondary:hover {
-  background: var(--crema);
+  background: transparent;
   color: var(--cafe-oscuro);
-  border-color: var(--cafe-medio);
+  border-color: var(--beige);
 }
 
 .pos-payment-modal .pos-confirm-payment {
   background: var(--cafe-oscuro);
   border: none;
-  color: #ffffff;
+  color: var(--blanco);
+  font-family: var(--font-body);
   min-width: 180px;
 }
 
 .pos-payment-modal .pos-confirm-payment:hover {
-  background: var(--cafe-medio);
+  background: var(--beige);
+  color: var(--cafe-oscuro);
 }
 
 .pos-payment-modal .pos-confirm-payment:disabled {
-  background: var(--beige);
-  color: var(--cafe-oscuro);
+  background: #dddddd;
+  color: var(--texto-secundario);
 }
 
 /* adaptar el modal a pantallas pequeñas */
@@ -1148,19 +1238,21 @@
 /* ============================= */
 
 .pos-receipt-modal {
-  --cafe-oscuro: #433027;
-  --cafe-medio: #795640;
-  --beige: #dcc8b4;
-  --crema: #f7f4ef;
-  --borde: #e5dbd0;
-  --texto-secundario: #897564;
+  --cafe-oscuro: var(--color-5);
+  --cafe-medio: var(--color-4);
+  --beige: var(--color-2);
+  --crema: var(--color-1);
+  --blanco: var(--color-6);
+  --borde: #e5d9ce;
+  --texto-secundario: #716761;
 
   max-width: 440px;
   color: var(--cafe-oscuro);
+  font-family: var(--font-body);
 }
 
 .pos-receipt-modal .modal-content {
-  background: #fffefa;
+  background: var(--blanco);
   border: 1px solid var(--borde);
   border-radius: 12px;
   overflow: hidden;
@@ -1174,6 +1266,8 @@
 }
 
 .pos-receipt-modal .modal-title {
+  font-family: var(--font-heading);
+  font-weight: 600;
   flex: 1;
 }
 
@@ -1222,7 +1316,7 @@
 .pos-receipt-preview {
   display: flex;
   justify-content: center;
-  background: #f1ebe3;
+  background: var(--crema);
   padding: 20px;
 }
 
@@ -1233,10 +1327,11 @@
   width: 100%;
   max-width: 330px;
   padding: 22px 20px;
-  background: #ffffff;
+  background: var(--blanco);
   color: var(--cafe-oscuro);
+  font-family: var(--font-body);
   font-size: 12px;
-  box-shadow: 0 3px 12px #4330270a;
+  box-shadow: 0 3px 12px #302b280a;
   overflow-wrap: anywhere;
 }
 
@@ -1282,15 +1377,16 @@
 }
 
 .pos-receipt-brand h2 {
+  font-family: var(--font-heading);
   font-size: 32px;
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: -1.5px;
   line-height: 1.2;
   margin: 0;
 }
 
 .pos-receipt-country {
-  color: var(--cafe-medio);
+  color: #89551f;
   font-size: 9px;
   font-weight: 600;
   letter-spacing: 2px;
@@ -1298,8 +1394,10 @@
 }
 
 .pos-receipt-brand p {
+  font-family: var(--font-heading);
   color: var(--texto-secundario);
   font-size: 10px;
+  font-weight: 500;
   font-style: italic;
   margin: 3px 0 0;
 }
@@ -1354,7 +1452,7 @@
 /* separadores del comprobante */
 
 .pos-receipt-divider {
-  border-top: 1px dashed #c6b4a3;
+  border-top: 1px dashed var(--borde);
   margin: 12px 0;
 }
 
@@ -1470,7 +1568,7 @@
 }
 
 .pos-receipt-thanks p {
-  color: var(--cafe-medio);
+  color: #89551f;
   font-size: 11px;
   font-style: italic;
   margin: 0;
@@ -1503,6 +1601,7 @@
   padding: 11px 14px;
   font-size: 13px;
   font-weight: 600;
+  font-family: var(--font-body);
   border-radius: 7px;
 }
 
@@ -1511,7 +1610,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  color: var(--cafe-medio);
+  color: var(--cafe-oscuro);
   background: transparent;
   border: 1px solid var(--beige);
 }
@@ -1519,18 +1618,19 @@
 .pos-receipt-modal .pos-receipt-print-button:hover {
   background: var(--crema);
   color: var(--cafe-oscuro);
-  border-color: var(--cafe-medio);
+  border-color: var(--beige);
 }
 
 .pos-receipt-modal .pos-receipt-new-sale {
   background: var(--cafe-oscuro);
   border: 1px solid var(--cafe-oscuro);
-  color: #ffffff;
+  color: var(--blanco);
 }
 
 .pos-receipt-modal .pos-receipt-new-sale:hover {
-  background: var(--cafe-medio);
-  border-color: var(--cafe-medio);
+  background: var(--beige);
+  border-color: var(--beige);
+  color: var(--cafe-oscuro);
 }
 
 /* adaptar el comprobante a pantallas pequeñas */
@@ -1638,13 +1738,14 @@
   max-width: calc(100vw - 32px);
   max-height: calc(100dvh - 48px);
   padding: 16px;
-  background: #fffefa;
-  color: #433027;
-  border: 1px solid #e5dbd0;
-  border-top: 3px solid #a47940;
+  background: var(--color-6);
+  color: var(--color-5);
+  border: 1px solid #e5d9ce;
+  border-top: 3px solid var(--color-4);
   border-radius: 10px;
-  box-shadow: 0 6px 24px #43302720;
+  box-shadow: 0 6px 24px #302b2820;
   overflow-y: auto;
+  font-family: var(--font-body);
 }
 
 /* encabezado de la alerta */
@@ -1662,8 +1763,8 @@
   justify-content: center;
   width: 38px;
   height: 38px;
-  background: #f3e8d8;
-  color: #9b7546;
+  background: #a86d2d1a;
+  color: var(--color-4);
   border-radius: 8px;
   flex-shrink: 0;
 }
@@ -1689,22 +1790,24 @@
 .pos-stock-alert-close {
   background: transparent;
   border: none;
-  color: #897564;
+  color: #716761;
+  font-family: var(--font-body);
   font-size: 22px;
+  font-weight: 600;
   line-height: 1;
   padding: 0 3px;
   cursor: pointer;
 }
 
 .pos-stock-alert-close:hover {
-  color: #433027;
+  color: var(--color-5);
 }
 
 /* mensaje de existencias insuficientes */
 
 .pos-stock-alert-message {
-  background: #f8f0e5;
-  color: #795640;
+  background: var(--color-1);
+  color: var(--color-5);
   padding: 12px;
   border-radius: 7px;
   font-size: 13px;
@@ -1720,7 +1823,7 @@
 }
 
 .pos-stock-alert-note {
-  color: #897564;
+  color: #716761;
   font-size: 11px;
   margin: 10px 0 14px;
 }
@@ -1736,10 +1839,11 @@
   padding: 12px 0 0;
   background: transparent;
   border: none;
-  border-top: 1px solid #e5dbd0;
-  color: #795640;
+  border-top: 1px solid #e5d9ce;
+  color: var(--color-5);
   font-size: 13px;
   font-weight: 600;
+  font-family: var(--font-body);
   text-align: left;
   cursor: pointer;
 }
@@ -1756,7 +1860,7 @@
 .pos-stock-alternatives-note,
 .pos-stock-alternatives-empty {
   font-size: 12px;
-  color: #897564;
+  color: #716761;
   margin: 0;
 }
 
@@ -1765,8 +1869,8 @@
   align-items: center;
   gap: 10px;
   padding: 9px;
-  background: #ffffff;
-  border: 1px solid #e5dbd0;
+  background: var(--color-6);
+  border: 1px solid #e5d9ce;
   border-radius: 7px;
 }
 
@@ -1778,8 +1882,8 @@
   justify-content: center;
   width: 38px;
   height: 38px;
-  background: #eae0d5;
-  color: #795640;
+  background: var(--color-1);
+  color: var(--color-4);
   border-radius: 5px;
   overflow: hidden;
   flex-shrink: 0;
@@ -1807,44 +1911,48 @@
 
 .pos-stock-alternative-info span {
   font-size: 12px;
-  color: #897564;
+  color: #716761;
 }
 
 /* agregar una alternativa */
 
 .pos-stock-alternative-add {
-  background: #795640;
+  background: var(--color-2);
   border: none;
   border-radius: 5px;
-  color: #ffffff;
+  color: var(--color-5);
   padding: 8px 10px;
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 600;
+  font-family: var(--font-body);
   cursor: pointer;
   flex-shrink: 0;
 }
 
 .pos-stock-alternative-add:hover {
-  background: #433027;
+  background: var(--color-3);
+  color: var(--color-5);
 }
 
 /* continuar con el pedido */
 
 .pos-stock-alert-continue {
   width: 100%;
-  background: #433027;
-  color: #ffffff;
+  background: var(--color-5);
+  color: var(--color-6);
   border: none;
   border-radius: 7px;
   padding: 11px;
   margin-top: 4px;
   font-size: 12px;
   font-weight: 600;
+  font-family: var(--font-body);
   cursor: pointer;
 }
 
 .pos-stock-alert-continue:hover {
-  background: #795640;
+  background: var(--color-2);
+  color: var(--color-5);
 }
 
 /* adaptar a pantallas pequeñas */
