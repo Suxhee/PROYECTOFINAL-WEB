@@ -1,6 +1,7 @@
 import { insumos } from './insumos.js';
 import { productos } from './productos.js';
 import { recetas } from './recetas.js';
+import { compras as mockCompras } from './compras.js';
 
 // Identifica la versión del catálogo compartido.
 const versionCatalogo = encodeURIComponent(
@@ -21,7 +22,17 @@ function obtenerEstado() {
             .every(nombre => Array.isArray(estado[nombre]))) {
             throw new Error('Los datos del inventario no son válidos.');
         }
+if (!Array.isArray(estado.compras)) {
+    const comprasGuardadas = localStorage.getItem('origenes-compras-v1');
 
+    estado.compras = comprasGuardadas !== null
+        ? JSON.parse(comprasGuardadas)
+        : structuredClone(mockCompras);
+
+    if (!Array.isArray(estado.compras)) {
+        throw new Error('Los datos de compras no son válidos.');
+    }
+}
         return estado;
     }
 
@@ -36,6 +47,7 @@ function obtenerEstado() {
         })),
         recetas: structuredClone(recetas),
         movimientos: [],
+        compras: structuredClone(mockCompras),
     };
 }
 
@@ -270,7 +282,7 @@ function registrarMovimiento(estado, tipo, referencia, sucursalId) {
 }
 
 // Aumenta las existencias según los paquetes de una compra.
-export function registrarEntradaCompra(compra) {
+export function registrarEntradaCompra(compra, guardarCompra = false) {
     const estado = obtenerEstado();
     const { id, sucursalId, detalles } = compra;
 
@@ -288,8 +300,25 @@ export function registrarEntradaCompra(compra) {
             cantidadPositiva(detalle.unidadesPaquete),
     }));
 
-    modificarInsumos(estado, movimientos, sucursalId, 'entrada');
-    registrarMovimiento(estado, 'compra', id, sucursalId);
+    if (guardarCompra) {
+    const duplicada = estado.compras.some(item =>
+        mismoId(item.proveedorId, compra.proveedorId) &&
+        item.numeroFactura.toUpperCase() ===
+            compra.numeroFactura.toUpperCase()
+    );
+
+    if (duplicada) {
+        throw new Error('El número de factura ya está registrado.');
+    }
+}
+
+modificarInsumos(estado, movimientos, sucursalId, 'entrada');
+
+if (guardarCompra) {
+    estado.compras.push(structuredClone(compra));
+}
+
+registrarMovimiento(estado, 'compra', id, sucursalId);
 
     return estado.insumos;
 }

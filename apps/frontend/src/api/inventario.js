@@ -53,8 +53,14 @@ function normalizarInsumo(insumo) {
     return {
         ...insumo,
         name,
-        quantity: normalizarNumero(insumo.quantity, 'quantity'),
-        minimumQuantity: normalizarNumero(insumo.minimumQuantity, 'minimumQuantity'),
+        quantity: normalizarNumero(
+  insumo.stock ?? insumo.quantity,
+  'quantity'
+),
+minimumQuantity: normalizarNumero(
+  insumo.minStock ?? insumo.minimumQuantity,
+  'minimumQuantity'
+),
     };
 }
 
@@ -179,7 +185,8 @@ export const eliminarReceta = conNotificacion(seleccionarApi(
 // El frontend únicamente notifica que debe consultar los datos nuevamente.
 export const actualizarInventarioPorCompra = conNotificacion(seleccionarApi(
     () => undefined,
-    compra => registrarEntradaCompra(compra)
+    (compra, guardarCompra = false) =>
+    registrarEntradaCompra(compra, guardarCompra)
 ));
 
 export const actualizarInventarioPorVenta = conNotificacion(seleccionarApi(
