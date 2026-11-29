@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 
 import {
@@ -42,10 +41,14 @@ export default function PaymentModal({
   // errores de los campos del cliente
   const [camposRevisados, setCamposRevisados] = useState({});
 
+
   // datos del pago
   const [montoRecibido, setMontoRecibido] = useState('');
   const [referencia, setReferencia] = useState('');
   const [error, setError] = useState('');
+
+  // controlar el registro del pago
+  const [procesando, setProcesando] = useState(false);
 
   // calcular el cambio utilizando centavos
   const totalCentavos = Math.round(total * 100);
@@ -196,11 +199,14 @@ export default function PaymentModal({
 
   };
 
-  // validar los datos antes de confirmar el pago
-  const confirmarPago = (e) => {
+   // validar los datos antes de confirmar el pago
+  const confirmarPago = async (e) => {
 
-    e.preventDefault();
-    setError('');
+  e.preventDefault();
+
+  if (procesando) return;
+
+  setError('');
 
     if (
       carrito.length === 0 ||
@@ -313,9 +319,28 @@ export default function PaymentModal({
     };
 
     // enviar los datos al componente principal
-    if (onConfirmar) {
-      onConfirmar(datosPago);
-    }
+  // enviar los datos y esperar la confirmacion
+  if (onConfirmar) {
+
+  setProcesando(true);
+
+  try {
+
+    await onConfirmar(datosPago);
+
+  } catch (err) {
+
+    setError(
+      err.message || 'No se pudo confirmar la venta.'
+    );
+
+  } finally {
+
+    setProcesando(false);
+
+  }
+
+  }
 
   };
 
@@ -842,16 +867,19 @@ export default function PaymentModal({
           </Button>
 
           <Button
-            type="submit"
-            className="pos-confirm-payment"
-            disabled={
-              !onConfirmar ||
-              carrito.length === 0 ||
-              !clienteValido
-            }
+          type="submit"
+          className="pos-confirm-payment"
+          disabled={
+          procesando ||
+          !onConfirmar ||
+          carrito.length === 0 ||
+          !clienteValido
+          }
           >
 
-            Confirmar venta
+          {procesando
+          ? 'Procesando venta...'
+          : 'Confirmar venta'}
 
           </Button>
 
