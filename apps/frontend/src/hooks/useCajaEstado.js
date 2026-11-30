@@ -2,6 +2,8 @@
 
 import { useEffect, useSyncExternalStore } from 'react';
 import { obtenerEstadoCaja } from '../api/caja.js';
+import { modoDemostracion } from '../api/mode.js';
+import { canAccessModule } from '../routes/moduleAccess.js';
 
 // consulta la sesion y escucha sus cambios
 import {
@@ -49,6 +51,11 @@ export function refrescarCaja() {
   // comprueba que exista una sesion con sucursal
   const token = obtenerToken();
   const sucursalId = obtenerSucursalId();
+
+  if (token && !modoDemostracion && !canAccessModule('/caja', obtenerSesion()?.user)) {
+    publicar({ caja: null, abierta: null, ultimoCierre: null, cargando: false, error: '' });
+    return Promise.resolve(false);
+  }
 
   if (!token || !sucursalId) {
     publicar({

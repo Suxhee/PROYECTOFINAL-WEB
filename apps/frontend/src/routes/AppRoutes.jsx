@@ -7,6 +7,18 @@ import Caja from '../pages/caja/Caja.jsx';
 import RRHH from '../pages/rrhh/RRHH.jsx';
 import NotFound from '../pages/NotFound.jsx';
 import Login from '../pages/auth/Login.jsx';
+import { Alert } from 'reactstrap';
+import useSucursal from '../hooks/useSucursal.js';
+import { canAccessModule } from './moduleAccess.js';
+
+function ModuleRoute({ path, children }) {
+  const { usuario } = useSucursal();
+  if (!usuario) return <Navigate to="/login" replace />;
+  if (!canAccessModule(path, usuario)) {
+    return <Alert color="danger">Tu rol no tiene acceso a este módulo.</Alert>;
+  }
+  return children;
+}
 
 export default function AppRoutes() {
   return (
@@ -18,8 +30,8 @@ export default function AppRoutes() {
         <Route path="/pos" element={<POS />} />
         <Route path="/inventario" element={<Inventario />} />
         <Route path="/compras" element={<Compras />} />
-        <Route path="/caja" element={<Caja />} />
-        <Route path="/rrhh" element={<RRHH />} />
+        <Route path="/caja" element={<ModuleRoute path="/caja"><Caja /></ModuleRoute>} />
+        <Route path="/rrhh" element={<ModuleRoute path="/rrhh"><RRHH /></ModuleRoute>} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

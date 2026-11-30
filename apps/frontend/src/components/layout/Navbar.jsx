@@ -9,6 +9,7 @@ import {
 } from 'reactstrap';
 
 import useCajaEstado from '../../hooks/useCajaEstado.js';
+import { canAccessModule } from '../../routes/moduleAccess.js';
 import useAlertasStock from '../../hooks/useAlertasStock.js';
 import useSucursal from '../../hooks/useSucursal.js';
 
@@ -294,7 +295,7 @@ export default function Navbar() {
             }`}
             aria-label="Módulos del sistema"
           >
-            {links.map(([ruta, nombre]) => (
+            {links.filter(([ruta]) => canAccessModule(ruta, usuario)).map(([ruta, nombre]) => (
               <NavLink
                 key={ruta}
                 to={ruta}
@@ -489,13 +490,13 @@ export default function Navbar() {
       {usuario && sucursalId && (
         <div className="origenes-indicadores">
 
-          <div className="origenes-indicador">
+          {canAccessModule('/caja', usuario) && <div className="origenes-indicador">
             <span
               className={`origenes-estado-punto ${claseCaja}`}
               aria-hidden="true"
             />
             <span>{estadoCaja}</span>
-          </div>
+          </div>}
 
           <div className="origenes-indicador">
             <svg
