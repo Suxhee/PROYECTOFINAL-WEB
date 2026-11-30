@@ -170,9 +170,9 @@ export default function Planilla() {
       </Modal>
       {planilla && (
         <>
-          {planilla.calculoAcademico && <Alert color="warning">Planilla registrada en SQL Server con reglas académicas configuradas; validar deducciones y renta antes de pagos reales.</Alert>}
+          {/*{planilla.calculoAcademico && <Alert color="warning">Planilla registrada en SQL Server con reglas académicas configuradas; validar deducciones y renta antes de pagos reales.</Alert>}
           {planilla.simulada && <Alert color="warning">Planilla simulada: cálculo académico, no válido para pagos reales.</Alert>}
-          <div className="d-flex justify-content-between flex-wrap mb-2">
+          */}<div className="d-flex justify-content-between flex-wrap mb-2">
             <div>
               <h5>Resultado de planilla</h5>
               <span className="text-muted">
