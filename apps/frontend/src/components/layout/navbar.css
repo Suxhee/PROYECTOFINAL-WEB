@@ -520,3 +520,20 @@
     }
 
 }
+
+/* mantiene el menu del perfil dentro de la pantalla */
+.origenes-navbar .origenes-perfil {
+    position: relative;
+}
+
+.origenes-navbar .origenes-perfil-menu {
+    position: absolute !important;
+    top: 100% !important;
+    right: 0 !important;
+    left: auto !important;
+    transform: none !important;
+    width: 240px;
+    min-width: 0;
+    max-width: calc(100vw - 24px);
+    box-sizing: border-box;
+}
