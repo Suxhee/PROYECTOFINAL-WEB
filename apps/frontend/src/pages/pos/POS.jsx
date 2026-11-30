@@ -798,6 +798,7 @@ export default function POS() {
 
       {/* formulario de pago */}
       <PaymentModal
+        efectivoEsperado={caja?.efectivoEsperado}
         isOpen={modalPago}
         toggle={toggleModalPago}
         carrito={carrito}

@@ -142,6 +142,7 @@ export default function CierreCaja({ caja, onCerrar, guardando, ciego = false })
           {ciego ? "Registra los importes verificados de cada medio de pago. Los valores esperados no se muestran en este perfil." : "Compara los montos registrados por el sistema con los importes verificados."}
         </p>
 
+        <p>Cuenta el efectivo del cajón y coteja los pagos con tarjeta y digitales con los reportes de sus proveedores.</p>
         {caja?.cajeroNombre && (
           <p>
             <strong>Cajero:</strong> {caja.cajeroNombre}

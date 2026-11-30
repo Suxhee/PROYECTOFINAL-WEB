@@ -20,6 +20,7 @@ router.get('/active', authorize(...PUEDEN_USAR_CAJA), controlador.listarActivas)
 router.get('/history', authorize(...PUEDEN_USAR_CAJA), controlador.listarCierres);
 router.get('/movements', authorize(...PUEDEN_USAR_CAJA), controlador.listarMovimientos);
 router.post('/movements', authorize(...PUEDEN_USAR_CAJA), controlador.registrarMovimiento);
+router.get('/:id/activity', authorize(...PUEDEN_USAR_CAJA), controlador.listarActividad);
 router.get('/:id', authorize(...PUEDEN_USAR_CAJA), controlador.obtenerCaja); // detalle de una caja
 
 module.exports = router;

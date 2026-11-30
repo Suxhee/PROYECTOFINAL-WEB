@@ -47,6 +47,32 @@ const listarActivas=(req,res)=>list(req,res,' AND t.fecha_cierre IS NULL');
 const listarCierres=(req,res)=>list(req,res,' AND t.fecha_cierre IS NOT NULL');
 const movementSql=`SELECT m.id_movimiento AS id,m.id_turno AS turnoId,m.id_empleado AS cajeroId,e.nombre AS cajeroNombre,m.fecha,m.tipo,m.monto,m.concepto FROM caja.movimiento_efectivo m JOIN caja.turno_caja t ON t.id_turno=m.id_turno JOIN caja.caja c ON c.id_caja=t.id_caja JOIN rrhh.empleado e ON e.id_empleado=m.id_empleado WHERE c.id_sucursal=$branch AND (t.id_empleado=$emp OR $admin=1)`;
 const listarMovimientos=async(req,res)=>ok(res,await query(movementSql+' ORDER BY m.id_movimiento DESC',params(req)));
+async function listarActividad(req, res) {
+  const scope = {...params(req), turno: id(req.params.id)};
+  const rows = await query(`
+    SELECT actividad.*
+    FROM caja.turno_caja t
+    JOIN caja.caja c ON c.id_caja=t.id_caja
+    OUTER APPLY (
+      SELECT p.id_pago AS id, 'cobro' AS tipo, f.correlativo AS referencia,
+        p.fecha_pago AS fecha, p.metodo_pago AS metodo, p.monto_total AS importe,
+        p.monto_recibido AS recibido, p.cambio, NULL AS concepto
+      FROM caja.pago_caja p
+      JOIN ventas.factura_pedido f ON f.id_factura_pedido=p.id_factura_pedido
+      WHERE p.id_turno=t.id_turno
+      UNION ALL
+      SELECT m.id_movimiento, m.tipo, CONCAT('MOV-', FORMAT(m.id_movimiento,'00000')),
+        m.fecha, 'EFECTIVO', CASE WHEN m.tipo='retiro' THEN -m.monto ELSE m.monto END,
+        NULL, NULL, m.concepto
+      FROM caja.movimiento_efectivo m
+      WHERE m.id_turno=t.id_turno
+    ) actividad
+    WHERE t.id_turno=$turno AND c.id_sucursal=$branch AND (t.id_empleado=$emp OR $admin=1)
+    ORDER BY actividad.fecha DESC, actividad.tipo, actividad.id DESC
+  `, scope);
+  if (!rows.length) fail(404, 'Turno no encontrado.');
+  return ok(res, rows.filter(row => row.id != null));
+}
 async function registrarMovimiento(req,res){
   const body=req.body??{};
   const turno=id(body.turnoId), tipo=body.tipo, monto=amount(body.monto), concepto=text(body.concepto,'Concepto',500);
@@ -55,4 +81,4 @@ async function registrarMovimiento(req,res){
   let row;try{row=await one('EXEC caja.sp_api_movimiento @uid=$uid,@turno=$turno,@tipo=$tipo,@monto=$monto,@concepto=$concepto',{uid:req.user.id,turno,tipo,monto,concepto});}catch(e){if((e.original?.number??e.parent?.number)===52062)fail(422,'El retiro excede el efectivo disponible.');throw e;}
   return ok(res,await one(movementSql+' AND m.id_movimiento=$mid',{...params(req),mid:row.id_movimiento}),201);
 }
-module.exports={listarActivas,listarCierres,listarMovimientos,registrarMovimiento,estadoCaja,cajaActual,abrirCaja,cerrarCaja,listarCajas,obtenerCaja,listarDisponibles};
+module.exports={listarActivas,listarCierres,listarMovimientos,listarActividad,registrarMovimiento,estadoCaja,cajaActual,abrirCaja,cerrarCaja,listarCajas,obtenerCaja,listarDisponibles};

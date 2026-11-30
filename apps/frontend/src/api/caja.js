@@ -45,6 +45,7 @@ async function lista(path) {
   return datos;
 }
 export const listarMovimientosCaja = seleccionarApi(() => lista('/cash-register/movements'), listarMovimientosCajaMock);
+export const listarActividadTurno = id => lista(`/cash-register/${id}/activity`);
 export const listarCierresCaja = seleccionarApi(() => lista('/cash-register/history'), listarCierresCajaMock);
 export const listarCajasActivas = seleccionarApi(() => lista('/cash-register/active'), () => { const estado = estadoCajaMock(); return estado.abierta ? [estado.caja] : []; });
 export const registrarMovimientoCaja = seleccionarApi(datos => post('/cash-register/movements', datos), registrarMovimientoCajaMock);

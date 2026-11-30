@@ -46,6 +46,7 @@
 :is(.caja-page,.caja-modal) label { display:block; color:var(--cafe); font-size:.8rem; font-weight:600; margin-bottom:6px; }
 :is(.caja-page,.caja-modal) .text-muted { color:var(--muted)!important; }
 .caja-filtros { display:grid; grid-template-columns:minmax(205px,1.5fr) repeat(4,minmax(125px,1fr)); gap:12px; align-items:end; margin-bottom:13px; }
+.caja-filtros--actividad { grid-template-columns:minmax(205px,1.5fr) repeat(2,minmax(125px,1fr)); }
 .caja-listbar,.caja-pagination { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; color:var(--muted); font-size:.8rem; }
 .caja-listbar { padding:4px 0 9px; }
 .caja-listbar .btn-link { color:var(--medio); }
