@@ -28,13 +28,16 @@ vez con los scripts de `database/`, en este orden:
 1. `01_tables.sql`
 2. `02_schemas.sql`
 3. `05_functions.sql`
-4. `03_procedures.sql`
-5. `04_triggers.sql`
-6. `06_views.sql`
-7. `07_security.sql`
+4. `10_invoice_sequence.sql`
+5. `03_procedures.sql`
+6. `04_triggers.sql`
+7. `06_views.sql`
+8. `07_security.sql`
 
 Estos scripts no son parte del arranque de npm y no se deben volver a ejecutar
-sobre una base que ya tiene el esquema. `01_tables.sql` usa el nombre fijo
+sobre una base que ya tiene el esquema. `10_invoice_sequence.sql` es idempotente;
+en una base existente con la secuencia faltante, ejecuta solo ese script.
+`01_tables.sql` usa el nombre fijo
 `origenes_sv` y solo crea la base si todavía no existe.
 
 Para crear cuentas locales de prueba, ejecuta `database/09_demo_users.sql`

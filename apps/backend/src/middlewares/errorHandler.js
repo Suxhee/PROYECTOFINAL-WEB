@@ -8,7 +8,7 @@ function errorHandler(error,req,res,next){
   else if(number>=51000 && number<59000) status=409;
   if(!Number.isInteger(status)||status<400||status>599) status=500;
   // No devolver consultas, contraseñas o detalles internos del motor.
-  if(status>=500) console.error(error.name, number || '', error.code || '');
+  if(status>=500) console.error(error.original?.message || error.message);
   const message=status>=500?'Error interno del servidor.': number>=51000 && number<59000?'La operación fue rechazada por las reglas de la base de datos.':status===409?'El registro entra en conflicto con datos existentes.': [515,547,2628,8152].includes(number)?'Datos incompatibles con el esquema SQL.':error.message;
   res.status(status).json({success:false,message});
 }
