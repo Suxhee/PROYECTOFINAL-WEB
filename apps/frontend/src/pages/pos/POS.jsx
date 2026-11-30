@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { Alert } from 'reactstrap';
 
 import useCajaEstado from '../../hooks/useCajaEstado.js';
+import useSucursal from '../../hooks/useSucursal.js';
 import {
   registrarVentaCajaSimulada,
   obtenerEstadoCaja
@@ -53,7 +54,14 @@ export default function POS() {
   const [carrito, setCarrito] = useState([]);
 
   // identificar la sucursal de la venta
-  const sucursalId = modoDemostracion ? 1 : obtenerUsuarioActual()?.branchId;
+  // obtener la sucursal laboral y de consulta del usuario
+  const {
+  usuario,
+  sucursalAsignadaId,
+  sucursalId,
+  consultandoOtraSucursal,
+  cambiando
+  } = useSucursal();
 
   // guardar el catalogo y las recetas compartidas
   const [productosInventario, setProductosInventario] = useState([]);
@@ -83,12 +91,57 @@ export default function POS() {
 
   // controlar el numero de venta de prueba
   const [correlativo, setCorrelativo] = useState(1);
+  // limpiar los datos del POS cuando cambia la sesion o sucursal
+
+  useEffect(() => {
+
+  setCarrito([]);
+  setProductosInventario([]);
+  setRecetasInventario([]);
+  setInsumos([]);
+  setEmpacados([]);
+
+  setModalPago(false);
+  setModalRecibo(false);
+  setVentaConfirmada(null);
+
+  setAlertaStock(null);
+  setMostrarAlternativas(false);
+  setMensaje('');
+  setErrorInventario('');
+
+  setCargandoInventario(true);
+
+  turnoCobro.current = null;
+
+  }, [
+  usuario?.id ?? usuario?.id_usuario,
+  sucursalId
+  ]);
 
   // cargar los datos compartidos del inventario
   useEffect(() => {
   let activo = true;
 
   const cargarInventario = async () => {
+        // evita cargar datos sin una sucursal identificada
+      if (!usuario || !sucursalId || cambiando) {
+
+      setProductosInventario([]);
+      setRecetasInventario([]);
+      setInsumos([]);
+      setEmpacados([]);
+
+      setCargandoInventario(false);
+
+      setErrorInventario(
+        cambiando
+          ? 'Cambiando de sucursal.'
+          : 'Debes iniciar sesión con una sucursal asignada.'
+      );
+
+      return;
+      }
     setCargandoInventario(true);
     setErrorInventario('');
 
@@ -158,7 +211,7 @@ export default function POS() {
     );
   };
 
-  }, [sucursalId]);
+  }, [sucursalId, usuario, cambiando]);
 
   // obtener los importes del pedido
   const { subtotal, iva, total } = calcularTotales(carrito);
@@ -192,19 +245,49 @@ export default function POS() {
     setAlertaStock(null);
     setMostrarAlternativas(false);
   };
-    // comprobar que el inventario este disponible
-  const validarInventario = () => {
-  if (cargandoInventario) {
-    return 'Consultando las existencias del inventario.';
+
+  // comprueba si el usuario puede realizar ventas en la sucursal
+  const validarSucursalVenta = () => {
+
+  if (!usuario) {
+    return 'Debes iniciar sesión para realizar ventas.';
   }
 
-  if (errorInventario) {
-    return errorInventario; 
+  if (cambiando) {
+    return 'Espera a que finalice el cambio de sucursal.';
+  }
+
+  if (!sucursalAsignadaId || !sucursalId) {
+    return 'No tienes una sucursal asignada.';
+  }
+
+  if (consultandoOtraSucursal) {
+    return 'Solo puedes realizar ventas en tu sucursal asignada.';
   }
 
   return '';
   };
 
+  // comprobar que el inventario este disponible
+  const validarInventario = () => {
+
+  // validar la sucursal antes de modificar el pedido
+  const mensajeSucursal = validarSucursalVenta();
+
+  if (mensajeSucursal) {
+    return mensajeSucursal;
+  }
+
+  if (cargandoInventario) {
+    return 'Consultando las existencias del inventario.';
+  }
+
+  if (errorInventario) {
+    return errorInventario;
+  }
+
+  return '';
+};
   // agregar un producto validando las existencias
   const agregarProducto = (producto) => {
     if (bloqueoVenta.current) return;

@@ -6,10 +6,13 @@ import Compras from '../pages/compras/Compras.jsx';
 import Caja from '../pages/caja/Caja.jsx';
 import RRHH from '../pages/rrhh/RRHH.jsx';
 import NotFound from '../pages/NotFound.jsx';
+import Login from '../pages/auth/Login.jsx';
 
 export default function AppRoutes() {
   return (
     <Routes>
+      <Route path="/login" element={<Login />} />
+
       <Route element={<Layout />}>
         <Route index element={<Navigate to="/pos" replace />} />
         <Route path="/pos" element={<POS />} />
