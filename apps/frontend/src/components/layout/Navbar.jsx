@@ -220,10 +220,6 @@ export default function Navbar() {
   const correoUsuario =
     usuario?.email || usuario?.correo || '';
 
-  const rolUsuario = String(
-    usuario?.role || usuario?.rol || ''
-  );
-
   const iniciales = obtenerIniciales(nombreUsuario);
 
   // nombre de la sucursal consultada
@@ -389,11 +385,6 @@ export default function Navbar() {
                       <span>{correoUsuario}</span>
                     )}
 
-                    {rolUsuario && (
-                      <span className="origenes-perfil-rol">
-                        {rolUsuario}
-                      </span>
-                    )}
 
                   </div>
 
