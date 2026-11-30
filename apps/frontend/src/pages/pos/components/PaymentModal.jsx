@@ -21,6 +21,7 @@ export default function PaymentModal({
   subtotal = 0,
   iva = 0,
   total = 0,
+  efectivoEsperado,
   onConfirmar,
   onAumentar,
   onDisminuir,
@@ -889,6 +890,11 @@ export default function PaymentModal({
 
               )}
 
+              {metodoPago === 'efectivo' && Number.isFinite(efectivoEsperado) && cambio > efectivoEsperado && (
+                <Alert color="warning" className="mt-2 mb-0">
+                  El cambio supera el efectivo esperado en el cajón. Antes de cobrar, verifica que puedes entregarlo o elige otro medio de pago.
+                </Alert>
+              )}
             </aside>
 
           </div>
