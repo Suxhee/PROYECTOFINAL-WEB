@@ -11,14 +11,6 @@ import { obtenerPlanilla, obtenerPlanillas } from "../../api/rrhh";
 import BoletaPago from "./BoletaPago";
 import TablaPlanilla from "./TablaPlanilla";
 
-// Normaliza la respuesta del listado de planillas.
-function extraerLista(respuesta) {
-  const datos = respuesta?.data ?? respuesta;
-  if (Array.isArray(datos)) return datos;
-  if (Array.isArray(datos?.planillas)) return datos.planillas;
-  throw new Error("Respuesta de historial inválida.");
-}
-
 const moneda = (valor) =>
   new Intl.NumberFormat("es-SV", {
     style: "currency",
@@ -42,8 +34,9 @@ export default function HistorialPlanillas() {
       setCargando(true);
       setError("");
       try {
-        const respuesta = await obtenerPlanillas();
-        setPlanillas(extraerLista(respuesta));
+        const datos = await obtenerPlanillas();
+        if (!Array.isArray(datos)) throw new Error("Respuesta de historial inválida.");
+        setPlanillas(datos);
       } catch (err) {
         setError(err.message || "No se pudo cargar el historial.");
       } finally {
@@ -63,10 +56,8 @@ export default function HistorialPlanillas() {
     setEmpleadoSeleccionado(null);
 
     try {
-      const respuesta = await obtenerPlanilla(id);
-      const datos = respuesta?.data ?? respuesta;
-      const resultado = datos?.planilla ?? datos;
-      if (!resultado?.periodo || !Array.isArray(resultado.empleados ?? resultado.detalle)) throw new Error("Detalle de planilla inválido.");
+      const resultado = await obtenerPlanilla(id);
+      if (!resultado?.periodo || !Array.isArray(resultado.empleados)) throw new Error("Detalle de planilla inválido.");
       setDetalle(resultado);
     } catch (err) {
       setError(err.message || "No se pudo consultar la planilla.");
@@ -76,7 +67,7 @@ export default function HistorialPlanillas() {
   if (cargando) return <Spinner />;
 
   // Obtiene los empleados de la planilla seleccionada, no del listado actual.
-  const empleados = detalle?.empleados ?? detalle?.detalle ?? [];
+  const empleados = detalle?.empleados ?? [];
 
   return (
     <div>
@@ -102,10 +93,10 @@ export default function HistorialPlanillas() {
               <td className="rrhh-name">{planilla.periodo}</td>
               <td>
                 {planilla.fechaGeneracion
-                  ? new Date(planilla.fechaGeneracion).toLocaleDateString("es-SV")
+                  ? new Date(planilla.fechaGeneracion).toLocaleDateString("es-SV", { timeZone: "UTC" })
                   : "—"}
               </td>
-              <td className="rrhh-number rrhh-net">{moneda(planilla.total ?? planilla.totalLiquido)}</td>
+              <td className="rrhh-number rrhh-net">{moneda(planilla.totalLiquido)}</td>
               <td>
                 <Button
                   size="sm"

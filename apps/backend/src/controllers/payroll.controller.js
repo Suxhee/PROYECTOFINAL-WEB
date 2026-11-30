@@ -12,6 +12,8 @@ async function generarPlanilla(req,res){
   const year=Number(req.body.anio),month=Number(req.body.mes),half=Number(req.body.quincena);
   if(!Number.isInteger(year)||year<2020||year>2100||!Number.isInteger(month)||month<1||month>12||![1,2].includes(half))fail(400,'Quincena inválida.');
   const prefix=year+'-'+String(month).padStart(2,'0'),start=prefix+(half===1?'-01':'-16'),end=prefix+'-'+(half===1?15:new Date(Date.UTC(year,month,0)).getUTCDate());
+  const localToday = new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  if (start > localToday) fail(422, 'La quincena seleccionada todavía no ha comenzado.');
   let row;
   try {row=await one('EXEC nomina.sp_api_generar_periodo @uid=$uid,@inicio=$start,@fin=$end',{uid:req.user.id,start,end});}
   catch(e){const n=e.original?.number??e.parent?.number;const messages={58014:'Ya existe una planilla para esta sucursal y período.',58015:'No hay empleados activos con salario.',58016:'Configura deducciones quincenales vigentes de ISSS, AFP y renta.',58017:'Hay configuraciones de deducción duplicadas.',58018:'Quincena inválida o futura.',58019:'Hay empleados con quincena parcial; requiere cálculo específico.'};if(messages[n])fail(422,messages[n]);throw e;}

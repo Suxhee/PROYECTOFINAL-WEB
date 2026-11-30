@@ -14,6 +14,7 @@ import {
 import { generarPlanilla } from "../../api/rrhh";
 import BoletaPago from "./BoletaPago";
 import TablaPlanilla from "./TablaPlanilla";
+import { fechaDePlanilla, validarQuincena } from "./validarQuincena.js";
 
 const moneda = (valor) =>
   new Intl.NumberFormat("es-SV", {
@@ -33,10 +34,10 @@ function obtenerValor(empleado, posibles) {
 
 export default function Planilla() {
   // Inicializa el período con el año, mes y quincena actuales.
-  const hoy = new Date();
-  const [anio, setAnio] = useState(String(hoy.getFullYear()));
-  const [mes, setMes] = useState(String(hoy.getMonth() + 1));
-  const [quincena, setQuincena] = useState(hoy.getDate() <= 15 ? "1" : "2");
+  const [year, month, day] = fechaDePlanilla().split('-');
+  const [anio, setAnio] = useState(year);
+  const [mes, setMes] = useState(String(Number(month)));
+  const [quincena, setQuincena] = useState(Number(day) <= 15 ? "1" : "2");
   const [planilla, setPlanilla] = useState(null);
   const [empleadoSeleccionado, setEmpleadoSeleccionado] = useState(null);
   const [cargando, setCargando] = useState(false);
@@ -46,12 +47,16 @@ export default function Planilla() {
   // Valida el período, confirma la acción y solicita generar la planilla.
   function manejarGeneracion(evento) {
     evento.preventDefault();
+    const mensaje = validarQuincena(anio, mes, quincena);
+    setError(mensaje);
+    if (mensaje) return;
     setConfirmar(true);
   }
   async function confirmarGeneracion() {
     setConfirmar(false);
     if (cargando) return;
-    if (!Number.isInteger(Number(anio)) || Number(anio) < 2020 || Number(anio) > 2100) { setError("Año inválido."); return; }
+    const mensaje = validarQuincena(anio, mes, quincena);
+    if (mensaje) { setError(mensaje); return; }
 
     setCargando(true);
     setError("");
@@ -59,16 +64,14 @@ export default function Planilla() {
     setEmpleadoSeleccionado(null);
 
     try {
-      const respuesta = await generarPlanilla({
+      const resultado = await generarPlanilla({
         anio: Number(anio),
         mes: Number(mes),
         quincena: Number(quincena),
       });
 
       // Extrae y comprueba el resultado antes de mostrarlo.
-      const datos = respuesta?.data ?? respuesta;
-      const resultado = datos?.planilla ?? datos;
-      if (!resultado?.periodo || !Array.isArray(resultado.empleados ?? resultado.detalle)) throw new Error("Respuesta de planilla incompleta.");
+      if (!resultado?.periodo || !Array.isArray(resultado.empleados)) throw new Error("Respuesta de planilla incompleta.");
       setPlanilla(resultado);
     } catch (err) {
       setError(err.message || "No se pudo generar la planilla.");
@@ -77,7 +80,7 @@ export default function Planilla() {
     }
   }
 
-  const empleados = planilla?.empleados ?? planilla?.detalle ?? [];
+  const empleados = planilla?.empleados ?? [];
   // Suma los importes devueltos; no recalcula las deducciones individuales.
   const totales = empleados.reduce(
     (acumulado, empleado) => ({

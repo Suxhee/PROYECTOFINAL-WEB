@@ -69,7 +69,7 @@ export default function BoletaPago({
         <p className="mb-3">
           <strong>Generada:</strong>{" "}
           {fechaGeneracion
-            ? new Date(fechaGeneracion).toLocaleDateString("es-SV")
+            ? new Date(fechaGeneracion).toLocaleDateString("es-SV", { timeZone: "UTC" })
             : "No especificada"}
         </p>
 

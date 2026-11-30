@@ -23,3 +23,11 @@ test('RRHH: crea empleado por procedimiento y devuelve el registro de la sucursa
 test('RRHH: la quincena seleccionada se traduce al rango de fechas, sin salario mensual en frontend',async()=>{
  rows=[{id_planilla:9,id:9,regla_version:'QUINCENA-ACADEMICA:1,2,3',salarioQuincenal:300}];const res={};await rrhh.generarPlanilla({...req,body:{anio:2024,mes:2,quincena:2}},res);assert.equal(res.status,201);assert.ok(calls.some(c=>c.sql.includes('sp_api_generar_periodo')&&c.bind.start==='2024-02-16'&&c.bind.end==='2024-02-29'));assert.equal(res.data.calculoAcademico,true);
 });
+test('RRHH: rechaza una quincena futura antes de llamar a SQL', async () => {
+  const queries = calls.length;
+  await assert.rejects(rrhh.generarPlanilla({ ...req, body: { anio: 2100, mes: 12, quincena: 2 } }, {}), {
+    statusCode: 422,
+    message: /todavía no ha comenzado/,
+  });
+  assert.equal(calls.length, queries);
+});

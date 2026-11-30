@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { seleccionarApi, usarMock } from '../src/api/mode.js';
+import { validarQuincena } from '../src/pages/rrhh/validarQuincena.js';
 import { obtenerEmpleados, crearEmpleado, actualizarEmpleado, generarPlanilla } from '../src/api/rrhh.js';
 import { listarEmpleadosMock, crearEmpleadoMock, actualizarEmpleadoMock, generarPlanillaMock, listarPlanillasMock, obtenerPlanillaMock, rentaQuincenalMock, calcularDetalleMock } from '../src/mocks/empleados.js';
 test('selección explícita y sin fallback real', async () => {
@@ -41,20 +42,19 @@ test('adapta empleados y períodos al contrato del backend', async () => {
     const body = opciones.body ? JSON.parse(opciones.body) : undefined;
     peticiones.push({ url: String(url), body });
     const data = String(url).endsWith('/payroll/employees')
-      ? [{ id: 4, name: 'Ana', position: 'cajero', baseSalary: '600', hireDate: '2024-01-02', active: true }]
+      ? [{ id: 4, nombre: 'Ana', cargo: 'cajero', salarioMensual: 600, fechaIngreso: '2024-01-02', activo: true }]
       : {
           id: 8,
-          periodStart: '2024-02-16',
-          periodEnd: '2024-02-29',
-          totalNet: '269.25',
-          details: [{
-            employeeId: 4,
-            employeeName: 'Ana',
-            grossSalary: '300',
-            isss: '9',
-            afp: '21.75',
-            renta: '0',
-            netSalary: '269.25',
+          periodo: '2024-02-16 al 2024-02-29',
+          totalLiquido: 269.25,
+          empleados: [{
+            id: 4,
+            nombre: 'Ana',
+            salarioQuincenal: 300,
+            isss: 9,
+            afp: 21.75,
+            renta: 0,
+            liquidoPagar: 269.25,
           }],
         };
     return new Response(JSON.stringify({ success: true, data }), {
@@ -65,40 +65,50 @@ test('adapta empleados y períodos al contrato del backend', async () => {
 
   try {
     const empleados = await obtenerEmpleados();
-    assert.equal(empleados.data[0].nombre, 'Ana');
-    assert.equal(empleados.data[0].cargo, 'cajero');
-    assert.equal(empleados.data[0].salarioMensual, '600');
+    assert.equal(empleados[0].nombre, 'Ana');
+    assert.equal(empleados[0].cargo, 'cajero');
+    assert.equal(empleados[0].salarioMensual, 600);
 
     await crearEmpleado({
       nombre: 'Ana',
       dui: '12345678-9',
+      correo: 'ana@example.test',
       cargo: 'cajero',
       salarioMensual: 600,
       fechaIngreso: '2024-01-02',
       activo: true,
     });
     assert.deepEqual(peticiones[1].body, {
-      name: 'Ana',
+      nombre: 'Ana',
       dui: '12345678-9',
-      position: 'cajero',
-      baseSalary: 600,
-      hireDate: '2024-01-02',
-      active: true,
+      correo: 'ana@example.test',
+      cargo: 'cajero',
+      salarioMensual: 600,
+      fechaIngreso: '2024-01-02',
+      activo: true,
     });
 
     await actualizarEmpleado(4, { activo: false });
-    assert.deepEqual(peticiones[2].body, { active: false });
+    assert.deepEqual(peticiones[2].body, { activo: false });
 
     const planilla = await generarPlanilla({ anio: 2024, mes: 2, quincena: 2 });
     assert.deepEqual(peticiones[3].body, {
-      periodStart: '2024-02-16',
-      periodEnd: '2024-02-29',
+      anio: 2024,
+      mes: 2,
+      quincena: 2,
     });
-    assert.equal(planilla.data.periodo, '2024-02-16 a 2024-02-29');
-    assert.equal(planilla.data.empleados[0].salarioQuincenal, '300');
-    assert.equal(planilla.data.empleados[0].liquidoPagar, '269.25');
-    assert.equal(planilla.data.total, '269.25');
+    assert.equal(planilla.periodo, '2024-02-16 al 2024-02-29');
+    assert.equal(planilla.empleados[0].salarioQuincenal, 300);
+    assert.equal(planilla.empleados[0].liquidoPagar, 269.25);
+    assert.equal(planilla.totalLiquido, 269.25);
   } finally {
     globalThis.fetch = fetchOriginal;
   }
+});
+
+test('rechaza quincenas futuras según la fecha de El Salvador', () => {
+  assert.match(validarQuincena(2026, 11, 2, new Date('2026-11-16T05:59:59Z')), /todavía/);
+  assert.equal(validarQuincena(2026, 11, 2, new Date('2026-11-16T06:00:00Z')), '');
+  assert.match(validarQuincena(2027, 1, 1, new Date('2026-12-31T18:00:00Z')), /todavía/);
+  assert.match(validarQuincena(2026, 13, 1), /válida/);
 });
