@@ -1,3 +1,5 @@
+import { obtenerSesion } from '../../api/session.js';
+import { puedeAdministrarProductos } from '../../utils/permisos.js';
 import { useCallback, useEffect, useState } from 'react';
 import {
     Alert, Button, Card, CardBody, Form,
@@ -18,6 +20,9 @@ const FORMULARIO_INICIAL = {
 
 // Administración de los ingredientes necesarios para elaborar productos.
 export default function RecetaEditor() {
+    // verifica si el usuario puede modificar productos y recetas
+    const puedeAdministrar = puedeAdministrarProductos(obtenerSesion()?.user);
+
     const [productos, setProductos] = useState([]);
     const [insumos, setInsumos] = useState([]);
     const [listaRecetas, setListaRecetas] = useState([]);
@@ -100,6 +105,7 @@ export default function RecetaEditor() {
     // Valida las referencias, cantidades e ingredientes duplicados.
     const manejarSubmit = async (event) => {
         event.preventDefault();
+        if (!puedeAdministrar) return;
         setError('');
         setMensaje('');
 
@@ -155,6 +161,7 @@ export default function RecetaEditor() {
 
     // Recupera los datos del ingrediente seleccionado.
     const editarReceta = (receta) => {
+        if (!puedeAdministrar) return;
         setRecetaEditando(receta.id);
         setFormulario({
             productoId: String(receta.productoId),
@@ -166,6 +173,7 @@ export default function RecetaEditor() {
     };
 
     const manejarEliminarReceta = async (id) => {
+        if (!puedeAdministrar) return;
         if (!window.confirm('¿Deseas eliminar este ingrediente?')) return;
 
         setGuardando(true);
@@ -191,7 +199,7 @@ export default function RecetaEditor() {
             <CardBody>
                 <header className="mb-3">
                     <h2 className="mb-1">Recetas</h2>
-                    <p className="text-muted mb-0">Administra los ingredientes de cada producto elaborado.</p>
+                    <p className="text-muted mb-0">{puedeAdministrar ? 'Administra los ingredientes de cada producto elaborado.' : 'Consulta los ingredientes de cada producto elaborado.'}</p>
                 </header>
 
                 {mensaje && <Alert color="success">{mensaje}</Alert>}
@@ -217,80 +225,82 @@ export default function RecetaEditor() {
                             </Alert>
                         )}
 
-                        {!insumos.length && (
+                        {puedeAdministrar && !insumos.length && (
                             <Alert color="warning">
                                 Registra insumos antes de crear una receta.
                             </Alert>
                         )}
 
-                        <Card className="mb-4">
-                            <CardBody>
-                                <h3 className="mb-3">{recetaEditando !== null
-                                    ? 'Editar ingrediente' : 'Agregar ingrediente'}</h3>
+                        {puedeAdministrar && (
+                            <Card className="mb-4">
+                                <CardBody>
+                                    <h3 className="mb-3">{recetaEditando !== null
+                                        ? 'Editar ingrediente' : 'Agregar ingrediente'}</h3>
 
-                                <Form onSubmit={manejarSubmit}>
-                                    <div className="row">
-                                        <FormGroup className="col-md-6">
-                                            <Label for="receta-producto">Producto elaborado</Label>
-                                            <Input id="receta-producto" name="productoId" type="select"
-                                                value={formulario.productoId}
-                                                onChange={manejarCambio} disabled={guardando}>
-                                                <option value="">Selecciona un producto</option>
-                                                {productosElaborados.map(producto => (
-                                                    <option key={producto.id} value={producto.id}>
-                                                        {producto.nombre}
-                                                        {producto.activo === false ? ' (Inactivo)' : ''}
-                                                    </option>
-                                                ))}
-                                            </Input>
-                                        </FormGroup>
+                                    <Form onSubmit={manejarSubmit}>
+                                        <div className="row">
+                                            <FormGroup className="col-md-6">
+                                                <Label for="receta-producto">Producto elaborado</Label>
+                                                <Input id="receta-producto" name="productoId" type="select"
+                                                    value={formulario.productoId}
+                                                    onChange={manejarCambio} disabled={guardando}>
+                                                    <option value="">Selecciona un producto</option>
+                                                    {productosElaborados.map(producto => (
+                                                        <option key={producto.id} value={producto.id}>
+                                                            {producto.nombre}
+                                                            {producto.activo === false ? ' (Inactivo)' : ''}
+                                                        </option>
+                                                    ))}
+                                                </Input>
+                                            </FormGroup>
 
-                                        <FormGroup className="col-md-6">
-                                            <Label for="receta-insumo">Insumo</Label>
-                                            <Input id="receta-insumo" name="insumoId" type="select"
-                                                value={formulario.insumoId}
-                                                onChange={manejarCambio} disabled={guardando}>
-                                                <option value="">Selecciona un insumo</option>
-                                                {insumos.map(insumo => (
-                                                    <option key={insumo.id} value={insumo.id}>
-                                                        {insumo.name}
-                                                    </option>
-                                                ))}
-                                            </Input>
-                                        </FormGroup>
+                                            <FormGroup className="col-md-6">
+                                                <Label for="receta-insumo">Insumo</Label>
+                                                <Input id="receta-insumo" name="insumoId" type="select"
+                                                    value={formulario.insumoId}
+                                                    onChange={manejarCambio} disabled={guardando}>
+                                                    <option value="">Selecciona un insumo</option>
+                                                    {insumos.map(insumo => (
+                                                        <option key={insumo.id} value={insumo.id}>
+                                                            {insumo.name}
+                                                        </option>
+                                                    ))}
+                                                </Input>
+                                            </FormGroup>
 
-                                        <FormGroup className="col-md-6">
-                                            <Label for="receta-cantidad">Cantidad por producto</Label>
-                                            <Input id="receta-cantidad" name="cantidad" type="number"
-                                                min="0.001" step="0.001" value={formulario.cantidad}
-                                                onChange={manejarCambio} disabled={guardando} />
-                                        </FormGroup>
+                                            <FormGroup className="col-md-6">
+                                                <Label for="receta-cantidad">Cantidad por producto</Label>
+                                                <Input id="receta-cantidad" name="cantidad" type="number"
+                                                    min="0.001" step="0.001" value={formulario.cantidad}
+                                                    onChange={manejarCambio} disabled={guardando} />
+                                            </FormGroup>
 
-                                        <FormGroup className="col-md-6">
-                                            <Label for="receta-unidad">Unidad de medida</Label>
-                                            <Input id="receta-unidad"
-                                                value={insumoSeleccionado?.unit || ''}
-                                                placeholder="Selecciona un insumo" readOnly />
-                                        </FormGroup>
-                                    </div>
+                                            <FormGroup className="col-md-6">
+                                                <Label for="receta-unidad">Unidad de medida</Label>
+                                                <Input id="receta-unidad"
+                                                    value={insumoSeleccionado?.unit || ''}
+                                                    placeholder="Selecciona un insumo" readOnly />
+                                            </FormGroup>
+                                        </div>
 
-                                    <div className="d-flex flex-wrap justify-content-end gap-2">
-                                        <Button color="primary" type="submit"
-                                            disabled={guardando || !productosElaborados.length || !insumos.length}>
-                                            {guardando ? 'Guardando...' : recetaEditando !== null
-                                                ? 'Guardar cambios' : 'Agregar ingrediente'}
-                                        </Button>
-
-                                        {recetaEditando !== null && (
-                                            <Button color="secondary" outline type="button"
-                                                onClick={cancelarEdicion} disabled={guardando}>
-                                                Cancelar
+                                        <div className="d-flex flex-wrap justify-content-end gap-2">
+                                            <Button color="primary" type="submit"
+                                                disabled={guardando || !productosElaborados.length || !insumos.length}>
+                                                {guardando ? 'Guardando...' : recetaEditando !== null
+                                                    ? 'Guardar cambios' : 'Agregar ingrediente'}
                                             </Button>
-                                        )}
-                                    </div>
-                                </Form>
-                            </CardBody>
-                        </Card>
+
+                                            {recetaEditando !== null && (
+                                                <Button color="secondary" outline type="button"
+                                                    onClick={cancelarEdicion} disabled={guardando}>
+                                                    Cancelar
+                                                </Button>
+                                            )}
+                                        </div>
+                                    </Form>
+                                </CardBody>
+                            </Card>
+                        )}
 
                         <h3>Ingredientes registrados</h3>
 
@@ -318,7 +328,7 @@ export default function RecetaEditor() {
                                     <th>Insumo</th>
                                     <th>Cantidad</th>
                                     <th>Unidad</th>
-                                    <th>Acciones</th>
+                                    {puedeAdministrar && <th>Acciones</th>}
                                 </tr>
                             </thead>
                             <tbody>
@@ -337,20 +347,22 @@ export default function RecetaEditor() {
                                             <td>{insumo?.name || 'Insumo no encontrado'}</td>
                                             <td>{receta.cantidad}</td>
                                             <td>{receta.unidad || insumo?.unit || 'Sin unidad'}</td>
-                                            <td>
-                                                <div className="d-flex gap-2">
-                                                    <Button color="secondary" size="sm"
-                                                        onClick={() => editarReceta(receta)}
-                                                        disabled={guardando}>
-                                                        Editar
-                                                    </Button>
-                                                    <Button color="danger" outline size="sm"
-                                                        onClick={() => manejarEliminarReceta(receta.id)}
-                                                        disabled={guardando}>
-                                                        Eliminar
-                                                    </Button>
-                                                </div>
-                                            </td>
+                                            {puedeAdministrar && (
+                                                <td>
+                                                    <div className="d-flex gap-2">
+                                                        <Button color="secondary" size="sm"
+                                                            onClick={() => editarReceta(receta)}
+                                                            disabled={guardando}>
+                                                            Editar
+                                                        </Button>
+                                                        <Button color="danger" outline size="sm"
+                                                            onClick={() => manejarEliminarReceta(receta.id)}
+                                                            disabled={guardando}>
+                                                            Eliminar
+                                                        </Button>
+                                                    </div>
+                                                </td>
+                                            )}
                                         </tr>
                                     );
                                 })}

@@ -1,3 +1,5 @@
+import { obtenerSesion } from '../../api/session.js';
+import { puedeAdministrarProductos } from '../../utils/permisos.js';
 import { useCallback, useEffect, useState } from 'react';
 import {
     Alert, Badge, Button, Card, CardBody, FormGroup,
@@ -10,6 +12,9 @@ import {
 } from '../../api/inventario.js';
 
 export default function Productos() {
+    // verifica si el usuario puede modificar productos y recetas
+    const puedeAdministrar = puedeAdministrarProductos(obtenerSesion()?.user);
+
     const [productos, setProductos] = useState([]);
     const [loading, setLoading] = useState(true);
     const [guardando, setGuardando] = useState(false);
@@ -77,6 +82,7 @@ export default function Productos() {
     });
 
     function abrirFormulario(producto = null) {
+        if (!puedeAdministrar) return;
         setProductoSeleccionado(producto);
         setMostrarFormulario(true);
         setMensaje('');
@@ -90,6 +96,7 @@ export default function Productos() {
 
     // Registra o actualiza un producto.
     async function guardar(datos) {
+        if (!puedeAdministrar) return;
         setGuardando(true);
         setError('');
         setMensaje('');
@@ -110,6 +117,7 @@ export default function Productos() {
     }
 
     async function manejarEliminar(producto) {
+        if (!puedeAdministrar) return;
         if (!window.confirm(`¿Deseas eliminar "${producto.nombre}"?`)) {
             return;
         }
@@ -165,23 +173,25 @@ export default function Productos() {
                 <div>
                     <h2 className="mb-1">Productos</h2>
                     <small className="text-muted">
-                        Administra productos elaborados y empacados.
+                        {puedeAdministrar ? 'Administra productos elaborados y empacados.' : 'Consulta productos elaborados y empacados.'}
                     </small>
                 </div>
 
-                <Button
-                    color="primary"
-                    onClick={() => abrirFormulario()}
-                    disabled={guardando}
-                >
-                    + Nuevo producto
-                </Button>
+                {puedeAdministrar && (
+                    <Button
+                        color="primary"
+                        onClick={() => abrirFormulario()}
+                        disabled={guardando}
+                    >
+                        + Nuevo producto
+                    </Button>
+                )}
             </div>
 
             {mensaje && <Alert color="success">{mensaje}</Alert>}
             {error && <Alert color="danger">{error}</Alert>}
 
-            {mostrarFormulario && (
+            {puedeAdministrar && mostrarFormulario && (
                 <Card className="mb-3">
                     <CardBody>
                         <ProductoForm
@@ -284,7 +294,7 @@ export default function Productos() {
                                     <th>Precio</th>
                                     <th>Existencias</th>
                                     <th>Estado</th>
-                                    <th>Acciones</th>
+                                    {puedeAdministrar && <th>Acciones</th>}
                                 </tr>
                             </thead>
                             <tbody>
@@ -316,24 +326,26 @@ export default function Productos() {
                                                     {activo ? 'Activo' : 'Inactivo'}
                                                 </Badge>
                                             </td>
-                                            <td>
-                                                <div className="d-flex gap-2">
-                                                    <Button
-                                                        color="secondary" size="sm"
-                                                        onClick={() => abrirFormulario(producto)}
-                                                        disabled={guardando}
-                                                    >
-                                                        Editar
-                                                    </Button>
-                                                    <Button
-                                                        color="danger" outline size="sm"
-                                                        onClick={() => manejarEliminar(producto)}
-                                                        disabled={guardando}
-                                                    >
-                                                        Eliminar
-                                                    </Button>
-                                                </div>
-                                            </td>
+                                            {puedeAdministrar && (
+                                                <td>
+                                                    <div className="d-flex gap-2">
+                                                        <Button
+                                                            color="secondary" size="sm"
+                                                            onClick={() => abrirFormulario(producto)}
+                                                            disabled={guardando}
+                                                        >
+                                                            Editar
+                                                        </Button>
+                                                        <Button
+                                                            color="danger" outline size="sm"
+                                                            onClick={() => manejarEliminar(producto)}
+                                                            disabled={guardando}
+                                                        >
+                                                            Eliminar
+                                                        </Button>
+                                                    </div>
+                                                </td>
+                                            )}
                                         </tr>
                                     );
                                 })}

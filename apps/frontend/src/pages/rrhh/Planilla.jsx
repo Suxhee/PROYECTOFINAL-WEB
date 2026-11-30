@@ -31,27 +31,104 @@ function obtenerValor(empleado, posibles) {
   return 0;
 }
 
+// obtiene la fecha actual de El Salvador
+function obtenerFechaActual() {
+  const partes = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/El_Salvador",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+
+  const obtenerParte = tipo =>
+    Number(partes.find(parte => parte.type === tipo).value);
+
+  return {
+    anio: obtenerParte("year"),
+    mes: obtenerParte("month"),
+    dia: obtenerParte("day"),
+  };
+}
+
 export default function Planilla() {
   // Inicializa el período con el año, mes y quincena actuales.
-  const hoy = new Date();
-  const [anio, setAnio] = useState(String(hoy.getFullYear()));
-  const [mes, setMes] = useState(String(hoy.getMonth() + 1));
-  const [quincena, setQuincena] = useState(hoy.getDate() <= 15 ? "1" : "2");
+  const hoy = obtenerFechaActual();
+  const [anio, setAnio] = useState(String(hoy.anio));
+  const [mes, setMes] = useState(String(hoy.mes));
+  const [quincena, setQuincena] = useState(hoy.dia <= 15 ? "1" : "2");
   const [planilla, setPlanilla] = useState(null);
   const [empleadoSeleccionado, setEmpleadoSeleccionado] = useState(null);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState("");
   const [confirmar, setConfirmar] = useState(false);
 
+  // valida que el periodo seleccionado sea valido y no sea futuro
+  function validarPeriodo() {
+    const anioSeleccionado = Number(anio);
+    const mesSeleccionado = Number(mes);
+    const quincenaSeleccionada = Number(quincena);
+
+    if (
+      !Number.isInteger(anioSeleccionado) ||
+      anioSeleccionado < 2020 ||
+      anioSeleccionado > 2100
+    ) {
+      setError("Año inválido.");
+      return false;
+    }
+
+    if (
+      !Number.isInteger(mesSeleccionado) ||
+      mesSeleccionado < 1 ||
+      mesSeleccionado > 12
+    ) {
+      setError("Mes inválido.");
+      return false;
+    }
+
+    if (![1, 2].includes(quincenaSeleccionada)) {
+      setError("Quincena inválida.");
+      return false;
+    }
+
+    const fechaActual = obtenerFechaActual();
+
+    const inicioQuincena = Date.UTC(
+      anioSeleccionado,
+      mesSeleccionado - 1,
+      quincenaSeleccionada === 1 ? 1 : 16
+    );
+
+    const fechaHoy = Date.UTC(
+      fechaActual.anio,
+      fechaActual.mes - 1,
+      fechaActual.dia
+    );
+
+    // impide generar una planilla antes de que comience su quincena
+    if (inicioQuincena > fechaHoy) {
+      setError("La quincena seleccionada todavía no ha comenzado.");
+      return false;
+    }
+
+    setError("");
+    return true;
+  }
+
   // Valida el período, confirma la acción y solicita generar la planilla.
   function manejarGeneracion(evento) {
     evento.preventDefault();
+
+    if (cargando || !validarPeriodo()) return;
+
     setConfirmar(true);
   }
+
   async function confirmarGeneracion() {
     setConfirmar(false);
-    if (cargando) return;
-    if (!Number.isInteger(Number(anio)) || Number(anio) < 2020 || Number(anio) > 2100) { setError("Año inválido."); return; }
+
+    // vuelve a validar antes de enviar la solicitud al backend
+    if (cargando || !validarPeriodo()) return;
 
     setCargando(true);
     setError("");
