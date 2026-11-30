@@ -2,6 +2,32 @@
 use origenes_sv;
 GO
 
+-- Extensiones requeridas por la API; son seguras al volver a aplicar el script.
+IF COL_LENGTH('catalogo.producto', 'categoria') IS NULL
+  ALTER TABLE catalogo.producto ADD categoria VARCHAR(50) NULL;
+IF COL_LENGTH('catalogo.producto', 'id_insumo_reventa') IS NULL
+  ALTER TABLE catalogo.producto ADD id_insumo_reventa INT NULL;
+IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = 'fk_producto_insumo_reventa')
+  ALTER TABLE catalogo.producto ADD CONSTRAINT fk_producto_insumo_reventa
+    FOREIGN KEY (id_insumo_reventa) REFERENCES catalogo.insumo(id_insumo);
+IF COL_LENGTH('compras.compra_inventario', 'tipo_documento') IS NULL
+  ALTER TABLE compras.compra_inventario ADD tipo_documento VARCHAR(10) NULL;
+IF COL_LENGTH('compras.compra_inventario', 'categoria') IS NULL
+  ALTER TABLE compras.compra_inventario ADD categoria VARCHAR(10) NULL;
+IF COL_LENGTH('caja.pago_caja', 'referencia') IS NULL
+  ALTER TABLE caja.pago_caja ADD referencia VARCHAR(100) NULL;
+IF COL_LENGTH('caja.pago_caja', 'monto_recibido') IS NULL
+  ALTER TABLE caja.pago_caja ADD monto_recibido DECIMAL(14,2) NULL;
+IF COL_LENGTH('caja.pago_caja', 'cambio') IS NULL
+  ALTER TABLE caja.pago_caja ADD cambio DECIMAL(14,2) NULL;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes
+               WHERE object_id = OBJECT_ID('ventas.factura_pedido')
+                 AND name = 'uq_factura_pedido_clave_idempotencia')
+  CREATE UNIQUE INDEX uq_factura_pedido_clave_idempotencia
+    ON ventas.factura_pedido(clave_idempotencia)
+    WHERE clave_idempotencia IS NOT NULL;
+GO
+
 -----------------------------------------------------------
 -- 1. PROCEDIMIENTOS DE SEGURIDAD (esquema seguridad)
 
@@ -178,6 +204,66 @@ BEGIN
   SET NOCOUNT ON;
   DELETE FROM seguridad.sesion WHERE token_hash = @token_hash;
   SELECT @@ROWCOUNT AS sesiones_cerradas;
+END
+GO
+
+CREATE OR ALTER PROCEDURE seguridad.sp_cambiar_sucursal_sesion
+  @token_hash_actual VARCHAR(64),
+  @token_hash_nuevo VARCHAR(64),
+  @id_sucursal INT,
+  @minutos INT = 480
+AS
+BEGIN
+  SET NOCOUNT ON;
+  SET XACT_ABORT ON;
+
+  BEGIN TRY
+    IF @token_hash_actual IS NULL OR LEN(@token_hash_actual) <> 64
+       OR @token_hash_nuevo IS NULL OR LEN(@token_hash_nuevo) <> 64
+       OR @token_hash_actual = @token_hash_nuevo
+      THROW 51020, 'Los hashes de sesion no son validos.', 1;
+    IF @minutos IS NULL OR @minutos < 1 OR @minutos > 10080
+      THROW 51021, 'La duracion de la sesion no es valida.', 1;
+
+    BEGIN TRANSACTION;
+
+    DECLARE @id_usuario INT;
+    SELECT @id_usuario = u.id_usuario
+    FROM seguridad.sesion AS s WITH (UPDLOCK, HOLDLOCK)
+    JOIN seguridad.usuario AS u ON u.id_usuario = s.id_usuario
+    WHERE s.token_hash = @token_hash_actual
+      AND s.expira > SYSDATETIME()
+      AND u.activo = 1;
+
+    IF @id_usuario IS NULL
+      THROW 51004, 'La sesion no esta autorizada para cambiar de sucursal.', 1;
+
+    EXEC seguridad.sp_asegurar_permiso
+      @id_usuario = @id_usuario,
+      @roles_permitidos = 'ADMIN';
+
+    IF NOT EXISTS (
+      SELECT 1
+      FROM catalogo.sucursal
+      WHERE id_sucursal = @id_sucursal AND activa = 1
+    )
+      THROW 51004, 'La sucursal no esta autorizada o activa.', 1;
+
+    UPDATE seguridad.sesion
+    SET token_hash = @token_hash_nuevo,
+        expira = DATEADD(MINUTE, @minutos, SYSDATETIME())
+    WHERE token_hash = @token_hash_actual;
+
+    IF @@ROWCOUNT <> 1
+      THROW 51004, 'La sesion ya no esta vigente.', 1;
+
+    COMMIT TRANSACTION;
+    SELECT @id_usuario AS id_usuario;
+  END TRY
+  BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    THROW;
+  END CATCH
 END
 GO
 
@@ -481,7 +567,10 @@ CREATE OR ALTER PROCEDURE caja.sp_registrar_pago_caja
   @id_factura_pedido INT,
   @metodo_pago VARCHAR(15),
   @monto NUMERIC(14,2),
-  @id_pago INT = NULL OUTPUT
+  @id_pago INT = NULL OUTPUT,
+  @referencia VARCHAR(100) = NULL,
+  @monto_recibido NUMERIC(14,2) = NULL,
+  @cambio NUMERIC(14,2) = NULL
 AS
 BEGIN
   SET NOCOUNT ON;
@@ -495,6 +584,16 @@ BEGIN
       THROW 52030, 'Metodo de pago invalido (EFECTIVO, TARJETA o DIGITAL).', 1;
     IF @monto IS NULL OR @monto <= 0
       THROW 52031, 'El monto debe ser mayor que cero.', 1;
+    IF @referencia IS NOT NULL AND LEN(@referencia) > 100
+      THROW 52038, 'La referencia excede 100 caracteres.', 1;
+    IF @metodo_pago = 'EFECTIVO'
+       AND (@monto_recibido IS NULL OR @monto_recibido < @monto OR @cambio IS NULL
+            OR @cambio <> @monto_recibido - @monto)
+      THROW 52039, 'El efectivo recibido o el cambio no coinciden con el monto.', 1;
+    IF @metodo_pago <> 'EFECTIVO'
+       AND (@monto_recibido IS NOT NULL AND @monto_recibido <> @monto
+            OR @cambio IS NOT NULL AND @cambio <> 0)
+      THROW 52040, 'El monto recibido debe coincidir con el total para pagos no efectivos.', 1;
 
     BEGIN TRAN;
 
@@ -532,8 +631,10 @@ BEGIN
     IF @monto > @saldo
       THROW 52037, 'El monto excede el saldo pendiente de la factura.', 1;
 
-    INSERT INTO caja.pago_caja (metodo_pago, monto_total, id_turno, id_factura_pedido)
-    VALUES (@metodo_pago, @monto, @id_turno, @id_factura_pedido);
+    INSERT INTO caja.pago_caja
+      (metodo_pago, monto_total, id_turno, id_factura_pedido, referencia, monto_recibido, cambio)
+    VALUES
+      (@metodo_pago, @monto, @id_turno, @id_factura_pedido, @referencia, @monto_recibido, @cambio);
 
     SET @id_pago = SCOPE_IDENTITY();
     COMMIT TRANSACTION;
@@ -920,7 +1021,7 @@ GO
 
 -- Entrega el pedido: descuenta del stock los insumos de las recetas de los productos
 -- ELABORADOS (cantidad_insumo * cantidad pedida) y registra los movimientos.
--- Los productos REVENTA no descuentan stock (el modelo no los vincula a un insumo).
+-- Los productos REVENTA descuentan el insumo de inventario asociado al producto.
 CREATE OR ALTER PROCEDURE ventas.sp_entregar_pedido
   @id_usuario INT,
   @id_pedido INT
@@ -958,6 +1059,13 @@ BEGIN
                  AND NOT EXISTS (SELECT 1 FROM catalogo.receta AS r
                                  WHERE r.id_producto = p.id_producto AND r.receta_disponible = 1))
       THROW 55004, 'Hay productos elaborados sin receta disponible.', 1;
+    IF EXISTS (SELECT 1
+               FROM ventas.detalle_pedido AS dp
+               JOIN catalogo.producto AS p ON p.id_producto = dp.id_producto
+               WHERE dp.id_pedido = @id_pedido
+                 AND p.tipo_producto = 'REVENTA'
+                 AND p.id_insumo_reventa IS NULL)
+      THROW 55006, 'Hay productos de reventa sin insumo de inventario asociado.', 1;
 
     -- Insumos requeridos por el pedido
     CREATE TABLE #requerido (id_insumo INT NOT NULL PRIMARY KEY, cantidad NUMERIC(14,3) NOT NULL);
@@ -970,6 +1078,32 @@ BEGIN
     JOIN catalogo.detalle_receta AS dr ON dr.id_receta = r.id_receta
     WHERE dp.id_pedido = @id_pedido
     GROUP BY dr.id_insumo;
+
+    ;WITH reventa AS (
+      SELECT p.id_insumo_reventa AS id_insumo, SUM(dp.cantidad) AS cantidad
+      FROM ventas.detalle_pedido AS dp
+      JOIN catalogo.producto AS p ON p.id_producto = dp.id_producto
+      WHERE dp.id_pedido = @id_pedido
+        AND p.tipo_producto = 'REVENTA'
+      GROUP BY p.id_insumo_reventa
+    )
+    UPDATE rq
+    SET rq.cantidad = rq.cantidad + rv.cantidad
+    FROM #requerido AS rq
+    JOIN reventa AS rv ON rv.id_insumo = rq.id_insumo;
+
+    ;WITH reventa AS (
+      SELECT p.id_insumo_reventa AS id_insumo, SUM(dp.cantidad) AS cantidad
+      FROM ventas.detalle_pedido AS dp
+      JOIN catalogo.producto AS p ON p.id_producto = dp.id_producto
+      WHERE dp.id_pedido = @id_pedido
+        AND p.tipo_producto = 'REVENTA'
+      GROUP BY p.id_insumo_reventa
+    )
+    INSERT INTO #requerido (id_insumo, cantidad)
+    SELECT rv.id_insumo, rv.cantidad
+    FROM reventa AS rv
+    WHERE NOT EXISTS (SELECT 1 FROM #requerido AS rq WHERE rq.id_insumo = rv.id_insumo);
 
     -- Faltantes (se bloquean las filas de stock mientras se revisan)
     SELECT @msg = STRING_AGG(
@@ -1000,6 +1134,172 @@ BEGIN
     UPDATE ventas.pedido SET estado = 'ENTREGADO' WHERE id_pedido = @id_pedido;
 
     COMMIT TRANSACTION;
+  END TRY
+  BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    THROW;
+  END CATCH
+END
+GO
+
+-- Registra pedido, consumo de inventario, factura y cobro como una sola operación.
+CREATE OR ALTER PROCEDURE ventas.sp_api_registrar_venta
+  @id_usuario INT,
+  @id_sucursal INT,
+  @id_turno INT,
+  @tipo_pedido VARCHAR(15),
+  @tipo_documento VARCHAR(3),
+  @cliente_json NVARCHAR(1000) = NULL,
+  @metodo_pago VARCHAR(15),
+  @referencia VARCHAR(100) = NULL,
+  @clave_idempotencia VARCHAR(64),
+  @detalle_json NVARCHAR(MAX),
+  @solicitud_json NVARCHAR(MAX),
+  @monto_recibido NUMERIC(14,2) = NULL
+AS
+BEGIN
+  SET NOCOUNT ON;
+  SET XACT_ABORT ON;
+
+  DECLARE @empleado_turno INT, @sucursal_turno INT, @pedido INT, @factura INT;
+  DECLARE @hash VARCHAR(64), @hash_existente VARCHAR(64), @total DECIMAL(14,2);
+  DECLARE @cambio NUMERIC(14,2);
+  DECLARE @detalle ventas.tt_detalle_pedido;
+  DECLARE @pedido_result TABLE (id_pedido INT, estado VARCHAR(15), total NUMERIC(10,2));
+  DECLARE @factura_result TABLE (
+    id_factura_pedido INT, correlativo VARCHAR(30), sub_total DECIMAL(14,2),
+    iva DECIMAL(14,2), total DECIMAL(14,2), pagada BIT
+  );
+  DECLARE @pago_result TABLE (id_pago INT, saldo_pendiente DECIMAL(14,2));
+  DECLARE @id_pago INT;
+
+  BEGIN TRY
+    IF @detalle_json IS NULL OR ISJSON(@detalle_json) <> 1
+      THROW 53020, 'El detalle de la venta debe ser un JSON valido.', 1;
+    IF @solicitud_json IS NULL OR ISJSON(@solicitud_json) <> 1
+      THROW 53021, 'La solicitud de venta debe ser un JSON valido.', 1;
+    IF @clave_idempotencia IS NULL OR LEN(LTRIM(RTRIM(@clave_idempotencia))) = 0
+      THROW 53022, 'La clave de idempotencia es obligatoria.', 1;
+    IF @metodo_pago IS NULL OR @metodo_pago NOT IN ('EFECTIVO', 'TARJETA', 'DIGITAL')
+      THROW 53023, 'Metodo de pago invalido.', 1;
+    IF @referencia IS NOT NULL AND LEN(@referencia) > 100
+      THROW 53024, 'La referencia excede 100 caracteres.', 1;
+
+    SET @hash = CONVERT(VARCHAR(64), HASHBYTES('SHA2_256', @solicitud_json), 2);
+
+    BEGIN TRANSACTION;
+
+    SELECT @empleado_turno = t.id_empleado, @sucursal_turno = c.id_sucursal
+    FROM caja.turno_caja AS t WITH (UPDLOCK, HOLDLOCK)
+    JOIN caja.caja AS c ON c.id_caja = t.id_caja
+    WHERE t.id_turno = @id_turno AND t.fecha_cierre IS NULL;
+
+    IF @sucursal_turno IS NULL OR @sucursal_turno <> @id_sucursal
+      THROW 53025, 'El turno no esta abierto en la sucursal de la venta.', 1;
+
+    EXEC seguridad.sp_asegurar_permiso
+      @id_usuario = @id_usuario,
+      @roles_permitidos = 'ADMIN,GERENTE,CAJERO',
+      @id_sucursal = @id_sucursal;
+
+    SELECT @pedido = p.id_pedido, @factura = f.id_factura_pedido,
+           @hash_existente = f.solicitud_hash
+    FROM ventas.factura_pedido AS f WITH (UPDLOCK, HOLDLOCK)
+    JOIN ventas.pedido AS p ON p.id_pedido = f.id_pedido
+    WHERE f.clave_idempotencia = @clave_idempotencia;
+
+    IF @factura IS NOT NULL
+    BEGIN
+      IF COALESCE(@hash_existente, '') <> @hash
+        THROW 53026, 'La clave de idempotencia ya se uso con otra venta.', 1;
+      COMMIT TRANSACTION;
+      SELECT p.id_pedido, f.id_factura_pedido, f.correlativo, p.fecha,
+             f.sub_total AS subtotal, f.iva, f.total, f.tipo_documento AS tipoDocumento,
+             f.cliente_json AS clienteJson, pc.metodo_pago AS metodoPago,
+             pc.monto_total AS montoPagado, pc.referencia,
+             pc.monto_recibido AS montoRecibido, pc.cambio
+      FROM ventas.pedido AS p
+      JOIN ventas.factura_pedido AS f ON f.id_pedido = p.id_pedido
+      OUTER APPLY (
+        SELECT TOP (1) metodo_pago, monto_total, referencia, monto_recibido, cambio
+        FROM caja.pago_caja
+        WHERE id_factura_pedido = f.id_factura_pedido
+        ORDER BY id_pago DESC
+      ) AS pc
+      WHERE f.id_factura_pedido = @factura;
+      RETURN;
+    END
+
+    IF EXISTS (
+      SELECT 1
+      FROM OPENJSON(@detalle_json)
+      WITH (id_producto INT '$.productId', cantidad INT '$.quantity')
+      WHERE id_producto IS NULL OR cantidad IS NULL OR cantidad <= 0
+    )
+      THROW 53027, 'El detalle contiene productos o cantidades invalidas.', 1;
+
+    INSERT INTO @detalle (id_producto, cantidad)
+    SELECT id_producto, cantidad
+    FROM OPENJSON(@detalle_json)
+    WITH (id_producto INT '$.productId', cantidad INT '$.quantity');
+
+    IF NOT EXISTS (SELECT 1 FROM @detalle)
+      THROW 53028, 'La venta debe incluir al menos un producto.', 1;
+
+    INSERT INTO @pedido_result
+    EXEC ventas.sp_registrar_pedido
+      @id_usuario = @id_usuario,
+      @id_sucursal = @id_sucursal,
+      @tipo_pedido = @tipo_pedido,
+      @detalle = @detalle,
+      @id_pedido = @pedido OUTPUT;
+
+    EXEC ventas.sp_entregar_pedido
+      @id_usuario = @id_usuario,
+      @id_pedido = @pedido;
+
+    INSERT INTO @factura_result
+    EXEC ventas.sp_facturar_pedido
+      @id_usuario = @id_usuario,
+      @id_pedido = @pedido,
+      @tipo_documento = @tipo_documento,
+      @cliente_json = @cliente_json,
+      @clave_idempotencia = @clave_idempotencia,
+      @solicitud_hash = @hash,
+      @id_factura_pedido = @factura OUTPUT;
+
+    SELECT @total = total FROM @factura_result;
+    IF @factura IS NULL OR @total IS NULL OR @total <= 0
+      THROW 53029, 'No se pudo generar la factura de la venta.', 1;
+    IF @metodo_pago = 'EFECTIVO'
+       AND (@monto_recibido IS NULL OR @monto_recibido < @total)
+      THROW 53030, 'El efectivo recibido es inferior al total calculado por el servidor.', 1;
+    IF @metodo_pago <> 'EFECTIVO' SET @monto_recibido = @total;
+    SET @cambio = CASE WHEN @metodo_pago = 'EFECTIVO' THEN @monto_recibido - @total ELSE 0 END;
+
+    INSERT INTO @pago_result
+    EXEC caja.sp_registrar_pago_caja
+      @id_usuario = @id_usuario,
+      @id_turno = @id_turno,
+      @id_factura_pedido = @factura,
+      @metodo_pago = @metodo_pago,
+      @monto = @total,
+      @id_pago = @id_pago OUTPUT,
+      @referencia = @referencia,
+      @monto_recibido = @monto_recibido,
+      @cambio = @cambio;
+
+    COMMIT TRANSACTION;
+
+    SELECT p.id_pedido, f.id_factura_pedido, f.correlativo, p.fecha,
+           f.sub_total AS subtotal, f.iva, f.total, f.tipo_documento AS tipoDocumento,
+           f.cliente_json AS clienteJson, pc.metodo_pago AS metodoPago,
+           pc.monto_total AS montoPagado, pc.referencia,
+           pc.monto_recibido AS montoRecibido, pc.cambio
+    FROM ventas.pedido AS p
+    JOIN ventas.factura_pedido AS f ON f.id_pedido = p.id_pedido
+    JOIN caja.pago_caja AS pc ON pc.id_factura_pedido = f.id_factura_pedido
+    WHERE f.id_factura_pedido = @factura;
   END TRY
   BEGIN CATCH
     IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
@@ -1381,6 +1681,157 @@ BEGIN
 END
 GO
 
+CREATE OR ALTER PROCEDURE compras.sp_api_guardar_proveedor
+  @uid INT,
+  @branch INT,
+  @supplier INT = NULL,
+  @compania VARCHAR(50),
+  @contacto VARCHAR(50),
+  @correo VARCHAR(50),
+  @telefono VARCHAR(20) = NULL,
+  @direccion VARCHAR(100) = NULL,
+  @activo BIT = 1
+AS
+BEGIN
+  SET NOCOUNT ON;
+  SET XACT_ABORT ON;
+  DECLARE @id INT;
+  BEGIN TRY
+    EXEC seguridad.sp_asegurar_permiso
+      @id_usuario = @uid, @roles_permitidos = 'ADMIN,GERENTE,COMPRAS', @id_sucursal = @branch;
+    IF @compania IS NULL OR LEN(LTRIM(RTRIM(@compania))) = 0 OR LEN(@compania) > 50
+      THROW 56040, 'La compania debe tener entre 1 y 50 caracteres.', 1;
+    IF @contacto IS NULL OR LEN(LTRIM(RTRIM(@contacto))) = 0 OR LEN(@contacto) > 50
+      THROW 56041, 'El nombre del contacto es obligatorio.', 1;
+    IF @correo IS NULL OR LEN(@correo) > 50 OR @correo NOT LIKE '%@%.%'
+      THROW 56042, 'El correo del proveedor no es valido.', 1;
+    IF @activo IS NULL THROW 56043, 'El estado del proveedor no es valido.', 1;
+
+    IF @supplier IS NULL
+      INSERT INTO compras.proveedor ([compañia], nombre_contacto, correo, numero_telefonico, direccion, activo)
+      VALUES (LTRIM(RTRIM(@compania)), LTRIM(RTRIM(@contacto)), LOWER(LTRIM(RTRIM(@correo))), NULLIF(LTRIM(RTRIM(@telefono)), ''), NULLIF(LTRIM(RTRIM(@direccion)), ''), @activo);
+    ELSE
+    BEGIN
+      UPDATE compras.proveedor
+      SET [compañia] = LTRIM(RTRIM(@compania)),
+          nombre_contacto = LTRIM(RTRIM(@contacto)),
+          correo = LOWER(LTRIM(RTRIM(@correo))),
+          numero_telefonico = NULLIF(LTRIM(RTRIM(@telefono)), ''),
+          direccion = NULLIF(LTRIM(RTRIM(@direccion)), ''),
+          activo = @activo
+      WHERE id_proveedor = @supplier;
+      IF @@ROWCOUNT = 0 THROW 56044, 'El proveedor no existe.', 1;
+    END
+    SET @id = COALESCE(@supplier, CONVERT(INT, SCOPE_IDENTITY()));
+    SELECT @id AS id_proveedor;
+  END TRY
+  BEGIN CATCH
+    THROW;
+  END CATCH
+END
+GO
+
+CREATE OR ALTER PROCEDURE compras.sp_api_registrar_compra
+  @uid INT,
+  @branch INT,
+  @supplier INT,
+  @fecha DATE,
+  @numero_factura VARCHAR(50),
+  @tipo_documento VARCHAR(10),
+  @categoria VARCHAR(10),
+  @credito BIT,
+  @detalle_json NVARCHAR(MAX),
+  @fecha_limite DATE = NULL,
+  @metodo_pago VARCHAR(15) = NULL
+AS
+BEGIN
+  SET NOCOUNT ON;
+  SET XACT_ABORT ON;
+  DECLARE @detalle compras.tt_detalle_compra;
+  DECLARE @compra INT, @factura INT, @total DECIMAL(14,2);
+  DECLARE @fecha_vencimiento DATE;
+  DECLARE @compra_result TABLE (
+    id_compra_inventario INT, estado VARCHAR(15), subtotal DECIMAL(14,2),
+    iva DECIMAL(14,2), total DECIMAL(14,2)
+  );
+  DECLARE @factura_result TABLE (id_factura INT, total DECIMAL(14,2));
+  DECLARE @pago_result TABLE (id_pago INT, saldo_pendiente DECIMAL(14,2));
+  DECLARE @id_pago INT;
+  BEGIN TRY
+    EXEC seguridad.sp_asegurar_permiso
+      @id_usuario = @uid, @roles_permitidos = 'ADMIN,GERENTE,COMPRAS', @id_sucursal = @branch;
+    IF @fecha IS NULL OR @numero_factura IS NULL OR LEN(LTRIM(RTRIM(@numero_factura))) = 0 OR LEN(@numero_factura) > 50
+      THROW 56045, 'La fecha y numero de factura son obligatorios.', 1;
+    IF @tipo_documento NOT IN ('factura', 'ccf') OR @categoria NOT IN ('costo', 'gasto')
+      THROW 56046, 'El tipo o categoria de compra no es valido.', 1;
+    IF @credito IS NULL THROW 56047, 'La condicion de pago no es valida.', 1;
+    IF @credito = 1 AND (@fecha_limite IS NULL OR @fecha_limite < @fecha)
+      THROW 56048, 'La compra a credito requiere una fecha limite valida.', 1;
+    IF @credito = 0 AND (@metodo_pago IS NULL OR @metodo_pago NOT IN ('EFECTIVO','TRANSFERENCIA','TARJETA','CHEQUE'))
+      THROW 56049, 'Selecciona un medio de pago valido para la compra de contado.', 1;
+    IF @detalle_json IS NULL OR ISJSON(@detalle_json) <> 1
+      THROW 56050, 'El detalle de compra debe ser un JSON valido.', 1;
+    IF EXISTS (
+      SELECT 1
+      FROM OPENJSON(@detalle_json)
+      WITH (id_insumo INT '$.inventoryItemId',
+            cantidad_paquete DECIMAL(14,2) '$.quantityPackages',
+            unidades_paquete DECIMAL(14,2) '$.unitsPerPackage',
+            costo_paquete DECIMAL(14,2) '$.packageCost')
+      WHERE id_insumo IS NULL OR cantidad_paquete IS NULL OR cantidad_paquete <= 0
+         OR unidades_paquete IS NULL OR unidades_paquete <= 0
+         OR costo_paquete IS NULL OR costo_paquete <= 0
+    )
+      THROW 56051, 'El detalle contiene insumos, cantidades o costos invalidos.', 1;
+
+    INSERT INTO @detalle (id_insumo, cantidad_paquete, unidades_paquete, costo_paquete)
+    SELECT id_insumo, cantidad_paquete, unidades_paquete, costo_paquete
+    FROM OPENJSON(@detalle_json)
+    WITH (id_insumo INT '$.inventoryItemId',
+          cantidad_paquete DECIMAL(14,2) '$.quantityPackages',
+          unidades_paquete DECIMAL(14,2) '$.unitsPerPackage',
+          costo_paquete DECIMAL(14,2) '$.packageCost');
+    IF NOT EXISTS (SELECT 1 FROM @detalle)
+      THROW 56052, 'La compra debe incluir al menos un insumo.', 1;
+    IF EXISTS (SELECT id_insumo FROM @detalle GROUP BY id_insumo HAVING COUNT(*) > 1)
+      THROW 56053, 'No se permiten insumos duplicados en la compra.', 1;
+
+    BEGIN TRANSACTION;
+    SET @fecha_vencimiento = COALESCE(@fecha_limite, @fecha);
+    INSERT INTO @compra_result
+    EXEC compras.sp_registrar_compra
+      @id_usuario = @uid, @id_sucursal = @branch, @id_proveedor = @supplier,
+      @detalle = @detalle, @fecha_compra = @fecha, @numero_factura = @numero_factura,
+      @credito = @credito, @id_compra_inventario = @compra OUTPUT;
+
+    UPDATE compras.compra_inventario
+    SET tipo_documento = @tipo_documento, categoria = @categoria
+    WHERE id_compra_inventario = @compra;
+    SELECT @total = total FROM @compra_result;
+
+    EXEC compras.sp_recibir_compra @id_usuario = @uid, @id_compra_inventario = @compra;
+    INSERT INTO @factura_result
+    EXEC compras.sp_registrar_factura_compra
+      @id_usuario = @uid, @id_compra_inventario = @compra,
+      @fecha_emision = @fecha, @fecha_limite = @fecha_vencimiento,
+      @id_factura = @factura OUTPUT;
+
+    IF @credito = 0
+      INSERT INTO @pago_result
+      EXEC compras.sp_registrar_pago_proveedor
+        @id_usuario = @uid, @id_factura = @factura, @monto = @total,
+        @metodo_pago = @metodo_pago, @fecha_pago = @fecha, @id_pago = @id_pago OUTPUT;
+
+    COMMIT TRANSACTION;
+    SELECT @compra AS id_compra_inventario, @factura AS id_factura, @total AS total;
+  END TRY
+  BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    THROW;
+  END CATCH
+END
+GO
+
 -----------------------------------------------------------
 -- 5. PROCEDIMIENTOS DE INVENTARIO (esquema inventario)
 
@@ -1561,19 +2012,289 @@ BEGIN
 END
 GO
 
+CREATE OR ALTER PROCEDURE inventario.sp_api_guardar_insumo
+  @uid INT,
+  @branch INT,
+  @insumo INT = NULL,
+  @nombre VARCHAR(100),
+  @unidad VARCHAR(10),
+  @precio NUMERIC(10,2) = 0,
+  @stock_minimo NUMERIC(14,3) = 0,
+  @stock_inicial NUMERIC(14,3) = 0,
+  @activo BIT = 1
+AS
+BEGIN
+  SET NOCOUNT ON;
+  SET XACT_ABORT ON;
+  DECLARE @id INT;
+
+  BEGIN TRY
+    EXEC seguridad.sp_asegurar_permiso
+      @id_usuario = @uid, @roles_permitidos = 'ADMIN,GERENTE', @id_sucursal = @branch;
+
+    IF @nombre IS NULL OR LEN(LTRIM(RTRIM(@nombre))) = 0 OR LEN(@nombre) > 100
+      THROW 57030, 'El nombre del insumo debe tener entre 1 y 100 caracteres.', 1;
+    IF @unidad NOT IN ('g', 'kg', 'ml', 'l', 'oz', 'lb', 'unidad')
+      THROW 57031, 'La unidad de medida no es valida.', 1;
+    IF @precio IS NULL OR @precio < 0 OR @stock_minimo IS NULL OR @stock_minimo < 0
+      THROW 57032, 'El costo y el stock minimo no pueden ser negativos.', 1;
+    IF @stock_inicial IS NULL OR @stock_inicial < 0 OR @activo IS NULL
+      THROW 57033, 'El stock inicial o el estado no son validos.', 1;
+
+    BEGIN TRANSACTION;
+
+    IF @insumo IS NULL
+    BEGIN
+      INSERT INTO catalogo.insumo (nombre, cant_unidad, unidad_medida, precio_unitario, tipo_insumo, activo)
+      VALUES (LTRIM(RTRIM(@nombre)), 1, @unidad, @precio, 'INSUMO', @activo);
+      SET @id = CONVERT(INT, SCOPE_IDENTITY());
+
+      INSERT INTO inventario.sucursal_insumo (stock_actual, stock_minimo, id_sucursal, id_insumo)
+      VALUES (@stock_inicial, @stock_minimo, @branch, @id);
+
+      IF @stock_inicial > 0
+        INSERT INTO inventario.movimiento (cantidad, motivo, referencia, fecha, id_sucursal, id_insumo, usuario_id)
+        VALUES (@stock_inicial, 'AJUSTE', 'STOCK-INICIAL', SYSDATETIME(), @branch, @id, @uid);
+    END
+    ELSE
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM inventario.sucursal_insumo WITH (UPDLOCK, HOLDLOCK)
+        WHERE id_sucursal = @branch AND id_insumo = @insumo
+      )
+        THROW 57034, 'El insumo no esta configurado en la sucursal.', 1;
+
+      UPDATE catalogo.insumo
+      SET nombre = LTRIM(RTRIM(@nombre)), unidad_medida = @unidad,
+          precio_unitario = @precio, activo = @activo
+      WHERE id_insumo = @insumo;
+
+      IF @@ROWCOUNT = 0
+        THROW 57035, 'El insumo no existe.', 1;
+
+      UPDATE inventario.sucursal_insumo
+      SET stock_minimo = @stock_minimo
+      WHERE id_sucursal = @branch AND id_insumo = @insumo;
+      SET @id = @insumo;
+    END
+
+    COMMIT TRANSACTION;
+    SELECT @id AS id_insumo;
+  END TRY
+  BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    THROW;
+  END CATCH
+END
+GO
+
+CREATE OR ALTER PROCEDURE inventario.sp_api_desactivar_insumo
+  @uid INT,
+  @branch INT,
+  @insumo INT
+AS
+BEGIN
+  SET NOCOUNT ON;
+  SET XACT_ABORT ON;
+  BEGIN TRY
+    EXEC seguridad.sp_asegurar_permiso
+      @id_usuario = @uid, @roles_permitidos = 'ADMIN,GERENTE', @id_sucursal = @branch;
+    IF NOT EXISTS (
+      SELECT 1 FROM inventario.sucursal_insumo
+      WHERE id_sucursal = @branch AND id_insumo = @insumo
+    )
+      THROW 57036, 'El insumo no esta configurado en la sucursal.', 1;
+    UPDATE catalogo.insumo SET activo = 0 WHERE id_insumo = @insumo;
+    IF @@ROWCOUNT = 0 THROW 57035, 'El insumo no existe.', 1;
+    SELECT @insumo AS id_insumo, CAST(0 AS BIT) AS activo;
+  END TRY
+  BEGIN CATCH
+    THROW;
+  END CATCH
+END
+GO
+
+CREATE OR ALTER PROCEDURE catalogo.sp_api_guardar_producto
+  @uid INT,
+  @branch INT,
+  @product INT = NULL,
+  @nombre VARCHAR(50),
+  @precio NUMERIC(10,2),
+  @tipo VARCHAR(15),
+  @categoria VARCHAR(50),
+  @insumo_reventa INT = NULL,
+  @activo BIT = 1
+AS
+BEGIN
+  SET NOCOUNT ON;
+  SET XACT_ABORT ON;
+  DECLARE @id INT;
+  BEGIN TRY
+    EXEC seguridad.sp_asegurar_permiso
+      @id_usuario = @uid, @roles_permitidos = 'ADMIN,GERENTE', @id_sucursal = @branch;
+    IF @nombre IS NULL OR LEN(LTRIM(RTRIM(@nombre))) = 0 OR LEN(@nombre) > 50
+      THROW 57100, 'El nombre del producto debe tener entre 1 y 50 caracteres.', 1;
+    IF @precio IS NULL OR @precio < 0 OR @tipo NOT IN ('ELABORADO', 'REVENTA')
+      THROW 57101, 'El precio o tipo de producto no es valido.', 1;
+    IF @categoria IS NULL OR LEN(LTRIM(RTRIM(@categoria))) = 0 OR LEN(@categoria) > 50
+      THROW 57102, 'La categoria del producto no es valida.', 1;
+    IF @activo IS NULL THROW 57103, 'El estado del producto no es valido.', 1;
+    IF @tipo = 'REVENTA' AND (@insumo_reventa IS NULL OR NOT EXISTS (
+      SELECT 1 FROM catalogo.insumo i
+      JOIN inventario.sucursal_insumo si ON si.id_insumo = i.id_insumo
+      WHERE i.id_insumo = @insumo_reventa AND i.activo = 1 AND si.id_sucursal = @branch
+    ))
+      THROW 57104, 'Selecciona un insumo activo configurado en esta sucursal para el producto empacado.', 1;
+    IF @tipo = 'ELABORADO' SET @insumo_reventa = NULL;
+
+    IF @product IS NULL
+      INSERT INTO catalogo.producto (nombre, tipo_producto, precio, disponible, categoria, id_insumo_reventa)
+      VALUES (LTRIM(RTRIM(@nombre)), @tipo, @precio, @activo, LTRIM(RTRIM(@categoria)), @insumo_reventa);
+    ELSE
+    BEGIN
+      UPDATE catalogo.producto
+      SET nombre = LTRIM(RTRIM(@nombre)), tipo_producto = @tipo, precio = @precio,
+          disponible = @activo, categoria = LTRIM(RTRIM(@categoria)),
+          id_insumo_reventa = @insumo_reventa
+      WHERE id_producto = @product;
+      IF @@ROWCOUNT = 0 THROW 57105, 'El producto no existe.', 1;
+    END
+    SET @id = COALESCE(@product, CONVERT(INT, SCOPE_IDENTITY()));
+    SELECT @id AS id_producto;
+  END TRY
+  BEGIN CATCH
+    THROW;
+  END CATCH
+END
+GO
+
+CREATE OR ALTER PROCEDURE catalogo.sp_api_desactivar_producto
+  @uid INT,
+  @branch INT,
+  @product INT
+AS
+BEGIN
+  SET NOCOUNT ON;
+  BEGIN TRY
+    EXEC seguridad.sp_asegurar_permiso
+      @id_usuario = @uid, @roles_permitidos = 'ADMIN,GERENTE', @id_sucursal = @branch;
+    UPDATE catalogo.producto SET disponible = 0 WHERE id_producto = @product;
+    IF @@ROWCOUNT = 0 THROW 57105, 'El producto no existe.', 1;
+    SELECT @product AS id_producto, CAST(0 AS BIT) AS activo;
+  END TRY
+  BEGIN CATCH
+    THROW;
+  END CATCH
+END
+GO
+
+CREATE OR ALTER PROCEDURE catalogo.sp_api_guardar_receta
+  @uid INT,
+  @branch INT,
+  @recipe INT = NULL,
+  @product INT,
+  @items_json NVARCHAR(MAX)
+AS
+BEGIN
+  SET NOCOUNT ON;
+  SET XACT_ABORT ON;
+  DECLARE @id INT;
+  DECLARE @items TABLE (id_insumo INT NOT NULL, cantidad NUMERIC(14,3) NOT NULL);
+  BEGIN TRY
+    EXEC seguridad.sp_asegurar_permiso
+      @id_usuario = @uid, @roles_permitidos = 'ADMIN,GERENTE', @id_sucursal = @branch;
+    IF @items_json IS NULL OR ISJSON(@items_json) <> 1
+      THROW 57200, 'Los ingredientes de la receta no son un JSON valido.', 1;
+    IF NOT EXISTS (SELECT 1 FROM catalogo.producto WHERE id_producto = @product AND disponible = 1 AND tipo_producto = 'ELABORADO')
+      THROW 57201, 'La receta debe pertenecer a un producto elaborado activo.', 1;
+    IF EXISTS (
+      SELECT 1
+      FROM OPENJSON(@items_json)
+      WITH (id_insumo INT '$.inventoryItemId', cantidad NUMERIC(14,3) '$.quantity')
+      WHERE id_insumo IS NULL OR cantidad IS NULL OR cantidad <= 0
+    )
+      THROW 57202, 'La receta contiene ingredientes o cantidades invalidas.', 1;
+    INSERT INTO @items (id_insumo, cantidad)
+    SELECT id_insumo, cantidad
+    FROM OPENJSON(@items_json)
+    WITH (id_insumo INT '$.inventoryItemId', cantidad NUMERIC(14,3) '$.quantity');
+    IF NOT EXISTS (SELECT 1 FROM @items)
+      THROW 57203, 'La receta debe tener al menos un ingrediente.', 1;
+    IF EXISTS (SELECT id_insumo FROM @items GROUP BY id_insumo HAVING COUNT(*) > 1)
+      THROW 57204, 'Un ingrediente aparece mas de una vez en la receta.', 1;
+    IF EXISTS (
+      SELECT 1 FROM @items x
+      LEFT JOIN catalogo.insumo i ON i.id_insumo = x.id_insumo
+      WHERE i.id_insumo IS NULL OR i.activo = 0
+    )
+      THROW 57205, 'La receta contiene insumos inexistentes o inactivos.', 1;
+
+    BEGIN TRANSACTION;
+    IF @recipe IS NULL
+    BEGIN
+      SELECT @id = id_receta FROM catalogo.receta WITH (UPDLOCK, HOLDLOCK)
+      WHERE id_producto = @product;
+      IF @id IS NULL
+      BEGIN
+        INSERT INTO catalogo.receta (id_producto, receta_disponible) VALUES (@product, 1);
+        SET @id = CONVERT(INT, SCOPE_IDENTITY());
+      END
+    END
+    ELSE
+    BEGIN
+      SELECT @id = id_receta FROM catalogo.receta WITH (UPDLOCK, HOLDLOCK)
+      WHERE id_receta = @recipe AND id_producto = @product;
+      IF @id IS NULL THROW 57206, 'La receta no existe para el producto indicado.', 1;
+    END
+
+    UPDATE catalogo.receta SET receta_disponible = 1 WHERE id_receta = @id;
+    DELETE FROM catalogo.detalle_receta WHERE id_receta = @id;
+    INSERT INTO catalogo.detalle_receta (cantidad_insumo, id_receta, id_insumo)
+    SELECT cantidad, @id, id_insumo FROM @items;
+    COMMIT TRANSACTION;
+    SELECT @id AS id_receta;
+  END TRY
+  BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    THROW;
+  END CATCH
+END
+GO
+
+CREATE OR ALTER PROCEDURE catalogo.sp_api_desactivar_receta
+  @uid INT,
+  @branch INT,
+  @recipe INT
+AS
+BEGIN
+  SET NOCOUNT ON;
+  BEGIN TRY
+    EXEC seguridad.sp_asegurar_permiso
+      @id_usuario = @uid, @roles_permitidos = 'ADMIN,GERENTE', @id_sucursal = @branch;
+    UPDATE catalogo.receta SET receta_disponible = 0 WHERE id_receta = @recipe;
+    IF @@ROWCOUNT = 0 THROW 57206, 'La receta no existe.', 1;
+    SELECT @recipe AS id_receta, CAST(0 AS BIT) AS activa;
+  END TRY
+  BEGIN CATCH
+    THROW;
+  END CATCH
+END
+GO
+
 -----------------------------------------------------------
 -- 6A. PROCEDIMIENTOS DE RRHH
 
 CREATE OR ALTER PROCEDURE rrhh.sp_api_guardar_empleado
- @uid INT,@employee INT=NULL,@nombre VARCHAR(150)=NULL,@dui VARCHAR(20)=NULL,@correo VARCHAR(100)=NULL,
+ @uid INT,@branch INT,@employee INT=NULL,@nombre VARCHAR(150)=NULL,@dui VARCHAR(20)=NULL,@correo VARCHAR(100)=NULL,
  @cargo VARCHAR(20)=NULL,@salario DECIMAL(12,2)=NULL,@ingreso DATE=NULL,@activo BIT=1
 AS
 BEGIN
  SET NOCOUNT ON; SET XACT_ABORT ON;
- DECLARE @branch INT,@self INT,@cargoId INT;
+ DECLARE @self INT,@cargoId INT;
  BEGIN TRY
-  EXEC seguridad.sp_asegurar_permiso @id_usuario=@uid,@roles_permitidos='ADMIN,RRHH',@id_empleado=@self OUTPUT;
-  SELECT @branch=id_sucursal FROM seguridad.usuario WHERE id_usuario=@uid;
+ EXEC seguridad.sp_asegurar_permiso @id_usuario=@uid,@roles_permitidos='ADMIN,RRHH',@id_sucursal=@branch,@id_empleado=@self OUTPUT;
+  IF @branch IS NULL OR NOT EXISTS(SELECT 1 FROM catalogo.sucursal WHERE id_sucursal=@branch AND activa=1)
+    THROW 58105,'La sucursal no existe o esta inactiva.',1;
   BEGIN TRAN;
   IF @employee IS NOT NULL AND NOT EXISTS(SELECT 1 FROM rrhh.asignacion_sucursal WITH(UPDLOCK,HOLDLOCK) WHERE id_empleado=@employee AND id_sucursal=@branch AND activa=1 AND fecha_asignacion<=CAST(SYSDATETIME() AS DATE) AND (fecha_fin IS NULL OR fecha_fin>=CAST(SYSDATETIME() AS DATE)))
     THROW 58100,'Empleado fuera de la sucursal.',1;
@@ -2071,6 +2792,44 @@ BEGIN
 END
 GO
 
+CREATE OR ALTER PROCEDURE nomina.sp_api_pagar_planilla
+  @uid INT,
+  @id_planilla INT,
+  @sucursal_id INT
+AS
+BEGIN
+  SET NOCOUNT ON;
+  SET XACT_ABORT ON;
+  DECLARE @periodo INT, @estado VARCHAR(20), @sucursal INT;
+  BEGIN TRY
+    BEGIN TRANSACTION;
+    SELECT @periodo = id_periodo, @estado = estado, @sucursal = sucursal_id
+    FROM nomina.planilla WITH (UPDLOCK, HOLDLOCK)
+    WHERE id_planilla = @id_planilla;
+    IF @periodo IS NULL THROW 58032, 'La planilla no existe.', 1;
+    IF @sucursal IS NULL OR @sucursal <> @sucursal_id
+      THROW 58033, 'La planilla no pertenece a la sucursal consultada.', 1;
+    EXEC seguridad.sp_asegurar_permiso
+      @id_usuario = @uid, @roles_permitidos = 'ADMIN,RRHH', @id_sucursal = @sucursal_id;
+    IF @estado <> 'GENERADA' THROW 58034, 'Solo se pueden pagar planillas generadas.', 1;
+
+    UPDATE nomina.planilla SET estado = 'PAGADA' WHERE id_planilla = @id_planilla;
+    IF NOT EXISTS (
+      SELECT 1 FROM nomina.planilla
+      WHERE id_periodo = @periodo AND estado NOT IN ('PAGADA', 'ANULADA')
+    )
+      UPDATE nomina.periodo_pago SET estado = 'PAGADO' WHERE id_periodo = @periodo;
+
+    COMMIT TRANSACTION;
+    SELECT @id_planilla AS id_planilla, 'PAGADA' AS estado;
+  END TRY
+  BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    THROW;
+  END CATCH
+END
+GO
+
 -----------------------------------------------------------
 -- 6B. PLANILLA QUINCENAL (calculo academico; no sustituye la planilla mensual)
 
@@ -2457,14 +3216,15 @@ END;
 GO
 
 CREATE OR ALTER PROCEDURE nomina.sp_api_generar_periodo
- @uid INT,@inicio DATE,@fin DATE
+ @uid INT,@sucursal_id INT,@inicio DATE,@fin DATE
 AS
 BEGIN
  SET NOCOUNT ON; SET XACT_ABORT ON;
  DECLARE @branch INT,@period INT;
  BEGIN TRY
-  EXEC seguridad.sp_asegurar_permiso @id_usuario=@uid,@roles_permitidos='ADMIN,RRHH';
-  SELECT @branch=id_sucursal FROM seguridad.usuario WHERE id_usuario=@uid;
+  IF @sucursal_id IS NULL THROW 58020,'La sucursal de consulta es obligatoria.',1;
+  EXEC seguridad.sp_asegurar_permiso @id_usuario=@uid,@roles_permitidos='ADMIN,RRHH',@id_sucursal=@sucursal_id;
+  SET @branch=@sucursal_id;
   BEGIN TRAN;
   SELECT @period=id_periodo FROM nomina.periodo_pago WITH(UPDLOCK,HOLDLOCK) WHERE fecha_inicio=@inicio AND fecha_fin=@fin;
   IF @period IS NULL

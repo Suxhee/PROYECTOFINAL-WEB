@@ -1,31 +1,27 @@
 # Base de datos — Orígenes SV
 
-Scripts de instalación para SQL Server. Se conserva la organización original del equipo. Las correcciones de permisos y de Caja/RRHH que antes estaban en los scripts 08 y 09 ya están incorporadas a los archivos 01, 02, 03 y 07.
+## Instalación nueva
 
-## Instalación nueva (base vacía)
+Para una instalación local nueva, sigue [scripts/README-setup.md](../scripts/README-setup.md) o ejecuta manualmente los siete scripts en este orden:
 
-**No ejecutar sobre una base existente.** El nombre original de instalación es `OrigenesSV`. Si se requiere otro nombre (p. ej. `OrigenesSV_Dev`), sustituir `OrigenesSV` por ese nombre en todos los scripts antes de ejecutarlos y usarlo también en `DB_NAME` del `.env` del backend. No sobrescribir una base existente. Los archivos no eliminan bases de datos.
+1. `01_tables.sql`
+2. `02_schemas.sql`
+3. `05_functions.sql`
+4. `03_procedures.sql`
+5. `04_triggers.sql`
+6. `06_views.sql`
+7. `07_security.sql`
 
-En SSMS, usar una conexión administrativa, abrir cada archivo individualmente y ejecutar el archivo completo (sin selección). Activar **Query > SQLCMD Mode**, especialmente para `01_tables.sql`, que se detiene si la base ya existe. Revisar Messages tras cada archivo y detenerse si hay errores.
+`01_tables.sql` crea `origenes_sv`. Si necesitas usar otra base, revisa y cambia coherentemente el nombre en los scripts, `DB_NAME` y las restricciones del instalador antes de ejecutarlos. No corras los scripts de instalación sobre una base existente: no reemplazan una migración revisada ni hacen respaldo.
 
-Orden de ejecución (las funciones deben existir antes de los procedimientos que las usan):
+El backend no crea ni modifica tablas automáticamente. Configura la cuenta SQL de servicio y sus permisos según la guía del [backend](../apps/backend/README.md).
 
-1. `01_tables.sql`: base, tablas e índices.
-2. `02_schemas.sql`: esquemas y transferencia de tablas.
-3. `05_functions.sql`: funciones auxiliares.
-4. `03_procedures.sql`: procedimientos originales, caja, empleados y planilla quincenal.
-5. `04_triggers.sql`: triggers originales.
-6. `06_views.sql`: vistas originales.
-7. `07_security.sql`: roles y permisos, incluidos los de las API.
+## Datos de demostración locales
 
-Se requiere configurar la cuenta SQL de servicio y su pertenencia a `rol_aplicacion`, el `.env` y los datos iniciales (sucursales, empleados, usuarios, cajas y asignaciones). No se incluyen credenciales. Los modelos de Sequelize no crean ni alteran las tablas automáticamente.
+Después de una instalación con `npm run setup`, puedes cargar datos de ejemplo ejecutando `08_data.sql` en SSMS sobre la base local seleccionada. Agrega insumos, existencias, productos, una receta, un proveedor y deducciones académicas de nómina. La cuenta `admin@origenes.test` se crea durante `setup` con la contraseña demo `123`; las cuentas adicionales creadas por la API también usan `123`. Este script no crea ni cambia cuentas.
 
-## Bases existentes y migraciones
+El script es opcional, solo para una base local sin cuentas ajenas al dominio `@origenes.test`, y no debe ejecutarse en una base compartida o de producción. Usa una transacción e inserciones condicionales para no duplicar los datos al repetirlo.
 
-Si la base ya recibió los scripts 08 y 09, no hay que volver a ejecutar ningún script por esta reorganización de archivos. Para una base existente que aún no los recibió, utilizar las migraciones 08 y 09 de la entrega anterior, tras respaldo y revisión del esquema; no ejecutar estos scripts de instalación sobre ella. Conservar esas migraciones en el historial Git o en un respaldo fuera de la carpeta de instalación.
+## Alcance de las pruebas
 
-## Alcance y verificación
-
-Se conservan los triggers, funciones, vistas y procedimientos originales, excepto las dos definiciones de cierre y cuadre parcial sustituidas por sus versiones de la migración 09. Se incorporan los cuatro procedimientos nuevos, la tabla `caja.movimiento_efectivo`, sus índices y los permisos previos de 08 y 09. La planilla quincenal usa el cálculo académico de la migración; requiere configurar deducciones y validarlo antes de utilizarlo para pagos reales. Esta reorganización no completa las operaciones pendientes de otros módulos.
-
-Verificación estática de archivos y definiciones realizada; falta ejecutar una instalación limpia y pruebas de integración en una instancia real de SQL Server.
+Las pruebas automatizadas verifican contratos y adaptadores sin conectarse a SQL Server. La instalación limpia, los procedimientos y los flujos transaccionales todavía deben validarse contra una instancia SQL Server local antes de considerar completa la demo.

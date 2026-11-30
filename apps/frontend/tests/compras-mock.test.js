@@ -28,8 +28,8 @@ beforeEach(() => {
   almacenamiento.clear();
   falloAlGuardar = false;
 });
-mock.module("../src/api/mode.js", {
-  exports: {
+mock.module(new URL("../src/api/mode.js", import.meta.url), {
+  namedExports: {
     modoDemostracion: true,
     usarMock: () => true,
     seleccionarApi: (real, simulado) => async (...args) =>
@@ -63,6 +63,7 @@ async function generarCompra(cambios = {}) {
     tipoDocumento: "factura",
     categoria: "gasto",
     condicionPago: "CONTADO",
+    metodoPago: "efectivo",
     fechaLimite: null,
     detalles: [
       {

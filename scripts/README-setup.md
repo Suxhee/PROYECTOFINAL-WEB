@@ -14,7 +14,7 @@ npm run dev
 
 El setup solicita el nombre de una base **nueva** (por defecto `OrigenesSV_Dev`), el usuario administrador SQL (por defecto `sa`), su contraseña (entrada oculta) y confirmación. No guardar ni compartir dicha contraseña. Ejecuta los siete scripts existentes en el orden 01, 02, 05, 03, 04, 06, 07; crea sucursal, cargo, empleado, asignación, caja y usuario ADMIN ficticios, una cuenta SQL local de servicio con `rol_aplicacion` y un secreto JWT aleatorio. Comprueba la autenticación SQL de servicio y los procedimientos de credenciales y sesiones. Escribe `apps/backend/.env` y, si no existe, `apps/frontend/.env`.
 
-Al terminar muestra el correo `admin@origenes.test` y una contraseña aleatoria distinta en cada instalación. Guardar esa contraseña en privado; no es la clave SQL. Abrir `http://127.0.0.1:5173` e iniciar sesión. Verificar `http://127.0.0.1:3000/api/health`. El catálogo y las deducciones de nómina requieren sus propios datos; el setup no completa funcionalidades pendientes de otros módulos.
+Al terminar muestra el correo `admin@origenes.test` y la contraseña demo fija `123`. Las cuentas nuevas creadas por la API también deben usar esa contraseña. Es solo para esta demostración local; no la reutilices en sistemas reales. No es la clave SQL. Abrir `http://127.0.0.1:5173` e iniciar sesión. Verificar `http://127.0.0.1:3000/api/health`. Para poblar los catálogos y deducciones de ejemplo, ejecuta opcionalmente `database/08_data.sql` en esa base local; consulta [la guía de base de datos](../database/README.md). El setup no completa funcionalidades pendientes de otros módulos.
 
 ## Instalaciones existentes
 

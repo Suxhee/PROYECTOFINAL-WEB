@@ -197,6 +197,10 @@ export default function FacturaCompra({ informarCambios, informarGuardado }) {
     if (!["CONTADO", "CREDITO"].includes(encabezado.condicionPago)) {
       nuevosErrores.push("La condición de pago no es válida.");
     }
+    if (encabezado.condicionPago === "CONTADO" &&
+      !["efectivo", "transferencia", "tarjeta", "cheque"].includes(encabezado.metodoPago ?? "efectivo")) {
+      nuevosErrores.push("Selecciona un medio de pago válido para la compra de contado.");
+    }
     if (!["factura", "ccf"].includes(encabezado.tipoDocumento)) {
       nuevosErrores.push("El tipo de documento no es válido.");
     }
@@ -284,6 +288,9 @@ export default function FacturaCompra({ informarCambios, informarGuardado }) {
         tipoDocumento: encabezado.tipoDocumento,
         categoria: encabezado.categoria,
         condicionPago: encabezado.condicionPago,
+        ...(encabezado.condicionPago === "CONTADO" && {
+          metodoPago: encabezado.metodoPago ?? "efectivo",
+        }),
         fechaLimite: esCredito ? encabezado.fechaLimite : null,
         detalles: detalles.map((detalle) => ({
           insumoId: Number(detalle.insumoId),
@@ -471,6 +478,24 @@ export default function FacturaCompra({ informarCambios, informarGuardado }) {
                 onChange={manejarCambio}
                 required
               />
+            </Col>
+          )}
+          {encabezado.condicionPago === "CONTADO" && (
+            <Col md={6}>
+              <FormField
+                id="compra-metodo-pago"
+                name="metodoPago"
+                label="Medio de pago"
+                type="select"
+                value={encabezado.metodoPago ?? "efectivo"}
+                onChange={manejarCambio}
+                required
+              >
+                <option value="efectivo">Efectivo</option>
+                <option value="transferencia">Transferencia</option>
+                <option value="tarjeta">Tarjeta</option>
+                <option value="cheque">Cheque</option>
+              </FormField>
             </Col>
           )}
         </Row>

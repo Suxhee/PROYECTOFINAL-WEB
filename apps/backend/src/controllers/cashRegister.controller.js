@@ -19,20 +19,22 @@ const state=async req=>{const caja=await current(req);return {abierta:!!caja,caj
 const estadoCaja=async(req,res)=>ok(res,await state(req));
 const cajaActual=async(req,res)=>{const caja=await current(req);if(!caja)fail(409,'No hay turno abierto.');return ok(res,caja);};
 async function abrirCaja(req,res){
+  const body=req.body??{};
   const {uid,branch,emp}=actor(req);
-  if(req.body.cajeroId!=null && id(req.body.cajeroId)!==emp)fail(403,'Solo puedes abrir un turno con tu propio usuario.');
-  let cajaId=req.body.cajaId;
+  if(body.cajeroId!=null && id(body.cajeroId)!==emp)fail(403,'Solo puedes abrir un turno con tu propio usuario.');
+  let cajaId=body.cajaId;
   if(cajaId==null){const available=await query('SELECT c.id_caja FROM caja.caja c WHERE c.id_sucursal=$branch AND c.abierta=1 AND NOT EXISTS(SELECT 1 FROM caja.turno_caja t WHERE t.id_caja=c.id_caja AND t.fecha_cierre IS NULL) ORDER BY c.numero_caja',{branch});if(available.length!==1)fail(409,'Se requiere seleccionar una caja física disponible (cajaId).');cajaId=available[0].id_caja;}
-  const cid=id(cajaId), initial=amount(req.body.montoInicial,'Fondo inicial');
+  const cid=id(cajaId), initial=amount(body.montoInicial,'Fondo inicial');
   if(!await one('SELECT id_caja FROM caja.caja WHERE id_caja=$cid AND id_sucursal=$branch',{cid,branch}))fail(404,'Caja no encontrada en tu sucursal.');
   await query('EXEC caja.sp_abrir_turno @id_usuario=$uid,@id_caja=$cid,@monto_inicial=$initial',{uid,cid,initial});
   return ok(res,await state(req),201);
 }
 async function cerrarCaja(req,res){
-  const turno=id(req.body.turnoId), caja=await current(req);
+  const body=req.body??{};
+  const turno=id(body.turnoId), caja=await current(req);
   if(!caja||caja.id!==turno)fail(409,'El turno ya no está abierto o no te pertenece.');
-  const efectivo=amount(req.body.efectivoContado), tarjeta=amount(req.body.tarjetaContada), digital=amount(req.body.digitalContado);
-  const observacion=String(req.body.observacion??'').trim();if(observacion.length>500)fail(400,'Observación demasiado larga.');
+  const efectivo=amount(body.efectivoContado), tarjeta=amount(body.tarjetaContada), digital=amount(body.digitalContado);
+  const observacion=String(body.observacion??'').trim();if(observacion.length>500)fail(400,'Observación demasiado larga.');
   if((efectivo!==caja.efectivoEsperado||tarjeta!==caja.tarjetaEsperada||digital!==caja.digitalEsperado)&&!observacion)fail(400,'Explica las diferencias del cierre.');
   await query('EXEC caja.sp_cerrar_turno @id_usuario=$uid,@id_turno=$turno,@monto_cierre=$efectivo,@cierre_json=$json',{uid:req.user.id,turno,efectivo,json:JSON.stringify({tarjetaContada:tarjeta,digitalContado:digital,observacion})});
   return ok(res,normalize(await one(base+' AND t.id_turno=$turno',{...params(req),turno})));
@@ -46,7 +48,8 @@ const listarCierres=(req,res)=>list(req,res,' AND t.fecha_cierre IS NOT NULL');
 const movementSql=`SELECT m.id_movimiento AS id,m.id_turno AS turnoId,m.id_empleado AS cajeroId,e.nombre AS cajeroNombre,m.fecha,m.tipo,m.monto,m.concepto FROM caja.movimiento_efectivo m JOIN caja.turno_caja t ON t.id_turno=m.id_turno JOIN caja.caja c ON c.id_caja=t.id_caja JOIN rrhh.empleado e ON e.id_empleado=m.id_empleado WHERE c.id_sucursal=$branch AND (t.id_empleado=$emp OR $admin=1)`;
 const listarMovimientos=async(req,res)=>ok(res,await query(movementSql+' ORDER BY m.id_movimiento DESC',params(req)));
 async function registrarMovimiento(req,res){
-  const turno=id(req.body.turnoId), tipo=req.body.tipo, monto=amount(req.body.monto), concepto=text(req.body.concepto,'Concepto',500);
+  const body=req.body??{};
+  const turno=id(body.turnoId), tipo=body.tipo, monto=amount(body.monto), concepto=text(body.concepto,'Concepto',500);
   if(!['ingreso','retiro'].includes(tipo)||monto<=0)fail(400,'Tipo o importe inválido.');
   const actual=await current(req);if(!actual||actual.id!==turno)fail(409,'No hay turno propio vigente.');
   let row;try{row=await one('EXEC caja.sp_api_movimiento @uid=$uid,@turno=$turno,@tipo=$tipo,@monto=$monto,@concepto=$concepto',{uid:req.user.id,turno,tipo,monto,concepto});}catch(e){if((e.original?.number??e.parent?.number)===52062)fail(422,'El retiro excede el efectivo disponible.');throw e;}

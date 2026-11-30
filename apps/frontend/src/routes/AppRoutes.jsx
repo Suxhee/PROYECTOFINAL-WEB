@@ -7,20 +7,23 @@ import Caja from '../pages/caja/Caja.jsx';
 import RRHH from '../pages/rrhh/RRHH.jsx';
 import NotFound from '../pages/NotFound.jsx';
 import Login from '../pages/auth/Login.jsx';
+import ProtectedRoute from './ProtectedRoute.jsx';
 
 export default function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
 
-      <Route element={<Layout />}>
-        <Route index element={<Navigate to="/pos" replace />} />
-        <Route path="/pos" element={<POS />} />
-        <Route path="/inventario" element={<Inventario />} />
-        <Route path="/compras" element={<Compras />} />
-        <Route path="/caja" element={<Caja />} />
-        <Route path="/rrhh" element={<RRHH />} />
-        <Route path="*" element={<NotFound />} />
+      <Route element={<ProtectedRoute />}>
+        <Route element={<Layout />}>
+          <Route index element={<Navigate to="/pos" replace />} />
+          <Route path="/pos" element={<POS />} />
+          <Route path="/inventario" element={<Inventario />} />
+          <Route path="/compras" element={<Compras />} />
+          <Route path="/caja" element={<Caja />} />
+          <Route path="/rrhh" element={<RRHH />} />
+          <Route path="*" element={<NotFound />} />
+        </Route>
       </Route>
     </Routes>
   );

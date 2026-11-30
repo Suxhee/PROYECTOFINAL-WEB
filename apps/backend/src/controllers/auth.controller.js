@@ -1,113 +1,138 @@
 const bcrypt = require('bcryptjs');
 const env = require('../config/env');
+const { query, one, id, text, fail, ok } = require('../services/sql');
+const { hash, issue, loadPrincipal } = require('../services/session');
 
-const ROLES_VALIDOS = ['admin', 'gerente', 'cajero', 'barista']; //roles existentes
-const JWT_ISSUER = 'order-system-api';
-const JWT_AUDIENCE = 'order-system-web';
+const ROLES_VALIDOS = ['ADMIN', 'GERENTE', 'CAJERO', 'BODEGA', 'COMPRAS', 'RRHH'];
+const DEMO_PASSWORD = '123';
 
-//==============================================
-//            FUNCIONES AUXILIARES
-//==============================================
+async function crearSesion(uid, branchId) {
+  const token = issue(uid, branchId);
+  await query(
+    'EXEC seguridad.sp_crear_sesion @id_usuario=$uid,@token_hash=$digest,@minutos=$minutes',
+    { uid, digest: hash(token), minutes: env.JWT_SESSION_MINUTES }
+  );
+  return token;
+}
 
-const firmarToken = (usuario) =>   //crea el token con el ID y el rol del usuario
-  jwt.sign({ id: usuario.id, role: usuario.role }, env.JWT_SECRET, {
-    expiresIn: env.JWT_EXPIRES_IN || '8h',
-    issuer: JWT_ISSUER,
-    audience: JWT_AUDIENCE,
-  });
+async function registrar(req, res) {
+  const { email, password } = req.body ?? {};
+  const correo = text(email, 'Correo', 150).toLowerCase();
+  const role = String(req.body?.role ?? '').trim().toUpperCase();
 
-const limpiarUsuario = (usuario) => {  //Devuelve el usuario sin la contraseña para no mandarla al Frontend
-  const { password, ...rest } = usuario.toJSON();
-  return rest;
-};
-
-//==============================================
-//                 CONTROLLERS
-//==============================================
-
-/* POST /api/auth/register
-CREA UN USUARIO NUEVO */
-const registrar = async (req, res, next) => {
-  try {
-    const { name, email, password, role } = req.body;
-
-    if (!name || !email || !password) {
-      return res
-        .status(400)
-        .json({ success: false, message: 'name, email y password son obligatorios' });
-    }
-    if (password.length < 6) {
-      return res
-        .status(400)
-        .json({ success: false, message: 'La contraseña debe tener al menos 6 caracteres' });
-    }
-
-    const existe = await User.findOne({ where: { email } });
-    if (existe) {
-      return res.status(409).json({ success: false, message: 'El correo ya está registrado' });
-    }
-
-    // Solo un admin autenticado puede asignar roles distintos a cajero
-    const solicitanteEsAdmin = req.user && req.user.role === 'admin';
-    const rolFinal = solicitanteEsAdmin && ROLES_VALIDOS.includes(role) ? role : 'cajero';
-
-    const passwordCifrada = await bcrypt.hash(password, 10);
-    const usuario = await User.create({ name, email, password: passwordCifrada, role: rolFinal });
-
-    return res.status(201).json({
-      success: true,
-      data: { user: limpiarUsuario(usuario), token: firmarToken(usuario) },
-    });
-  } catch (error) {
-    next(error);
+  if (password !== DEMO_PASSWORD) {
+    fail(400, 'En esta demo, la contraseña para las cuentas nuevas debe ser 123.');
   }
-};
+  if (!ROLES_VALIDOS.includes(role)) fail(400, 'El rol solicitado no es válido.');
 
-/*POST /api/auth/login
-VALIDA CORREO Y CONTRASEÑA*/ 
-const iniciarSesion = async (req, res, next) => {
-  try {
-    const { email, password } = req.body;
-
-    if (!email || !password) {
-      return res
-        .status(400)
-        .json({ success: false, message: 'email y password son obligatorios' });
+  const branchId = id(req.body?.branchId, 'Sucursal');
+  const employeeId = id(req.body?.employeeId, 'Empleado');
+  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
+  const created = await one(
+    `EXEC seguridad.sp_crear_usuario
+       @id_usuario_solicitante=$requester,
+       @correo=$correo,
+       @password_hash=$passwordHash,
+       @rol=$role,
+       @id_sucursal=$branch,
+       @id_empleado=$employee`,
+    {
+      requester: req.user.id,
+      correo,
+      passwordHash,
+      role,
+      branch: branchId,
+      employee: employeeId,
     }
+  );
 
-    const usuario = await User.findOne({ where: { email } });
-    const passwordValida = usuario ? await bcrypt.compare(password, usuario.password) : false; //revisa si la contra escrita coincide con la cifrada
+  if (!created?.id_usuario) fail(500, 'No se pudo crear el usuario.');
 
-    if (!usuario || !passwordValida) {
-      return res.status(401).json({ success: false, message: 'Credenciales inválidas' });
-    }
-    if (usuario.active === false) {
-      return res.status(403).json({ success: false, message: 'Usuario desactivado' });
-    }
+  const user = await loadPrincipal(created.id_usuario, branchId);
+  if (!user) fail(500, 'No se pudo cargar el usuario creado.');
 
-    return res.json({
-      success: true,
-      data: { user: limpiarUsuario(usuario), token: firmarToken(usuario) },
-    });
-  } catch (error) {
-    next(error);
+  const token = await crearSesion(user.id, branchId);
+  return ok(res, { user, token }, 201);
+}
+
+async function iniciarSesion(req, res) {
+  const { email, password } = req.body ?? {};
+  const correo = text(email, 'Correo', 150).toLowerCase();
+
+  if (
+    typeof password !== 'string' ||
+    password.length === 0 ||
+    Buffer.byteLength(password, 'utf8') > 72
+  ) {
+    fail(400, 'La contraseña no es válida.');
   }
-};
 
-/*GET /api/auth/me
-DATOS DEL USUARIO QUE TIENE LA SESION INICIADA*/ 
-const perfil = async (req, res, next) => {
-  try {
-    const usuario = await User.findByPk(req.user.id); 
-    if (!usuario) {
-      return res.status(404).json({ success: false, message: 'Usuario no encontrado' });
-    }
-    return res.json({ success: true, data: limpiarUsuario(usuario) });
-  } catch (error) {
-    next(error);
+  const credential = await one(
+    'EXEC seguridad.sp_obtener_credencial @correo=$correo',
+    { correo }
+  );
+  const validPassword = credential
+    ? await bcrypt.compare(password, credential.password_hash)
+    : false;
+
+  if (!credential || !validPassword) fail(401, 'Credenciales inválidas.');
+
+  const uid = id(credential.id_usuario, 'Usuario');
+  const branchId = id(credential.id_sucursal, 'Sucursal asignada');
+  const user = await loadPrincipal(uid, branchId);
+  if (!user) fail(403, 'La cuenta no tiene una sucursal activa asignada.');
+
+  const token = await crearSesion(uid, branchId);
+  return ok(res, { user, token });
+}
+
+async function perfil(req, res) {
+  return ok(res, req.user);
+}
+
+async function cerrarSesion(req, res) {
+  await query(
+    'EXEC seguridad.sp_cerrar_sesion @token_hash=$digest',
+    { digest: hash(req.token) }
+  );
+  return ok(res, null);
+}
+
+async function cambiarSucursal(req, res) {
+  if (!req.user.canSwitchBranch) {
+    fail(403, 'No tienes permiso para cambiar de sucursal.');
   }
+
+  const branchId = id(req.body?.branchId, 'Sucursal');
+  if (branchId === req.user.branchId) {
+    fail(409, 'Ya estás consultando esta sucursal.');
+  }
+
+  const user = await loadPrincipal(req.user.id, branchId);
+  if (!user) fail(403, 'No tienes permiso para consultar esa sucursal.');
+
+  const token = issue(req.user.id, branchId);
+  await query(
+    `EXEC seguridad.sp_cambiar_sucursal_sesion
+       @token_hash_actual=$currentHash,
+       @token_hash_nuevo=$nextHash,
+       @id_sucursal=$branch,
+       @minutos=$minutes`,
+    {
+      currentHash: hash(req.token),
+      nextHash: hash(token),
+      branch: branchId,
+      minutes: env.JWT_SESSION_MINUTES,
+    }
+  );
+
+  return ok(res, { user, token });
+}
+
+module.exports = {
+  registrar,
+  iniciarSesion,
+  perfil,
+  cerrarSesion,
+  cambiarSucursal,
 };
-
-
-
-module.exports = { registrar, iniciarSesion, perfil };

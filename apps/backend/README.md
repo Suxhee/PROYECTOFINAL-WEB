@@ -16,7 +16,7 @@ Desde la raíz del repositorio:
 npm install
 ```
 
-Preparar SQL Server según la [guía de base de datos](../../database/README.md). Para una instalación nueva, ejecutar los scripts 01, 02, 05, 03, 04, 06 y 07 en ese orden. Las correcciones de Caja y RRHH y sus permisos están incorporados. No ejecutar estos scripts sobre una base existente. Si la base ya recibió las migraciones anteriores, no repetirlas; de lo contrario, respaldar y revisar el esquema antes de aplicar las migraciones históricas. Sequelize no crea ni altera las tablas automáticamente.
+Preparar SQL Server según la [guía de base de datos](../../database/README.md). Para una instalación nueva, ejecutar los scripts 01, 02, 05, 03, 04, 06 y 07 en ese orden. Después de `npm run setup`, `database/08_data.sql` puede cargar datos locales opcionales para la demo. No ejecutar los scripts de instalación sobre una base existente. Sequelize no crea ni altera las tablas automáticamente.
 
 ## Variables de entorno
 

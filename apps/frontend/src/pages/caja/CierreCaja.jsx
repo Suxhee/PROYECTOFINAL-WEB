@@ -31,13 +31,10 @@ function normalizarResumen(respuesta) {
   const resumen = {
     efectivo: Number(live?.expectedCash ?? datos?.efectivoEsperado ?? datos?.efectivo ?? NaN),
     tarjeta: Number(metodos.tarjeta ?? datos?.tarjetaEsperada ?? datos?.tarjeta ?? NaN),
-    bitcoin: Number(metodos.bitcoin ?? datos?.bitcoinEsperado ?? datos?.bitcoin ?? (modoDemostracion ? 0 : NaN)),
-    chivo: Number(metodos.chivo ?? datos?.chivoEsperado ?? datos?.chivo ?? (modoDemostracion ? 0 : NaN)),
-    digital,
+    digital: Number.isFinite(digital) ? digital :
+      (modoDemostracion ? Number(datos?.digitalEsperado ?? datos?.digital ?? 0) : NaN),
   };
-  const claves = modoDemostracion
-    ? ["efectivo", "tarjeta", "digital"]
-    : ["efectivo", "tarjeta", "bitcoin", "chivo"];
+  const claves = ["efectivo", "tarjeta", "digital"];
   if (claves.some(clave => !Number.isFinite(resumen[clave]) || resumen[clave] < 0)) {
     throw new Error("Resumen de caja incompleto.");
   }
@@ -48,15 +45,11 @@ export default function CierreCaja({ caja, onCerrar, guardando, ciego = false })
   const [esperado, setEsperado] = useState({
     efectivo: 0,
     tarjeta: 0,
-    bitcoin: 0,
-    chivo: 0,
     digital: 0,
   });
   const [contado, setContado] = useState({
     efectivo: "",
     tarjeta: "",
-    bitcoin: "",
-    chivo: "",
     digital: "",
   });
   const [observacion, setObservacion] = useState("");
@@ -64,9 +57,7 @@ export default function CierreCaja({ caja, onCerrar, guardando, ciego = false })
   const [resumenValido, setResumenValido] = useState(false);
   const [intento, setIntento] = useState(0);
   const [error, setError] = useState("");
-  const metodos = modoDemostracion
-    ? [["efectivo", "Efectivo"], ["tarjeta", "Tarjeta"], ["digital", "Digital"]]
-    : [["efectivo", "Efectivo"], ["tarjeta", "Tarjeta"], ["bitcoin", "Bitcoin"], ["chivo", "Chivo Wallet"]];
+  const metodos = [["efectivo", "Efectivo"], ["tarjeta", "Tarjeta"], ["digital", "Digital"]];
 
   // Consulta el resumen al abrir el formulario o al reintentar la carga.
   useEffect(() => {
@@ -131,22 +122,13 @@ export default function CierreCaja({ caja, onCerrar, guardando, ciego = false })
       return;
     }
 
-    onCerrar(modoDemostracion
-      ? {
-          turnoId: caja.id,
-          efectivoContado: Number(contado.efectivo),
-          tarjetaContada: Number(contado.tarjeta),
-          digitalContado: Number(contado.digital),
-          observacion: observacion.trim(),
-        }
-      : {
-          turnoId: caja.id,
-          efectivoContado: Number(contado.efectivo),
-          tarjetaContada: Number(contado.tarjeta),
-          bitcoinContado: Number(contado.bitcoin),
-          chivoContado: Number(contado.chivo),
-          observacion: observacion.trim(),
-        });
+    onCerrar({
+      turnoId: caja.id,
+      efectivoContado: Number(contado.efectivo),
+      tarjetaContada: Number(contado.tarjeta),
+      digitalContado: Number(contado.digital),
+      observacion: observacion.trim(),
+    });
   }
 
   if (cargando) return <Spinner />;

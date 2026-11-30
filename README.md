@@ -78,3 +78,6 @@ Para el certificado local autofirmado del contenedor se usa
 `DB_TRUST_SERVER_CERTIFICATE=true` en desarrollo. Esto no es apropiado para
 producción: allí usa un certificado válido y confiable y deja la validación
 activada. No publiques `.env` ni secretos en el repositorio.
+
+Para instalar SQL Server y cargar datos opcionales de demostración, consulta
+[la guía de base de datos](./database/README.md).

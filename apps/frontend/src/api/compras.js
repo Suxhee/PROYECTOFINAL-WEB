@@ -6,7 +6,7 @@ import {
   prepararCompra,
   normalizarCompra,
 } from "./comprasAdaptadores.js";
-import { get, post, put } from "./client.js";
+import { get, patch, post, put } from "./client.js";
 import { mockProveedores } from "../mocks/proveedores.js";
 import { actualizarInventarioPorCompra } from "./inventario.js";
 import { modoDemostracion } from "./mode.js";
@@ -37,7 +37,7 @@ function leerProveedores() {
 }
 
 function comprobarProveedor(proveedor) {
-  const errores = validarProveedor(proveedor, USE_MOCK);
+  const errores = validarProveedor(proveedor);
   if (Object.keys(errores).length) throw new Error(Object.values(errores).join(" "));
   return limpiarProveedor(proveedor);
 }
@@ -313,4 +313,14 @@ export const listarCuentasPorPagar = async () => {
   const respuesta = await get("/purchases/payables");
 
   return extraerLista(respuesta).map(normalizarCompra);
+};
+
+export const pagarCompra = async (id, { metodoPago, monto } = {}) => {
+  if (!esIdCompraValido(id)) throw new Error("El identificador de la compra no es válido.");
+  if (USE_MOCK) throw new Error("El registro de pagos a proveedores no está disponible en modo de demostración.");
+  const respuesta = await patch(`/purchases/${encodeURIComponent(id)}/pay`, {
+    paymentMethod: metodoPago,
+    ...(monto !== undefined && { amount: Number(monto) }),
+  });
+  return normalizarCompra(extraerDatos(respuesta));
 };

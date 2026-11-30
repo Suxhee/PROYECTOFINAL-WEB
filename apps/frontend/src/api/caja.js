@@ -9,7 +9,9 @@ export const obtenerEstadoCaja = seleccionarApi(() => get('/cash-register/status
 // Envía el cajero responsable y el monto inicial del turno.
 export const abrirCaja = seleccionarApi(
   datos => post('/cash-register/open', {
-    openingAmount: Number(datos.montoInicial ?? datos.openingAmount),
+    cajeroId: datos.cajeroId,
+    cajaId: datos.cajaId,
+    montoInicial: Number(datos.montoInicial ?? datos.openingAmount),
   }),
   abrirCajaMock
 );
@@ -18,12 +20,11 @@ export const obtenerResumenCaja = seleccionarApi(() => get('/cash-register/summa
 // Envía los conteos y la observación para registrar el cierre.
 export const cerrarCaja = seleccionarApi(
   datos => post('/cash-register/close', {
-    sessionId: datos.turnoId ?? datos.sessionId,
-    countedCash: Number(datos.efectivoContado ?? datos.countedCash),
-    countedCard: Number(datos.tarjetaContada ?? datos.countedCard),
-    countedBitcoin: Number(datos.bitcoinContado ?? datos.countedBitcoin),
-    countedChivo: Number(datos.chivoContado ?? datos.countedChivo),
-    notes: datos.observacion ?? datos.notes,
+    turnoId: datos.turnoId,
+    efectivoContado: Number(datos.efectivoContado),
+    tarjetaContada: Number(datos.tarjetaContada),
+    digitalContado: Number(datos.digitalContado),
+    observacion: datos.observacion,
   }),
   cerrarCajaMock
 );

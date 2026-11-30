@@ -4,7 +4,6 @@ import { Button, Row, Col, FormGroup, Input, Label } from "reactstrap";
 import FormField from "../../components/ui/FormField.jsx";
 
 import { limpiarProveedor, validarProveedor } from "../../utils/validacionesCompras.js";
-import { modoDemostracion } from "../../api/mode.js";
 
 const valoresIniciales = {
   compania: "",
@@ -46,7 +45,7 @@ export default function ProveedorForm({
     event.preventDefault();
     if (guardando) return;
 
-    const nuevosErrores = validarProveedor(formulario, modoDemostracion);
+    const nuevosErrores = validarProveedor(formulario);
     setErrores(nuevosErrores);
     if (Object.keys(nuevosErrores).length) return;
 
@@ -68,20 +67,18 @@ export default function ProveedorForm({
             required
           />
         </Col>
-        {modoDemostracion && (
-          <Col md={6}>
-            <FormField
-              id="proveedor-contacto"
-              name="nombreContacto"
-              label="Nombre del contacto *"
-              value={formulario.nombreContacto}
-              onChange={manejarCambio}
-              error={errores.nombreContacto}
-              maxLength={50}
-              required
-            />
-          </Col>
-        )}
+        <Col md={6}>
+          <FormField
+            id="proveedor-contacto"
+            name="nombreContacto"
+            label="Nombre del contacto *"
+            value={formulario.nombreContacto}
+            onChange={manejarCambio}
+            error={errores.nombreContacto}
+            maxLength={50}
+            required
+          />
+        </Col>
 
         <Col md={6}>
           <FormField

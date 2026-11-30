@@ -16,6 +16,7 @@ const compraBase = {
   numeroFactura: 'FAC-001',
   fecha: '2026-11-28',
   condicionPago: 'CONTADO',
+  metodoPago: 'efectivo',
   detalles: [
     {
       insumoId: 1,
@@ -72,6 +73,7 @@ test('Normaliza un proveedor inactivo', () => {
 test('Prepara correctamente los datos de un proveedor', () => {
   const proveedor = prepararProveedor({
     compania: ' Proveedor de café ',
+    nombreContacto: ' Contacto principal ',
     correo: ' CAFE@example.com ',
     telefono: '77778888',
     direccion: 'San Salvador',
@@ -79,6 +81,7 @@ test('Prepara correctamente los datos de un proveedor', () => {
   });
 
   assert.equal(proveedor.name, 'Proveedor de café');
+  assert.equal(proveedor.contact, 'Contacto principal');
   assert.equal(proveedor.email, 'cafe@example.com');
   assert.equal(proveedor.phone, '77778888');
   assert.equal(proveedor.active, true);
@@ -97,11 +100,12 @@ test('Rechaza una fecha límite anterior a la compra', () => {
   );
 });
 
-test('Convierte paquetes en unidades individuales', () => {
+test('Conserva las cantidades y costos expresados por paquete', () => {
   const compra = prepararCompra(compraBase);
 
-  assert.equal(compra.items[0].quantity, 500);
-  assert.equal(compra.items[0].unitCost, 0.08);
+  assert.equal(compra.items[0].quantityPackages, 5);
+  assert.equal(compra.items[0].unitsPerPackage, 100);
+  assert.equal(compra.items[0].packageCost, 8);
 });
 
 test('Conserva el subtotal al convertir las cantidades', () => {
@@ -109,7 +113,7 @@ test('Conserva el subtotal al convertir las cantidades', () => {
   const detalle = compra.items[0];
 
   assert.equal(
-    detalle.quantity * detalle.unitCost,
+    detalle.quantityPackages * detalle.packageCost,
     40
   );
 });
@@ -119,6 +123,7 @@ test('Prepara correctamente una compra al contado', () => {
 
   assert.equal(compra.paymentCondition, 'contado');
   assert.equal(compra.creditDays, 0);
+  assert.equal(compra.paymentMethod, 'efectivo');
   assert.equal(compra.documentNumber, 'FAC-001');
 });
 
@@ -179,8 +184,11 @@ test('Normaliza correctamente una compra del backend', () => {
     items: [
       {
         inventoryItemId: 1,
+        quantityPackages: '5',
+        unitsPerPackage: '100',
+        packageCost: '8',
         quantity: '500',
-        unitCost: '0.016',
+        unitCost: '0.08',
         lineTotal: '40.00',
       },
     ],
@@ -191,7 +199,9 @@ test('Normaliza correctamente una compra del backend', () => {
   assert.equal(compra.condicionPago, 'CREDITO');
   assert.equal(compra.pagada, false);
   assert.equal(compra.total, 45.20);
-  assert.equal(compra.detalles[0].cantidadPaquete, 500);
+  assert.equal(compra.detalles[0].cantidadPaquete, 5);
+  assert.equal(compra.detalles[0].unidadesPaquete, 100);
+  assert.equal(compra.detalles[0].costoPaquete, 8);
 });
 
 test('Normaliza una compra pagada sin detalles', () => {

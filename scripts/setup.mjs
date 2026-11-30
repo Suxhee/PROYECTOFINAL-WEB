@@ -16,7 +16,7 @@ export function sqlBatches(source, name) {
   databaseName(name);
   const lines = source.replace(/^\uFEFF/, '').split(/\r?\n/);
   const out = []; let batch = [];
-  const flush = () => { const sql = batch.join('\n').trim(); if (sql) out.push(sql.replace(/\bOrigenesSV\b/gi,name)); batch=[]; };
+  const flush = () => { const sql = batch.join('\n').trim(); if (sql) out.push(sql.replace(/\b(?:OrigenesSV|origenes_sv)\b/gi,name)); batch=[]; };
   for (const line of lines) {
     if (/^\s*:ON\s+ERROR\s+EXIT\s*$/i.test(line)) continue; // runner stops on first SQL error
     if (/^\s*GO\s*(?:--.*)?$/i.test(line)) { flush(); continue; }
@@ -107,8 +107,8 @@ async function main() {
     if (existing[0]?.admin!==1) throw new Error('Se requiere una cuenta SQL administradora (sysadmin) para instalar.');
     if (existing[0]?.dbid!=null) throw new Error(`La base ${name} ya existe. No se modifico. Usa otro nombre o configura tu base existente manualmente.`);
     const serviceUser=`origenes_local_${randomBytes(8).toString('hex')}`;
-    const servicePass=password(), demoPass=password(), jwt=randomBytes(48).toString('hex');
-    secrets.push(servicePass,demoPass,jwt);
+    const servicePass=password(), demoPass='123', jwt=randomBytes(48).toString('hex');
+    secrets.push(servicePass,jwt);
     const hash=await bcrypt.hash(demoPass,12); secrets.push(hash);
     if (!await bcrypt.compare(demoPass,hash)) throw new Error('No se pudo verificar la clave demo.');
     if ((await ui.ask(`Se creara ${name} con datos ficticios locales. Escribe SI para continuar: `)).trim().toUpperCase()!=='SI') { console.log('Cancelado.'); return; }
@@ -133,7 +133,7 @@ async function main() {
     await sr(`EXEC seguridad.sp_crear_sesion @id_usuario=${Number(rows[0].id_usuario)},@token_hash=${literal(tokenHash)},@minutos=1;`);
     await sr(`EXEC seguridad.sp_cerrar_sesion @token_hash=${literal(tokenHash)};`);
     console.log('Correo demo: admin@origenes.test');
-    console.log(`Contraseña demo (guardala en privado): ${demoPass}`);
+    console.log(`Contraseña demo (solo para desarrollo local): ${demoPass}`);
     if (!existsSync(frontendFile)) writeFileSync(frontendFile,frontendEnv,{flag:'wx',mode:0o600});
     else console.log('Se conservo apps/frontend/.env. Verifica VITE_API_URL=/api y VITE_USE_MOCK=false.');
     writeFileSync(backendFile,backendEnv(name,serviceUser,servicePass,jwt),{flag:'wx',mode:0o600});

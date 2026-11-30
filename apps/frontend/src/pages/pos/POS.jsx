@@ -22,6 +22,7 @@ import {
     actualizarInventarioPorVenta,
     EVENTO_INVENTARIO
 } from '../../api/inventario.js';
+import { crearVenta } from '../../api/ventas.js';
 
 import { calcularTotales } from '../../utils/impuestos.js';
 
@@ -46,6 +47,7 @@ export default function POS() {
 
   // guardar el turno en el que se inicia el cobro
   const turnoCobro = useRef(null);
+  const claveVenta = useRef(null);
 
   // evitar que una venta se registre dos veces
   const bloqueoVenta = useRef(false);
@@ -113,6 +115,7 @@ export default function POS() {
   setCargandoInventario(true);
 
   turnoCobro.current = null;
+  claveVenta.current = null;
 
   }, [
   usuario?.id ?? usuario?.id_usuario,
@@ -510,6 +513,7 @@ export default function POS() {
 
   // guardar el turno actual
   turnoCobro.current = caja.id;
+  claveVenta.current = crypto.randomUUID();
 
   setModalPago(true);
 
@@ -527,14 +531,6 @@ export default function POS() {
       return;
     }
 
-    // comprobar que estamos usando datos simulados
-    if (!modoDemostracion) {
-      setModalPago(false);
-      setMensaje(
-        'El registro de ventas todavía no está conectado.'
-      );
-      return;
-    }
     // comprobar nuevamente el estado del inventario
    const mensajeInventario = validarInventario();
 
@@ -600,12 +596,9 @@ export default function POS() {
 
     // evitar confirmaciones duplicadas
     bloqueoVenta.current = true;
-    // comprobar si ya se desconto el inventario
     let inventarioDescontado = false;
-    // registrar el ingreso en caja
     try {
 
-      // consultar nuevamente el estado real del turno simulado
       const estadoActual = await obtenerEstadoCaja();
 
       // comprobar que la caja siga abierta
@@ -617,7 +610,37 @@ export default function POS() {
       if (estadoActual.caja?.id !== venta.cajaId) {
       throw new Error('El turno cambió. Vuelve a iniciar el cobro.');
       }
-      
+
+      if (!modoDemostracion) {
+        const respuesta = await crearVenta({
+          turnoId: venta.cajaId,
+          idempotencyKey: claveVenta.current,
+          tipoComprobante: datosPago.tipoComprobante,
+          metodoPago: datosPago.metodoPago,
+          cliente: datosPago.cliente,
+          montoRecibido: datosPago.montoRecibido,
+          referencia: datosPago.referencia,
+          items: venta.productos.map(item => ({
+            productId: item.productoId,
+            quantity: item.cantidad,
+          })),
+        });
+        const registrada = respuesta?.data ?? respuesta;
+        if (!registrada?.correlativo || !Array.isArray(registrada.productos)) {
+          throw new Error('La respuesta del servidor no contiene el comprobante de la venta.');
+        }
+        setVentaConfirmada(registrada);
+        setModalPago(false);
+        setModalRecibo(true);
+        setCarrito([]);
+        window.dispatchEvent(new Event(EVENTO_INVENTARIO));
+        cerrarAlertaStock();
+        setMensaje('');
+        claveVenta.current = null;
+        void refrescar();
+        return;
+      }
+
       // descontar las existencias del inventario compartido
       await actualizarInventarioPorVenta(
       venta.productos,
@@ -635,25 +658,23 @@ export default function POS() {
 
     } catch (err) {
 
-    if (inventarioDescontado) {
-    setMensaje(
-      'Se descontó el inventario, pero no se registró el ingreso en caja. Revisa las existencias antes de continuar.'
-    );
-
-    setCarrito([]);
-    cerrarAlertaStock();
-
-    } else {
-    setMensaje(
-      err.message || 'No se pudo registrar la venta.'
-    );
+      bloqueoVenta.current = false;
+      if (!modoDemostracion) {
+        setMensaje(err.message || 'No se pudo registrar la venta.');
+        void refrescar();
+        throw err;
+      }
+      if (inventarioDescontado) {
+        setMensaje('Se descontó el inventario, pero no se registró el ingreso en caja. Revisa las existencias antes de continuar.');
+        setCarrito([]);
+        cerrarAlertaStock();
+      } else {
+        setMensaje(err.message || 'No se pudo registrar la venta.');
+      }
+      setModalPago(false);
+      void refrescar();
+      return;
     }
-
-    setModalPago(false);
-    void refrescar();
-
-    return;
-  }
 
     // mostrar la informacion de la venta de prueba
     console.log('Venta simulada:', {

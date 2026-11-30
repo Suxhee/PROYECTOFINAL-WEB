@@ -1,6 +1,6 @@
 // Servicio de RRHH: concentra las peticiones de empleados y planillas.
 
-import { get, post, put } from './client.js';
+import { get, patch, post, put } from './client.js';
 import { seleccionarApi } from './mode.js';
 import { listarEmpleadosMock, crearEmpleadoMock, actualizarEmpleadoMock, generarPlanillaMock, listarPlanillasMock, obtenerPlanillaMock } from '../mocks/empleados.js';
 
@@ -17,15 +17,13 @@ function normalizarEmpleado(empleado) {
 
 function prepararEmpleado(empleado) {
   return {
-    name: empleado.nombre ?? empleado.name,
+    nombre: empleado.nombre ?? empleado.name,
     dui: empleado.dui,
-    nit: empleado.nit,
-    position: empleado.cargo ?? empleado.position,
-    baseSalary: empleado.salarioMensual ?? empleado.baseSalary,
-    hireDate: empleado.fechaIngreso ?? empleado.hireDate,
-    email: empleado.email,
-    phone: empleado.phone,
-    active: empleado.activo ?? empleado.active,
+    correo: empleado.correo ?? empleado.email,
+    cargo: empleado.cargo ?? empleado.position,
+    salarioMensual: empleado.salarioMensual ?? empleado.baseSalary,
+    fechaIngreso: empleado.fechaIngreso ?? empleado.hireDate,
+    activo: empleado.activo ?? empleado.active,
   };
 }
 
@@ -46,11 +44,10 @@ function rangoQuincena({ anio, mes, quincena }) {
       ![1, 2].includes(half)) {
     throw new Error('El período de planilla no es válido.');
   }
-  const pad = value => String(value).padStart(2, '0');
-  const lastDay = new Date(year, month, 0).getDate();
   return {
-    periodStart: `${year}-${pad(month)}-${half === 1 ? '01' : '16'}`,
-    periodEnd: `${year}-${pad(month)}-${half === 1 ? '15' : pad(lastDay)}`,
+    anio: year,
+    mes: month,
+    quincena: half,
   };
 }
 
@@ -63,11 +60,11 @@ function normalizarDetallePlanilla(detalle) {
     ...detalle,
     id: detalle.employeeId ?? empleado.id ?? detalle.id,
     nombre: detalle.employeeName ?? empleado.name ?? empleado.nombre ?? detalle.nombre,
-    salarioQuincenal: detalle.grossSalary ?? detalle.gross ?? detalle.salarioQuincenal,
+    salarioQuincenal: detalle.salarioQuincenal ?? detalle.grossSalary ?? detalle.gross,
     isss: detalle.isss ?? montoDeduccion('ISSS'),
     afp: detalle.afp ?? montoDeduccion('AFP'),
     renta: detalle.renta ?? detalle.incomeTax ?? montoDeduccion('RENTA'),
-    liquidoPagar: detalle.netSalary ?? detalle.net ?? detalle.liquidoPagar,
+    liquidoPagar: detalle.liquidoPagar ?? detalle.netSalary ?? detalle.net,
   };
 }
 
@@ -82,7 +79,7 @@ function normalizarPlanilla(planilla) {
     ...planilla,
     periodo,
     fechaGeneracion: planilla.fechaGeneracion ?? planilla.createdAt ?? planilla.generatedAt,
-    total: planilla.total ?? planilla.totalNet ?? planilla.totals?.net,
+    total: planilla.total ?? planilla.totalLiquido ?? planilla.totalNet ?? planilla.totals?.net,
     empleados: details.map(normalizarDetallePlanilla),
   };
 }
@@ -121,6 +118,10 @@ export const obtenerPlanilla = seleccionarApi(async id => {
   const contenido = respuesta?.data ?? respuesta;
   return { ...respuesta, data: normalizarPlanilla(contenido) };
 }, obtenerPlanillaMock);
+export const pagarPlanilla = seleccionarApi(
+  id => patch(`/payroll/periods/${encodeURIComponent(id)}/pay`, {}),
+  async () => { throw new Error('El pago de planillas no está disponible en modo de demostración.'); }
+);
 
 // Alias compatible con la API inicial de develop.
 export const listarEmpleados = obtenerEmpleados;

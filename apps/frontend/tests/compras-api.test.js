@@ -8,6 +8,7 @@ import {
   listarCompras,
   crearCompra,
   listarCuentasPorPagar,
+  pagarCompra,
 } from '../src/api/compras.js';
 
 import {
@@ -23,6 +24,7 @@ const storageOriginal = Object.getOwnPropertyDescriptor(
   globalThis,
   'sessionStorage'
 );
+const windowOriginal = Object.getOwnPropertyDescriptor(globalThis, 'window');
 
 let peticiones;
 let respuestas;
@@ -41,6 +43,10 @@ beforeEach(() => {
         almacenamiento.set(clave, valor),
       removeItem: (clave) => almacenamiento.delete(clave),
     },
+  });
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: new EventTarget(),
   });
 
   globalThis.fetch = async (url, opciones = {}) => {
@@ -79,6 +85,12 @@ afterEach(() => {
     );
   } else {
     delete globalThis.sessionStorage;
+  }
+
+  if (windowOriginal) {
+    Object.defineProperty(globalThis, 'window', windowOriginal);
+  } else {
+    delete globalThis.window;
   }
 });
 
@@ -123,6 +135,7 @@ const proveedorBackend = {
 
 const proveedorFrontend = {
   compania: 'Proveedor de café',
+  nombreContacto: 'Contacto principal',
   correo: 'cafe@example.com',
   telefono: '77778888',
   direccion: 'San Salvador',
@@ -146,6 +159,9 @@ const compraBackend = {
   items: [
     {
       inventoryItemId: 1,
+      quantityPackages: 5,
+      unitsPerPackage: 100,
+      packageCost: 8,
       quantity: 500,
       unitCost: 0.08,
       lineTotal: 40,
@@ -315,7 +331,7 @@ test('Consulta los detalles históricos de las compras', async () => {
   verificarPeticion(1, 'GET', '/purchases/1');
 
   assert.equal(compras[0].detalles.length, 1);
-  assert.equal(compras[0].detalles[0].costoPaquete, 0.08);
+  assert.equal(compras[0].detalles[0].costoPaquete, 8);
 });
 
 test('Acepta un historial vacío', async () => {
@@ -357,8 +373,9 @@ test('Registra una compra sin duplicar movimientos de inventario', async () => {
   );
 
   assert.equal(peticion.datos.creditDays, 30);
-  assert.equal(peticion.datos.items[0].quantity, 500);
-  assert.equal(peticion.datos.items[0].unitCost, 0.08);
+  assert.equal(peticion.datos.items[0].quantityPackages, 5);
+  assert.equal(peticion.datos.items[0].unitsPerPackage, 100);
+  assert.equal(peticion.datos.items[0].packageCost, 8);
   assert.equal(resultado.total, 45.20);
   assert.equal(peticiones.length, 1);
 });
@@ -380,6 +397,24 @@ test('Consulta las cuentas por pagar', async () => {
 
   assert.equal(cuentas.length, 1);
   assert.equal(cuentas[0].pagada, false);
+});
+
+test('Registra el pago del saldo de una compra', async () => {
+  responder({
+    success: true,
+    data: {
+      ...compraBackend,
+      paymentStatus: 'pagada',
+      balanceDue: 0,
+    },
+  });
+
+  const compra = await pagarCompra(1, { metodoPago: 'transferencia', monto: 45.20 });
+  const peticion = verificarPeticion(0, 'PATCH', '/purchases/1/pay');
+
+  assert.deepEqual(peticion.datos, { paymentMethod: 'transferencia', amount: 45.2 });
+  assert.equal(compra.pagada, true);
+  assert.equal(compra.saldoPendiente, 0);
 });
 
 test('Propaga errores HTTP sin recurrir a los mocks', async () => {

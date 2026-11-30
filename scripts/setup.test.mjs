@@ -18,7 +18,7 @@ test('lee los siete scripts reales y crea la base elegida antes de los objetos',
   assert.equal(files.length,7);
   assert.ok(files.every(b=>b.length>0));
   assert.ok(files[0].some(s=>/CREATE DATABASE OrigenesSV_Test\b/i.test(s)));
-  assert.ok(files[0].some(s=>/DB_ID\(N'OrigenesSV_Test'\)/i.test(s)));
+  assert.ok(files[0].some(s=>/USE OrigenesSV_Test;/i.test(s)));
   assert.ok(files.flat().every(s=>!/^\s*GO\s*$/im.test(s)));
   assert.ok(order.indexOf('05_functions.sql')<order.indexOf('03_procedures.sql'));
 });

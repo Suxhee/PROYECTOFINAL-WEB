@@ -15,6 +15,7 @@ const rutasRecetas = require('./routes/recipes.routes');
 const rutasCompras = require('./routes/purchases.routes');
 const rutasCaja = require('./routes/cashRegister.routes');
 const rutasPlanilla = require('./routes/payroll.routes');
+const rutasSucursales = require('./routes/branches.routes');
 
 const app = express();// Crea la aplicacion de Express.
 
@@ -31,6 +32,7 @@ app.get('/api/health', (req, res) => {// Ruta simple para comprobar que la API e
 
 // ---------- Rutas de la API (REST) ----------
 app.use('/api/auth', rutasAuth);
+app.use('/api/branches', rutasSucursales);
 app.use('/api/sales', rutasVentas);
 app.use('/api/inventory', rutasInventario);
 app.use('/api/recipes', rutasRecetas);

@@ -3,11 +3,13 @@
 import { useEffect, useState } from "react";
 import {
   Alert,
+  Badge,
   Button,
   Spinner,
   Table, Input, Modal, ModalHeader, ModalBody,
 } from "reactstrap";
-import { obtenerPlanilla, obtenerPlanillas } from "../../api/rrhh";
+import { obtenerPlanilla, obtenerPlanillas, pagarPlanilla } from "../../api/rrhh";
+import { modoDemostracion } from "../../api/mode.js";
 import BoletaPago from "./BoletaPago";
 import TablaPlanilla from "./TablaPlanilla";
 
@@ -32,6 +34,7 @@ export default function HistorialPlanillas() {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
   const [cargandoDetalle, setCargandoDetalle] = useState(false);
+  const [pagando, setPagando] = useState(null);
   const [intento, setIntento] = useState(0);
   const [busqueda, setBusqueda] = useState("");
   const visibles = planillas.filter(p => String(p.periodo).toLowerCase().includes(busqueda.toLowerCase()));
@@ -73,6 +76,21 @@ export default function HistorialPlanillas() {
     } finally { setCargandoDetalle(false); }
   }
 
+  async function registrarPago(planilla) {
+    if (pagando != null) return;
+    if (!window.confirm(`¿Marcar como pagada la planilla ${planilla.periodo}?`)) return;
+    setPagando(planilla.id);
+    setError("");
+    try {
+      await pagarPlanilla(planilla.id);
+      setIntento(value => value + 1);
+    } catch (err) {
+      setError(err.message || "No se pudo registrar el pago de la planilla.");
+    } finally {
+      setPagando(null);
+    }
+  }
+
   if (cargando) return <Spinner />;
 
   // Obtiene los empleados de la planilla seleccionada, no del listado actual.
@@ -93,6 +111,7 @@ export default function HistorialPlanillas() {
             <th>Período</th>
             <th>Fecha de generación</th>
             <th className="rrhh-number">Total de planilla</th>
+            <th>Estado</th>
             <th>Acción</th>
           </tr>
         </thead>
@@ -106,21 +125,34 @@ export default function HistorialPlanillas() {
                   : "—"}
               </td>
               <td className="rrhh-number rrhh-net">{moneda(planilla.total ?? planilla.totalLiquido)}</td>
+              <td><Badge color={planilla.estado === "PAGADA" ? "success" : "warning"}>{planilla.estado ?? "GENERADA"}</Badge></td>
               <td>
-                <Button
-                  size="sm"
-                  color="secondary" outline className="rrhh-action"
-                  disabled={cargandoDetalle}
-                  onClick={() => verDetalle(planilla.id)}
-                >
-                  Ver detalle
-                </Button>
+                <div className="d-flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    color="secondary" outline className="rrhh-action"
+                    disabled={cargandoDetalle || pagando != null}
+                    onClick={() => verDetalle(planilla.id)}
+                  >
+                    Ver detalle
+                  </Button>
+                  {!modoDemostracion && planilla.estado === "GENERADA" && (
+                    <Button
+                      size="sm"
+                      color="primary"
+                      disabled={pagando != null}
+                      onClick={() => registrarPago(planilla)}
+                    >
+                      {pagando === planilla.id ? <Spinner size="sm" /> : "Pagar"}
+                    </Button>
+                  )}
+                </div>
               </td>
             </tr>
           ))}
           {visibles.length === 0 && (
             <tr>
-              <td colSpan="4" className="text-center text-muted">
+              <td colSpan="5" className="text-center text-muted">
                 No hay planillas que coincidan con la consulta.
               </td>
             </tr>

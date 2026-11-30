@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Badge, Row, Col, Card, CardBody } from 'reactstrap';
+import { Badge, Row, Col, Card, CardBody, Button, Input, Spinner } from 'reactstrap';
 import DataTable from '../../components/ui/DataTable.jsx';
 import LoadingSpinner from '../../components/ui/LoadingSpinner.jsx';
 import AlertMessage from '../../components/ui/AlertMessage.jsx';
-import { listarCuentasPorPagar } from '../../api/compras.js';
+import { listarCuentasPorPagar, pagarCompra } from '../../api/compras.js';
 import {
   formatearFecha,
   formatearMoneda,
@@ -21,11 +21,16 @@ export default function CuentasPorPagar() {
   const [compras, setCompras] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
+  const [mensaje, setMensaje] = useState('');
+  const [intento, setIntento] = useState(0);
+  const [pagando, setPagando] = useState(null);
+  const [metodosPago, setMetodosPago] = useState({});
 
   useEffect(() => {
     let activo = true;
 
     const cargarCompras = async () => {
+      setError('');
       try {
         const datos = await listarCuentasPorPagar();
 
@@ -48,14 +53,39 @@ export default function CuentasPorPagar() {
     return () => {
       activo = false;
     };
-  }, []);
+  }, [intento]);
+
+  async function registrarPago(compra) {
+    if (pagando != null) return;
+    const metodoPago = metodosPago[compra.id] ?? 'transferencia';
+    const saldo = Number(compra.saldoPendiente ?? compra.total);
+    if (!Number.isFinite(saldo) || saldo <= 0) {
+      setError('El saldo pendiente de la factura no es válido.');
+      return;
+    }
+    if (!window.confirm(`¿Registrar el pago de ${formatearMoneda(saldo)} para ${compra.proveedor}?`)) {
+      return;
+    }
+    setPagando(compra.id);
+    setError('');
+    setMensaje('');
+    try {
+      await pagarCompra(compra.id, { metodoPago, monto: saldo });
+      setMensaje(`Factura ${compra.numeroFactura} pagada correctamente.`);
+      setIntento(actual => actual + 1);
+    } catch (err) {
+      setError(err.message || 'No se pudo registrar el pago.');
+    } finally {
+      setPagando(null);
+    }
+  }
 
   const cuentasPendientes = compras.filter(
     (compra) => !compra.pagada
   );
 
   const calcularSaldoPendiente = (compra) => {
-  return compra.pagada ? 0 : Number(compra.total);
+    return compra.pagada ? 0 : Number(compra.saldoPendiente ?? compra.total);
 };
 
 const deudaTotal = Math.round(
@@ -132,19 +162,52 @@ const cantidadProximosVencimientos = proximosVencimientos.length;
     </Badge>
   ),
 },
+    {
+      key: 'accion',
+      label: 'Pago',
+      render: (compra) => (
+        <div className="d-flex gap-2 align-items-center">
+          <Input
+            type="select"
+            aria-label={`Medio de pago para factura ${compra.numeroFactura}`}
+            value={metodosPago[compra.id] ?? 'transferencia'}
+            disabled={pagando != null}
+            onChange={(event) => setMetodosPago(actual => ({
+              ...actual,
+              [compra.id]: event.target.value,
+            }))}
+          >
+            <option value="efectivo">Efectivo</option>
+            <option value="transferencia">Transferencia</option>
+            <option value="tarjeta">Tarjeta</option>
+            <option value="cheque">Cheque</option>
+          </Input>
+          <Button
+            color="primary"
+            size="sm"
+            disabled={pagando != null}
+            onClick={() => registrarPago(compra)}
+          >
+            {pagando === compra.id ? <Spinner size="sm" /> : 'Pagar'}
+          </Button>
+        </div>
+      ),
+    },
   ];
 
   if (cargando) {
     return <LoadingSpinner label="Cargando cuentas por pagar..." />;
   }
 
-  if (error) {
-    return <AlertMessage color="danger">{error}</AlertMessage>;
+  if (error && compras.length === 0) {
+    return <AlertMessage color="danger">{error} <button type="button" className="btn btn-sm btn-outline-danger ms-2" onClick={() => setIntento(i => i + 1)}>Reintentar</button></AlertMessage>;
   }
 
   return (
     <section>
       <h2 className="h4 mb-3">Cuentas por pagar</h2>
+      {mensaje && <AlertMessage color="success">{mensaje}</AlertMessage>}
+      {error && <AlertMessage color="danger">{error}</AlertMessage>}
   <Row className="compras-indicadores mb-4">
   <Col xs={12} md={4} className="mb-3">
     <Card className="h-100">
@@ -218,7 +281,7 @@ const cantidadProximosVencimientos = proximosVencimientos.length;
         </p>
 
         <p className="mb-0">
-          Saldo pendiente: {formatearMoneda(compra.total)}
+          Saldo pendiente: {formatearMoneda(calcularSaldoPendiente(compra))}
         </p>
       </AlertMessage>
     ))}

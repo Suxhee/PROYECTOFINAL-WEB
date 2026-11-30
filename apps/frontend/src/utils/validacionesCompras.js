@@ -15,16 +15,16 @@ export function limpiarProveedor(proveedor) {
   };
 }
 
-export function validarProveedor(proveedor, exigirContacto) {
+export function validarProveedor(proveedor) {
   const datos = limpiarProveedor(proveedor);
   const errores = {};
 
   if (!datos.compania) errores.compania = "La compañía es obligatoria.";
   else if (datos.compania.length > 50) errores.compania = "Máximo 50 caracteres.";
 
-  if (exigirContacto && !datos.nombreContacto) {
+  if (!datos.nombreContacto) {
     errores.nombreContacto = "El contacto es obligatorio.";
-  } else if (exigirContacto && datos.nombreContacto.length > 50) {
+  } else if (datos.nombreContacto.length > 50) {
     errores.nombreContacto = "Máximo 50 caracteres.";
   }
 
@@ -84,6 +84,10 @@ export function validarDatosCompra(compra) {
   }
   if (!["CONTADO", "CREDITO"].includes(compra.condicionPago)) {
     throw new Error("La condición de pago no es válida.");
+  }
+  if (compra.condicionPago === "CONTADO" &&
+    !["efectivo", "transferencia", "tarjeta", "cheque"].includes(compra.metodoPago)) {
+    throw new Error("Selecciona un medio de pago válido para la compra de contado.");
   }
   if (compra.condicionPago === "CREDITO" &&
     (calcularDiasParaVencimiento(compra.fechaLimite, compra.fecha) ?? -1) < 0) {

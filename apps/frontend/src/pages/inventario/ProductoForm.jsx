@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Alert, Button, Form, FormGroup, Input, Label, Row, Col } from 'reactstrap';
-import { modoInventarioMock } from '../../api/inventario.js';
+import { listarInsumos, modoInventarioMock } from '../../api/inventario.js';
 
 const CATEGORIAS = [
     'Cafés', 'Bebidas frías', 'Alimentos', 'Postres', 'Empacados',
@@ -13,6 +13,7 @@ const FORMULARIO_INICIAL = {
     tipo: 'elaborado',
     activo: true,
     stock: '0',
+    inventoryItemId: '',
 };
 
 export default function ProductoForm({
@@ -20,6 +21,9 @@ export default function ProductoForm({
 }) {
     const [formulario, setFormulario] = useState(FORMULARIO_INICIAL);
     const [error, setError] = useState('');
+    const [insumos, setInsumos] = useState([]);
+    const [cargandoInsumos, setCargandoInsumos] = useState(false);
+    const [errorInsumos, setErrorInsumos] = useState('');
 
     // Carga los datos del producto seleccionado para editar.
     useEffect(() => {
@@ -30,10 +34,29 @@ export default function ProductoForm({
             tipo: producto.tipo ?? 'elaborado',
             activo: producto.activo ?? true,
             stock: String(producto.stock ?? 0),
+            inventoryItemId: String(producto.inventoryItemId ?? ''),
         } : FORMULARIO_INICIAL);
 
         setError('');
     }, [producto]);
+
+    useEffect(() => {
+        if (modoInventarioMock) return undefined;
+        let activo = true;
+        setCargandoInsumos(true);
+        setErrorInsumos('');
+        listarInsumos()
+            .then(datos => {
+                if (activo) setInsumos(datos);
+            })
+            .catch(err => {
+                if (activo) setErrorInsumos(err.message || 'No se pudieron cargar los insumos.');
+            })
+            .finally(() => {
+                if (activo) setCargandoInsumos(false);
+            });
+        return () => { activo = false; };
+    }, []);
 
     function cambiarCampo(evento) {
         const { name, value, type, checked } = evento.target;
@@ -64,8 +87,17 @@ export default function ProductoForm({
             return setError('Selecciona una categoría válida.');
         }
 
+        if (nombre.length > 50) {
+            return setError('El nombre admite un máximo de 50 caracteres.');
+        }
+
         if (!['elaborado', 'empacado'].includes(formulario.tipo)) {
             return setError('Selecciona un tipo de producto válido.');
+        }
+
+        if (formulario.tipo === 'empacado' && !modoInventarioMock &&
+            !insumos.some(item => String(item.id) === formulario.inventoryItemId)) {
+            return setError('Asocia el producto empacado con un insumo de inventario de esta sucursal.');
         }
 
         const datos = {
@@ -75,6 +107,9 @@ export default function ProductoForm({
             tipo: formulario.tipo,
             activo: formulario.activo,
         };
+        if (formulario.tipo === 'empacado' && !modoInventarioMock) {
+            datos.inventoryItemId = Number(formulario.inventoryItemId);
+        }
 
         // En modo mock se permite administrar el stock de empacados.
         if (formulario.tipo === 'empacado' && modoInventarioMock) {
@@ -111,7 +146,7 @@ export default function ProductoForm({
                         <Label for="nombreProducto">Nombre</Label>
                         <Input id="nombreProducto" name="nombre"
                             value={formulario.nombre} onChange={cambiarCampo}
-                            required disabled={loading} />
+                            maxLength={50} required disabled={loading} />
                     </FormGroup>
                 </Col>
 
@@ -164,9 +199,38 @@ export default function ProductoForm({
             )}
 
             {formulario.tipo === 'empacado' && !modoInventarioMock && (
-                <Alert color="info">
-                    Las existencias son administradas por el backend.
-                </Alert>
+                <>
+                    {errorInsumos && <Alert color="danger">{errorInsumos}</Alert>}
+                    <FormGroup>
+                        <Label for="insumoProducto">Insumo que controla las existencias</Label>
+                        <Input
+                            id="insumoProducto"
+                            name="inventoryItemId"
+                            type="select"
+                            value={formulario.inventoryItemId}
+                            onChange={cambiarCampo}
+                            required
+                            disabled={loading || cargandoInsumos || Boolean(errorInsumos)}
+                        >
+                            <option value="">
+                                {cargandoInsumos ? 'Cargando insumos...' : 'Selecciona un insumo'}
+                            </option>
+                            {insumos.map(item => (
+                                <option key={item.id} value={item.id}>
+                                    {item.name} ({item.quantity} {item.unit})
+                                </option>
+                            ))}
+                        </Input>
+                        {insumos.length === 0 && !cargandoInsumos && !errorInsumos && (
+                            <small className="text-danger">
+                                Registra primero un insumo de inventario en esta sucursal.
+                            </small>
+                        )}
+                    </FormGroup>
+                    <Alert color="info">
+                        Cada venta del producto descontará una unidad del insumo asociado.
+                    </Alert>
+                </>
             )}
 
             {formulario.tipo === 'elaborado' && (

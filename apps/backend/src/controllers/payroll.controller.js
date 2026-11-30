@@ -1,4 +1,4 @@
-const {query,one,id,ok,fail,pending,text,amount}=require('../services/sql');
+const {query,one,id,ok,fail,text,amount}=require('../services/sql');
 const employees=`SELECT e.id_empleado AS id,e.nombre,e.dui,e.correo,e.telefono,e.salario_mensual AS salarioMensual,e.fecha_ingreso AS fechaIngreso,e.activo,LOWER(c.nombre_cargo) AS cargo FROM rrhh.empleado e JOIN rrhh.cargo_empleado c ON c.id_cargo=e.id_cargo WHERE EXISTS(SELECT 1 FROM rrhh.asignacion_sucursal a WHERE a.id_empleado=e.id_empleado AND a.id_sucursal=$branch AND a.activa=1 AND a.fecha_asignacion<=CAST(SYSDATETIME() AS DATE) AND (a.fecha_fin IS NULL OR a.fecha_fin>=CAST(SYSDATETIME() AS DATE)))`;
 const params=req=>({branch:req.user.branchId});
 const listarEmpleados=async(req,res)=>ok(res,await query(employees+' ORDER BY e.nombre',params(req)));
@@ -9,31 +9,45 @@ async function detail(req){const pid=id(req.params.id);const row=await one(payro
 const obtenerPlanilla=async(req,res)=>ok(res,await detail(req));
 const obtenerBoleta=async(req,res)=>{const p=await detail(req);const e=p.empleados.find(e=>e.id===id(req.params.employeeId));if(!e)fail(404,'Boleta no encontrada.');return ok(res,e);};
 async function generarPlanilla(req,res){
-  const year=Number(req.body.anio),month=Number(req.body.mes),half=Number(req.body.quincena);
+  const body=req.body??{};
+  const year=Number(body.anio),month=Number(body.mes),half=Number(body.quincena);
   if(!Number.isInteger(year)||year<2020||year>2100||!Number.isInteger(month)||month<1||month>12||![1,2].includes(half))fail(400,'Quincena inválida.');
   const prefix=year+'-'+String(month).padStart(2,'0'),start=prefix+(half===1?'-01':'-16'),end=prefix+'-'+(half===1?15:new Date(Date.UTC(year,month,0)).getUTCDate());
   let row;
-  try {row=await one('EXEC nomina.sp_api_generar_periodo @uid=$uid,@inicio=$start,@fin=$end',{uid:req.user.id,start,end});}
+  try {row=await one('EXEC nomina.sp_api_generar_periodo @uid=$uid,@sucursal_id=$branch,@inicio=$start,@fin=$end',{uid:req.user.id,branch:req.user.branchId,start,end});}
   catch(e){const n=e.original?.number??e.parent?.number;const messages={58014:'Ya existe una planilla para esta sucursal y período.',58015:'No hay empleados activos con salario.',58016:'Configura deducciones quincenales vigentes de ISSS, AFP y renta.',58017:'Hay configuraciones de deducción duplicadas.',58018:'Quincena inválida o futura.',58019:'Hay empleados con quincena parcial; requiere cálculo específico.'};if(messages[n])fail(422,messages[n]);throw e;}
   if(!row?.id_planilla)fail(500,'No se obtuvo la planilla registrada.');
   return ok(res,await detail({...req,params:{id:row.id_planilla}}),201);
 }
 async function eliminarPlanilla(req,res){const p=await detail(req);await query('EXEC nomina.sp_anular_planilla @id_usuario=$uid,@id_planilla=$pid',{uid:req.user.id,pid:p.id});return ok(res,{id:p.id,estado:'ANULADA'});}
 async function guardar(req,res,employee=null,baja=false){
+  const body=req.body??{};
   const original=employee===null?null:await one(employees+' AND e.id_empleado=$id',{...params(req),id:employee});
   if(employee!==null&&!original)fail(404,'Empleado no encontrado.');
-  const data={...original,...req.body};
-  const bind={uid:req.user.id,employee,nombre:null,dui:null,correo:null,cargo:null,salario:null,ingreso:null,activo:0};
-  if(!baja && !(employee!==null&&Object.keys(req.body).length===1&&req.body.activo===false)){
+  const data={...original,...body};
+  const bind={uid:req.user.id,branch:req.user.branchId,employee,nombre:null,dui:null,correo:null,cargo:null,salario:null,ingreso:null,activo:0};
+  if(!baja && !(employee!==null&&Object.keys(body).length===1&&body.activo===false)){
     bind.nombre=text(data.nombre,'Nombre',150);bind.dui=text(data.dui,'DUI',20);bind.correo=text(data.correo,'Correo',100).toLowerCase();bind.cargo=text(data.cargo,'Cargo',20);bind.salario=amount(data.salarioMensual,'Salario');bind.ingreso=data.fechaIngreso instanceof Date?data.fechaIngreso.toISOString().slice(0,10):String(data.fechaIngreso||'').slice(0,10);
     if(!/^\d{8}-\d$/.test(bind.dui)||!/^\S+@[^\s@]+\.[^\s@]+$/.test(bind.correo)||bind.salario<=0||bind.salario>9999999999.99||!/^\d{4}-\d{2}-\d{2}$/.test(bind.ingreso)||!Number.isFinite(Date.parse(bind.ingreso))||new Date(bind.ingreso).toISOString().slice(0,10)!==bind.ingreso)fail(400,'Revisa DUI, correo, salario y fecha de ingreso.');
     if(data.activo!=null&&typeof data.activo!=='boolean')fail(400,'Estado inválido.');
     bind.activo=data.activo===false?0:1;
   }
-  const row=await one('EXEC rrhh.sp_api_guardar_empleado @uid=$uid,@employee=$employee,@nombre=$nombre,@dui=$dui,@correo=$correo,@cargo=$cargo,@salario=$salario,@ingreso=$ingreso,@activo=$activo',bind);
+  const row=await one('EXEC rrhh.sp_api_guardar_empleado @uid=$uid,@branch=$branch,@employee=$employee,@nombre=$nombre,@dui=$dui,@correo=$correo,@cargo=$cargo,@salario=$salario,@ingreso=$ingreso,@activo=$activo',bind);
   return ok(res,await one(employees+' AND e.id_empleado=$id',{...params(req),id:row.id_empleado}),employee===null?201:200);
 }
 const crearEmpleado=(req,res)=>guardar(req,res);
 const actualizarEmpleado=(req,res)=>guardar(req,res,id(req.params.id));
 const desactivarEmpleado=(req,res)=>guardar(req,res,id(req.params.id),true);
-module.exports={listarEmpleados,obtenerEmpleado,listarPlanillas,obtenerPlanilla,obtenerBoleta,crearEmpleado,actualizarEmpleado,desactivarEmpleado,generarPlanilla,pagarPlanilla:pending('Pagar planilla'),eliminarPlanilla};
+async function pagarPlanilla(req,res){
+  const planilla=await detail(req);
+  try{
+    await query('EXEC nomina.sp_api_pagar_planilla @uid=$uid,@id_planilla=$pid,@sucursal_id=$branch',{uid:req.user.id,pid:planilla.id,branch:req.user.branchId});
+  }catch(error){
+    const number=error.original?.number??error.parent?.number;
+    if(number===58034)fail(409,'Solo se pueden pagar planillas generadas.');
+    if(number===58033)fail(404,'La planilla no pertenece a la sucursal consultada.');
+    throw error;
+  }
+  return ok(res,await detail({...req,params:{id:planilla.id}}));
+}
+module.exports={listarEmpleados,obtenerEmpleado,listarPlanillas,obtenerPlanilla,obtenerBoleta,crearEmpleado,actualizarEmpleado,desactivarEmpleado,generarPlanilla,pagarPlanilla,eliminarPlanilla};

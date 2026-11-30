@@ -100,7 +100,7 @@ export default function Receipt({
 
             <h2>Venta completada</h2>
 
-            <p>Pago registrado en modo de prueba.</p>
+            <p>Pago registrado y comprobante emitido.</p>
 
           </div>
 

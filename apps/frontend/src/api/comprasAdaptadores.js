@@ -41,6 +41,7 @@ export function normalizarProveedor(proveedor) {
 export function prepararProveedor(proveedor) {
   return {
     name: proveedor.compania.trim(),
+    contact: proveedor.nombreContacto.trim(),
     email: proveedor.correo.trim().toLowerCase(),
     phone: proveedor.telefono?.trim() || null,
     address: proveedor.direccion?.trim() || null,
@@ -71,15 +72,13 @@ export function prepararCompra(compra) {
     creditDays: esCredito
       ? calcularDiasCredito(compra.fecha, compra.fechaLimite)
       : 0,
+    paymentMethod: esCredito ? null : compra.metodoPago,
     items: compra.detalles.map((detalle) => {
-      const paquetes = Number(detalle.cantidadPaquete);
-      const unidades = Number(detalle.unidadesPaquete);
-      const costo = Number(detalle.costoPaquete);
-
       return {
         inventoryItemId: Number(detalle.insumoId),
-        quantity: paquetes * unidades,
-        unitCost: costo / unidades,
+        quantityPackages: Number(detalle.cantidadPaquete),
+        unitsPerPackage: Number(detalle.unidadesPaquete),
+        packageCost: Number(detalle.costoPaquete),
       };
     }),
   };
@@ -113,11 +112,12 @@ export function normalizarCompra(compra) {
     iva: Number(compra.iva),
     total: Number(compra.total),
     pagada: compra.paymentStatus === "pagada",
+    saldoPendiente: Number(compra.balanceDue ?? (compra.paymentStatus === "pagada" ? 0 : compra.total)),
     detalles: (compra.items ?? []).map((detalle) => ({
       insumoId: Number(detalle.inventoryItemId),
-      cantidadPaquete: Number(detalle.quantity),
-      unidadesPaquete: 1,
-      costoPaquete: Number(detalle.unitCost),
+      cantidadPaquete: Number(detalle.quantityPackages ?? detalle.quantity),
+      unidadesPaquete: Number(detalle.unitsPerPackage ?? 1),
+      costoPaquete: Number(detalle.packageCost ?? detalle.unitCost),
       subtotal: Number(detalle.lineTotal),
     })),
   };

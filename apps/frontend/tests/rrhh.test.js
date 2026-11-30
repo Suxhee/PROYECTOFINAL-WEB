@@ -78,21 +78,22 @@ test('adapta empleados y períodos al contrato del backend', async () => {
       activo: true,
     });
     assert.deepEqual(peticiones[1].body, {
-      name: 'Ana',
+      nombre: 'Ana',
       dui: '12345678-9',
-      position: 'cajero',
-      baseSalary: 600,
-      hireDate: '2024-01-02',
-      active: true,
+      cargo: 'cajero',
+      salarioMensual: 600,
+      fechaIngreso: '2024-01-02',
+      activo: true,
     });
 
     await actualizarEmpleado(4, { activo: false });
-    assert.deepEqual(peticiones[2].body, { active: false });
+    assert.deepEqual(peticiones[2].body, { activo: false });
 
     const planilla = await generarPlanilla({ anio: 2024, mes: 2, quincena: 2 });
     assert.deepEqual(peticiones[3].body, {
-      periodStart: '2024-02-16',
-      periodEnd: '2024-02-29',
+      anio: 2024,
+      mes: 2,
+      quincena: 2,
     });
     assert.equal(planilla.data.periodo, '2024-02-16 a 2024-02-29');
     assert.equal(planilla.data.empleados[0].salarioQuincenal, '300');
