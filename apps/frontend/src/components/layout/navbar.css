@@ -43,6 +43,18 @@
     color: var(--nav-coral);
 }
 
+.origenes-marca-eslogan {
+    display: block;
+    margin-top: 4px;
+    color: var(--nav-crema);
+    font-family: 'Fraunces', serif;
+    font-size: 11px;
+    font-style: italic;
+    font-weight: 500;
+    letter-spacing: normal;
+    line-height: 1.2;
+}
+
 /* navegacion de los modulos */
 .origenes-nav {
     display: flex;

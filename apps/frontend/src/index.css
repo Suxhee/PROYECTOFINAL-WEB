@@ -1,16 +1,42 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500&display=swap');
+
+/* colores y tipografias generales del sistema */
 :root {
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color: #23332d;
-  background: #f7f8f5;
+  --color-1: #F6EEE3;
+  --color-2: #E39184;
+  --color-3: #D07E57;
+  --color-4: #A86D2D;
+  --color-5: #302B28;
+  --color-6: #FFFFFF;
+
+  --crema: var(--color-1);
+  --coral: var(--color-2);
+  --terracota: var(--color-3);
+  --cafe-medio: var(--color-4);
+  --cafe-oscuro: var(--color-5);
+  --blanco: var(--color-6);
+  --beige: var(--color-2);
+  --borde: #E5D9CE;
+  --texto-secundario: #716761;
+  --font-body: 'DM Sans', sans-serif;
+  --font-heading: 'Fraunces', serif;
+
+  font-family: var(--font-body);
+  color: var(--cafe-oscuro);
+  background: var(--crema);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
+  --bs-body-font-family: var(--font-body);
+  --bs-body-color: var(--cafe-oscuro);
+  --bs-body-bg: var(--blanco);
 }
 
+/* fondo general sin cambiar la distribucion */
 body {
   min-width: 320px;
   margin: 0;
-  background: #f7f8f5;
+  background: var(--crema);
 }
 
-.brand { color: #173b32; }
+.brand { color: var(--cafe-oscuro); }
 .page-content { padding: 1.5rem; }
