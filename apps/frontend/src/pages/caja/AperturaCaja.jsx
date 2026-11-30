@@ -15,14 +15,6 @@ import { listarCajasDisponibles } from "../../api/caja.js";
 import { modoDemostracion } from "../../api/mode.js";
 import { obtenerUsuarioActual } from "../../api/auth.js";
 
-// Admite la lista directa o una respuesta envuelta en data/empleados.
-function extraerLista(respuesta, propiedad) {
-  const datos = respuesta?.data ?? respuesta;
-  if (Array.isArray(datos)) return datos;
-  if (Array.isArray(datos?.[propiedad])) return datos[propiedad];
-  throw new Error("Respuesta de empleados inválida.");
-}
-
 export default function AperturaCaja({ onAbrir, guardando, responsableId }) {
   const usuario = obtenerUsuarioActual();
   const [cajas, setCajas] = useState([]);
@@ -39,16 +31,14 @@ export default function AperturaCaja({ onAbrir, guardando, responsableId }) {
     async function cargarCajeros() {
       try {
         if (!modoDemostracion) {
-          const respuesta = await listarCajasDisponibles();
-          const disponibles = extraerLista(respuesta, "cajas");
+          const disponibles = await listarCajasDisponibles();
           if (!activo) return;
           setCajas(disponibles);
           if (disponibles.length === 1) setCajaId(String(disponibles[0].id));
           return;
         }
-        const respuesta = await obtenerEmpleados();
+        const empleados = await obtenerEmpleados();
         if (!activo) return;
-        const empleados = extraerLista(respuesta, "empleados");
         if (!Array.isArray(empleados)) throw new Error("Respuesta de empleados inválida.");
         const disponibles = empleados.filter(
           (empleado) =>

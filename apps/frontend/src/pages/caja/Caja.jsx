@@ -48,11 +48,9 @@ export default function Caja() {
       await cargarRegistros();
       const confirmaciones = { apertura: 'Caja abierta correctamente.', ingreso: 'Ingreso de efectivo registrado.', retiro: 'Retiro de efectivo registrado.', cierre: 'Turno cerrado correctamente.' };
       setMensaje(actualizado ? confirmaciones[tipo] : 'Operación registrada; vuelve a consultar el estado.');
-      const r = respuesta?.data ?? respuesta;
-      const registro = tipo === 'apertura' ? r?.caja ?? r?.turno : r?.ultimoCierre ?? r;
       // Aperturas y movimientos quedan registrados sin interrumpir la operación.
       // El comprobante de cierre se ofrece al finalizar el turno.
-      if (tipo === 'cierre' && registro?.id != null) setDetalle({ tipo, registro });
+      if (tipo === 'cierre' && respuesta?.id != null) setDetalle({ tipo, registro: respuesta });
     } catch (e) { setErrorAccion(e.message || 'No se pudo completar la operación.'); }
     finally { setGuardando(false); }
   }

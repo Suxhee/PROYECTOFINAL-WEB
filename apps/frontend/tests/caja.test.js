@@ -66,24 +66,22 @@ test('adapta apertura y cierre al contrato de la API real', async () => {
   };
 
   try {
-    await abrirCaja({ cajeroId: 7, montoInicial: 25 });
-    assert.deepEqual(peticiones[0].body, { openingAmount: 25 });
+    assert.deepEqual(await abrirCaja({ cajaId: 3, cajeroId: 7, montoInicial: 25 }), {});
+    assert.deepEqual(peticiones[0].body, { cajaId: 3, cajeroId: 7, montoInicial: 25 });
 
     await cerrarCaja({
       turnoId: 9,
       efectivoContado: 10,
       tarjetaContada: 20,
-      bitcoinContado: 3,
-      chivoContado: 4,
+      digitalContado: 7,
       observacion: 'Conteo final',
     });
     assert.deepEqual(peticiones[1].body, {
-      sessionId: 9,
-      countedCash: 10,
-      countedCard: 20,
-      countedBitcoin: 3,
-      countedChivo: 4,
-      notes: 'Conteo final',
+      turnoId: 9,
+      efectivoContado: 10,
+      tarjetaContada: 20,
+      digitalContado: 7,
+      observacion: 'Conteo final',
     });
   } finally {
     globalThis.fetch = fetchOriginal;

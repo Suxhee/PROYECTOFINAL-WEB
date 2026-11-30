@@ -2,6 +2,14 @@ import { obtenerToken, invalidarSesion } from "./session.js";
 
 const API_URL = import.meta.env?.VITE_API_URL || "/api";
 
+export async function obtenerDatos(peticion) {
+  const respuesta = await peticion;
+  if (respuesta?.success !== true || respuesta.data == null) {
+    throw new Error('La respuesta de la API no contiene los datos esperados.');
+  }
+  return respuesta.data;
+}
+
 // crea un error conservando el codigo http
 function crearErrorHttp(mensaje, status) {
   const error = new Error(mensaje);

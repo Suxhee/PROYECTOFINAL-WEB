@@ -86,29 +86,14 @@ export function refrescarCaja() {
     // descarta respuestas de otra sesion o sucursal
     if (!consultaVigente()) return false;
 
-    // Acepta respuestas directas o envueltas en data y normaliza su estructura.
-    const datos = respuesta?.data ?? respuesta;
-    const sesion = datos?.caja ?? datos?.turno ?? datos?.session ?? null;
-    const caja = sesion ? {
-      ...sesion,
-      id: sesion.id ?? sesion.sessionId,
-      estado: sesion.estado ?? sesion.status,
-      montoInicial: sesion.montoInicial ?? sesion.openingAmount,
-      fechaApertura: sesion.fechaApertura ?? sesion.openedAt,
-      cajeroNombre: sesion.cajeroNombre ?? sesion.user?.name,
-    } : null;
-    const texto = String(caja?.estado ?? datos?.estado ?? '').toLowerCase();
-    const abierta = datos?.abierta ?? datos?.isOpen ?? (['abierta','cerrada'].includes(texto) ? texto === 'abierta' : null);
+    const { caja, abierta, ultimoCierre } = respuesta;
 
     // No acepta un estado de apertura desconocido ni un turno abierto sin ID.
     if (typeof abierta !== 'boolean' || (abierta && caja?.id == null)) throw new Error('Respuesta de estado de caja incompleta.');
 
     // verifica la sucursal si el backend envia su identificador
     const sucursalRespuesta =
-      caja?.branchId ??
-      caja?.id_sucursal ??
-      datos?.branchId ??
-      datos?.id_sucursal;
+      caja?.branchId;
 
     if (
       sucursalRespuesta != null &&
@@ -119,7 +104,7 @@ export function refrescarCaja() {
       );
     }
 
-    publicar({ caja, abierta, ultimoCierre: datos?.ultimoCierre ?? null, error: '' });
+    publicar({ caja, abierta, ultimoCierre: ultimoCierre ?? null, error: '' });
     return true;
 
   // Si falla la consulta, se marca el estado como desconocido, no como caja cerrada.

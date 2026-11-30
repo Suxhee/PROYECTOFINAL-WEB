@@ -12,7 +12,8 @@ import {
   Table,
 } from "reactstrap";
 import { obtenerResumenCaja } from "../../api/caja";
-import { modoDemostracion } from "../../api/mode";
+
+const metodos = [["efectivo", "Efectivo"], ["tarjeta", "Tarjeta"], ["digital", "Digital (Bitcoin / Chivo Wallet)"]];
 
 const moneda = (valor) =>
   new Intl.NumberFormat("es-SV", {
@@ -21,24 +22,13 @@ const moneda = (valor) =>
   }).format(Number(valor || 0));
 
 // Normaliza la respuesta de la API y verifica que los montos sean válidos.
-function normalizarResumen(respuesta) {
-  const datos = respuesta?.data ?? respuesta;
-  const live = datos?.live ?? datos;
-  const metodos = live?.salesByMethod ?? {};
-  const digital = Number(
-    live?.digitalEsperado ?? live?.digital ?? datos?.digitalEsperado ?? NaN
-  );
+function normalizarResumen(datos) {
   const resumen = {
-    efectivo: Number(live?.expectedCash ?? datos?.efectivoEsperado ?? datos?.efectivo ?? NaN),
-    tarjeta: Number(metodos.tarjeta ?? datos?.tarjetaEsperada ?? datos?.tarjeta ?? NaN),
-    bitcoin: Number(metodos.bitcoin ?? datos?.bitcoinEsperado ?? datos?.bitcoin ?? (modoDemostracion ? 0 : NaN)),
-    chivo: Number(metodos.chivo ?? datos?.chivoEsperado ?? datos?.chivo ?? (modoDemostracion ? 0 : NaN)),
-    digital,
+    efectivo: datos.efectivoEsperado,
+    tarjeta: datos.tarjetaEsperada,
+    digital: datos.digitalEsperado,
   };
-  const claves = modoDemostracion
-    ? ["efectivo", "tarjeta", "digital"]
-    : ["efectivo", "tarjeta", "bitcoin", "chivo"];
-  if (claves.some(clave => !Number.isFinite(resumen[clave]) || resumen[clave] < 0)) {
+  if (Object.values(resumen).some(monto => !Number.isFinite(monto) || monto < 0)) {
     throw new Error("Resumen de caja incompleto.");
   }
   return resumen;
@@ -48,15 +38,11 @@ export default function CierreCaja({ caja, onCerrar, guardando, ciego = false })
   const [esperado, setEsperado] = useState({
     efectivo: 0,
     tarjeta: 0,
-    bitcoin: 0,
-    chivo: 0,
     digital: 0,
   });
   const [contado, setContado] = useState({
     efectivo: "",
     tarjeta: "",
-    bitcoin: "",
-    chivo: "",
     digital: "",
   });
   const [observacion, setObservacion] = useState("");
@@ -64,9 +50,6 @@ export default function CierreCaja({ caja, onCerrar, guardando, ciego = false })
   const [resumenValido, setResumenValido] = useState(false);
   const [intento, setIntento] = useState(0);
   const [error, setError] = useState("");
-  const metodos = modoDemostracion
-    ? [["efectivo", "Efectivo"], ["tarjeta", "Tarjeta"], ["digital", "Digital"]]
-    : [["efectivo", "Efectivo"], ["tarjeta", "Tarjeta"], ["bitcoin", "Bitcoin"], ["chivo", "Chivo Wallet"]];
 
   // Consulta el resumen al abrir el formulario o al reintentar la carga.
   useEffect(() => {
@@ -94,7 +77,7 @@ export default function CierreCaja({ caja, onCerrar, guardando, ciego = false })
       key,
       Math.round(Number(contado[key] || 0) * 100 - Math.round(esperado[key] * 100)) / 100,
     ])
-  ), [contado, esperado, metodos]);
+  ), [contado, esperado]);
 
   const diferenciaTotal = Object.values(diferencias).reduce(
     (total, diferencia) => total + diferencia,
@@ -131,22 +114,13 @@ export default function CierreCaja({ caja, onCerrar, guardando, ciego = false })
       return;
     }
 
-    onCerrar(modoDemostracion
-      ? {
-          turnoId: caja.id,
-          efectivoContado: Number(contado.efectivo),
-          tarjetaContada: Number(contado.tarjeta),
-          digitalContado: Number(contado.digital),
-          observacion: observacion.trim(),
-        }
-      : {
-          turnoId: caja.id,
-          efectivoContado: Number(contado.efectivo),
-          tarjetaContada: Number(contado.tarjeta),
-          bitcoinContado: Number(contado.bitcoin),
-          chivoContado: Number(contado.chivo),
-          observacion: observacion.trim(),
-        });
+    onCerrar({
+      turnoId: caja.id,
+      efectivoContado: Number(contado.efectivo),
+      tarjetaContada: Number(contado.tarjeta),
+      digitalContado: Number(contado.digital),
+      observacion: observacion.trim(),
+    });
   }
 
   if (cargando) return <Spinner />;
