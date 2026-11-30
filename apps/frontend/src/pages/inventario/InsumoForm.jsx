@@ -41,7 +41,7 @@ const CAMPOS = [
 ];
 
 export default function InsumoForm({
-    insumo, onSubmit, onCancel, loading = false,
+    insumo, insumos = [], onSubmit, onCancel, loading = false,
 }) {
     const [formulario, setFormulario] = useState(FORMULARIO_INICIAL);
     const [errores, setErrores] = useState({});
@@ -73,9 +73,18 @@ export default function InsumoForm({
     // Valida los campos antes de enviar los datos.
     const validar = () => {
         const nuevosErrores = {};
+        const nombreNormalizado = formulario.name.trim().toLowerCase();
 
         if (!formulario.name.trim()) {
             nuevosErrores.name = 'El nombre es obligatorio.';
+        } else if (
+            (!insumo || insumo.name.trim().toLowerCase() !== nombreNormalizado) &&
+            insumos.some(item =>
+                item.id !== insumo?.id &&
+                item.name?.trim().toLowerCase() === nombreNormalizado
+            )
+        ) {
+            nuevosErrores.name = 'Ya existe un insumo con ese nombre.';
         }
 
         if (!formulario.unit.trim()) {

@@ -7,10 +7,10 @@ const suppliers = `SELECT id_proveedor AS id,[compañia] AS name,
 const purchases = `SELECT c.id_compra_inventario AS id,c.id_proveedor AS supplierId,
   p.[compañia] AS supplierName,c.id_sucursal AS branchId,
   c.numero_factura AS documentNumber,c.tipo_documento AS documentType,
-  c.categoria AS category,c.fecha_compra AS date,c.subtotal,c.iva,c.total,
+  c.categoria AS category,CONVERT(varchar(10), c.fecha_compra, 23) AS date,c.subtotal,c.iva,c.total,
   CASE WHEN c.credito=1 THEN 'credito' ELSE 'contado' END AS paymentCondition,
   CASE WHEN f.pagada=1 THEN 'pagada' ELSE 'pendiente' END AS paymentStatus,
-  f.fecha_limite AS dueDate,c.estado AS state,
+  CONVERT(varchar(10), f.fecha_limite, 23) AS dueDate,c.estado AS state,
   CASE WHEN f.id_factura IS NULL THEN NULL
        ELSE compras.fn_saldo_factura_compra(f.id_factura) END AS balanceDue
   FROM compras.compra_inventario c

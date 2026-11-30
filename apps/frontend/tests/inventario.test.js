@@ -77,6 +77,27 @@ test('Permite registrar un insumo', () => {
     assert.equal(buscarInsumo(insumo.id).name, 'Canela');
 });
 
+test('Rechaza crear o renombrar un insumo con un nombre ya existente', () => {
+    assert.throws(() => crearRegistro('insumos', {
+        name: '  cafe  ',
+        quantity: 1,
+        minimumQuantity: 0,
+        unit: 'g',
+        branchId: 1,
+    }), /Ya existe un insumo con ese nombre/);
+
+    assert.throws(() => actualizarRegistro('insumos', 2, {
+        name: ' Cafe ',
+    }), /Ya existe un insumo con ese nombre/);
+});
+
+test('Permite conservar el nombre de un insumo al editar otros campos', () => {
+    assert.doesNotThrow(() => actualizarRegistro('insumos', 1, {
+        name: 'Cafe',
+        minimumQuantity: 60,
+    }));
+});
+
 test('Permite actualizar un insumo', () => {
     actualizarRegistro('insumos', 1, { quantity: 250 });
     assert.equal(buscarInsumo(1).quantity, 250);

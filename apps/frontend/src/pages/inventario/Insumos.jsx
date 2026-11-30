@@ -132,6 +132,7 @@ export default function Insumos() {
 
                                 <InsumoForm
                                     insumo={insumoSeleccionado}
+                                    insumos={data}
                                     onSubmit={guardar}
                                     onCancel={cerrarFormulario}
                                     loading={guardando}

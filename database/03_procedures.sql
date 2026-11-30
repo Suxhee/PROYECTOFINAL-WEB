@@ -2043,6 +2043,20 @@ BEGIN
 
     BEGIN TRANSACTION;
 
+    IF (@insumo IS NULL OR EXISTS (
+          SELECT 1
+          FROM catalogo.insumo
+          WHERE id_insumo = @insumo
+            AND LOWER(LTRIM(RTRIM(nombre))) <> LOWER(LTRIM(RTRIM(@nombre)))
+        ))
+       AND EXISTS (
+          SELECT 1
+          FROM catalogo.insumo WITH (UPDLOCK, HOLDLOCK)
+          WHERE LOWER(LTRIM(RTRIM(nombre))) = LOWER(LTRIM(RTRIM(@nombre)))
+            AND (@insumo IS NULL OR id_insumo <> @insumo)
+        )
+      THROW 57036, 'Ya existe un insumo con ese nombre.', 1;
+
     IF @insumo IS NULL
     BEGIN
       INSERT INTO catalogo.insumo (nombre, cant_unidad, unidad_medida, precio_unitario, tipo_insumo, activo)
