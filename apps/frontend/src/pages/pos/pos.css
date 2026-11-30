@@ -1,4 +1,3 @@
-
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500&display=swap');
 
 /* colores principales del pos */
@@ -27,10 +26,10 @@
   --borde: #e5d9ce;
   --texto-secundario: #716761;
 
-  background: var(--crema);
+  background: transparent;
   color: var(--cafe-oscuro);
   font-family: var(--font-body);
-  padding: 26px;
+  padding: 0 26px 20px;
   border-radius: 12px;
   min-height: calc(100vh - 120px);
 }
@@ -41,11 +40,11 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 24px;
-  background: #F6EEE3;
+  gap: 16px;
+  background: transparent;
   border-radius: 10px;
-  padding: 24px;
-  margin-bottom: 32px;
+  padding: 0;
+  margin-bottom: 20px;
 }
 
 .pos-eyebrow {
@@ -59,7 +58,7 @@
   text-transform: uppercase;
   padding: 8px 14px;
   border-radius: 999px;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 .pos-header h1 {
@@ -76,34 +75,6 @@
   font-size: 14px;
   color: #716761;
   margin: 0;
-}
-
-/* nombre y frase del restaurante */
-
-.pos-brand {
-  border-left: 1px solid #E5D9CE;
-  padding-left: 24px;
-  min-width: 240px;
-  text-align: left;
-}
-
-.pos-brand span {
-  display: block;
-  font-family: 'Fraunces', serif;
-  font-size: 32px;
-  font-weight: 800;
-  color: #1F1A17;
-  line-height: 1;
-}
-
-.pos-brand small {
-  display: block;
-  margin-top: 8px;
-  font-family: 'Fraunces', serif;
-  font-size: 11px;
-  font-weight: 500;
-  font-style: italic;
-  color: #6F625A;
 }
 
 /* dividir el catalogo y el carrito */
@@ -126,7 +97,7 @@
   justify-content: space-between;
   align-items: center;
   gap: 18px;
-  margin-bottom: 22px;
+  margin-bottom: 16px;
 }
 
 .pos-catalog-title h2 {
@@ -469,11 +440,7 @@
     align-items: flex-start;
   }
 
-  .pos-brand {
-    width: 100%;
-  }
-
-  .pos-categories {
+.pos-categories {
     gap: 12px;
   }
 }

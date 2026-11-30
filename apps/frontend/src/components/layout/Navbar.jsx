@@ -284,6 +284,9 @@ export default function Navbar() {
           {/* identidad visual */}
           <div className="origenes-marca">
             orígenes<span>.</span>
+            <small className="origenes-marca-eslogan">
+              De nuestra tierra, a tu mesa.
+            </small>
           </div>
 
           {/* navegacion principal */}

@@ -740,14 +740,6 @@ export default function POS() {
 
         </div>
 
-        <div className="pos-brand">
-
-          <span>orígenes.</span>
-
-          <small>De nuestra tierra, a tu mesa.</small>
-
-        </div>
-
       </header>
 
       {/* mostrar los mensajes generales */}
