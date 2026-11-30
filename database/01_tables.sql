@@ -1,7 +1,7 @@
-:ON ERROR EXIT
 -------------CREACIÓN BASE DE DATOS ORIGENESSV (SQL Server)------------------
 
-CREATE DATABASE origenes_sv;
+IF DB_ID(N'origenes_sv') IS NULL
+    EXEC(N'CREATE DATABASE origenes_sv;');
 GO
 
 USE origenes_sv;

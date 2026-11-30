@@ -70,18 +70,28 @@ test('compras: registra el detalle en unidades de paquete y valida fechas fuera 
  assert.equal(registro.bind.dueDate,'2026-12-29');
  await assert.rejects(purchases.crearCompra({...req,body:{supplierId:4,date:'9999-12-31',documentNumber:'F-32',documentType:'factura',category:'costo',paymentCondition:'credito',creditDays:1,items:[{inventoryItemId:8,quantityPackages:2,unitsPerPackage:10,packageCost:10}]}},{}),error=>error.statusCode===400);
 });
-test('registro de cuentas demo siempre almacena el hash de 123',async()=>{
+test('registro almacena el hash de la contraseña elegida',async()=>{
  rows=[{id_usuario:77}];
  const res={};
- await auth.registrar({...req,body:{email:'demo@example.test',password:'123',role:'CAJERO',branchId:2,employeeId:8}},res);
+ const password='MiClaveSegura-2026!';
+ await auth.registrar({...req,body:{email:'demo@example.test',password,role:'CAJERO',branchId:2,employeeId:8}},res);
  const registro=calls.findLast(call=>call.sql.includes('sp_crear_usuario'));
- assert.ok(await bcrypt.compare('123',registro.bind.passwordHash));
+ assert.ok(await bcrypt.compare(password,registro.bind.passwordHash));
+ assert.equal(await bcrypt.compare('123',registro.bind.passwordHash),false);
  assert.equal(res.status,201);
 });
-test('registro rechaza una contraseña distinta de la fija para la demo',async()=>{
+test('registro rechaza contraseñas menores a 12 bytes',async()=>{
  calls.length=0;
  await assert.rejects(
-  auth.registrar({...req,body:{email:'demo@example.test',password:'otra',role:'CAJERO',branchId:2,employeeId:8}},{}),
+  auth.registrar({...req,body:{email:'demo@example.test',password:'123',role:'CAJERO',branchId:2,employeeId:8}},{}),
+  error=>error.statusCode===400
+ );
+ assert.equal(calls.length,0);
+});
+test('registro rechaza contraseñas que superan 72 bytes',async()=>{
+ calls.length=0;
+ await assert.rejects(
+  auth.registrar({...req,body:{email:'demo@example.test',password:'a'.repeat(73),role:'CAJERO',branchId:2,employeeId:8}},{}),
   error=>error.statusCode===400
  );
  assert.equal(calls.length,0);

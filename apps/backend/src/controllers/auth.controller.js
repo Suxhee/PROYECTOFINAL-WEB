@@ -4,7 +4,8 @@ const { query, one, id, text, fail, ok } = require('../services/sql');
 const { hash, issue, loadPrincipal } = require('../services/session');
 
 const ROLES_VALIDOS = ['ADMIN', 'GERENTE', 'CAJERO', 'BODEGA', 'COMPRAS', 'RRHH'];
-const DEMO_PASSWORD = '123';
+const PASSWORD_MIN_BYTES = 12;
+const PASSWORD_MAX_BYTES = 72;
 
 async function crearSesion(uid, branchId) {
   const token = issue(uid, branchId);
@@ -20,14 +21,17 @@ async function registrar(req, res) {
   const correo = text(email, 'Correo', 150).toLowerCase();
   const role = String(req.body?.role ?? '').trim().toUpperCase();
 
-  if (password !== DEMO_PASSWORD) {
-    fail(400, 'En esta demo, la contraseña para las cuentas nuevas debe ser 123.');
+  const passwordBytes = typeof password === 'string'
+    ? Buffer.byteLength(password, 'utf8')
+    : 0;
+  if (passwordBytes < PASSWORD_MIN_BYTES || passwordBytes > PASSWORD_MAX_BYTES) {
+    fail(400, 'La contraseña debe tener entre 12 y 72 bytes.');
   }
   if (!ROLES_VALIDOS.includes(role)) fail(400, 'El rol solicitado no es válido.');
 
   const branchId = id(req.body?.branchId, 'Sucursal');
   const employeeId = id(req.body?.employeeId, 'Empleado');
-  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
+  const passwordHash = await bcrypt.hash(password, 12);
   const created = await one(
     `EXEC seguridad.sp_crear_usuario
        @id_usuario_solicitante=$requester,
@@ -62,7 +66,7 @@ async function iniciarSesion(req, res) {
   if (
     typeof password !== 'string' ||
     password.length === 0 ||
-    Buffer.byteLength(password, 'utf8') > 72
+    Buffer.byteLength(password, 'utf8') > PASSWORD_MAX_BYTES
   ) {
     fail(400, 'La contraseña no es válida.');
   }

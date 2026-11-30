@@ -1,10 +1,10 @@
--- SOLO desarrollo local. Ejecutar después de instalar los siete scripts SQL.
--- Ejecutar después de npm run setup y seleccionar la base local en SSMS.
--- Inicia sesión con admin@origenes.test / 123; este script no crea cuentas.
+-- SOLO desarrollo local. Ejecutar sobre origenes_sv después de los scripts 01-07.
+-- En una base nueva, ejecutar antes 09_demo_users.sql para crear la cuenta ADMIN.
+-- Requiere una cuenta ADMIN activa; este script no crea usuarios.
 -- No ejecutar en producción ni en una base compartida o con usuarios reales.
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
-IF DB_NAME() <> 'origenes_sv' AND DB_NAME() NOT LIKE 'OrigenesSV[_]%'
+IF DB_NAME() <> 'origenes_sv'
     THROW 51000, 'Selecciona la base local de Origenes SV.', 1;
 IF OBJECT_ID('seguridad.sp_crear_usuario','P') IS NULL
     THROW 51000, 'Instala primero los scripts de la base de datos.', 1;
@@ -17,7 +17,7 @@ BEGIN TRY
     FROM seguridad.usuario
     WHERE correo='admin@origenes.test' AND rol='ADMIN' AND activo=1;
     IF @usuario IS NULL OR @sucursal IS NULL
-        THROW 51000, 'Ejecuta npm run setup y usa su cuenta ADMIN local antes de cargar el catálogo.', 1;
+        THROW 51000, 'Debe existir una cuenta ADMIN activa antes de cargar el catalogo.', 1;
     IF NOT EXISTS (SELECT 1 FROM catalogo.sucursal WHERE id_sucursal=@sucursal AND activa=1)
         THROW 51000, 'La sucursal del administrador demo no esta activa.', 1;
 

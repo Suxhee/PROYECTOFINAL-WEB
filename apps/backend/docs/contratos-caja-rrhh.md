@@ -6,17 +6,14 @@ Esta integración conserva el diseño, CSS, navegación y componentes de Caja y 
 
 ## Instalación local
 
-1. Preparar la base según [la guía de instalación SQL](../../../database/README.md). Para instalaciones nuevas, las correcciones de Caja/RRHH y permisos están incorporadas en los siete scripts originales; no existen scripts 08 ni 09 adicionales en la carpeta de instalación actual.
-2. Si la base existente ya recibió las migraciones anteriores de permisos y Caja/RRHH, no repetir los scripts. Si aún no las recibió, recuperar las migraciones históricas desde el historial o el respaldo y revisar el esquema antes de aplicarlas, con copia de seguridad. No ejecutar los scripts de creación sobre una base existente. Si hay turnos abiertos duplicados, revisar los datos sin borrar registros.
-3. `apps/backend/.env`: conservar credenciales locales y `DB_NAME` de la base actualizada; `apps/frontend/.env`: `VITE_USE_MOCK=false` y `VITE_API_URL=/api`. No subir credenciales al repositorio.
-4. Desde `apps/backend`, `npm run dev`; desde `apps/frontend`, `npm run dev`. Si faltan dependencias, instalar primero con `npm ci` en backend y `npm install` en frontend. Iniciar sesión con un usuario autorizado ya registrado.
+Consulta los requisitos de SQL Server y el arranque en el [README.md](../../../README.md). La base de datos que usa el proyecto es `origenes_sv`; configura sus credenciales en `apps/backend/.env` y no vuelvas a ejecutar los scripts de creación sobre un esquema ya instalado. Para iniciar todo, ejecuta `npm install` y `npm run dev` desde la raíz. Inicia sesión con un usuario autorizado ya registrado.
 
 ### Datos requeridos para caja
 
 La caja física debe estar habilitada y pertenecer a la sucursal del usuario. El empleado asociado al usuario debe tener una asignación activa en esa sucursal. Diagnóstico de lectura:
 
 ```sql
-USE OrigenesSV_Dev;
+USE origenes_sv;
 SELECT id_usuario,correo,rol,id_sucursal,id_empleado FROM seguridad.usuario;
 SELECT id_caja,numero_caja,abierta,id_sucursal FROM caja.caja;
 SELECT id_empleado,id_sucursal,activa,fecha_asignacion,fecha_fin FROM rrhh.asignacion_sucursal;

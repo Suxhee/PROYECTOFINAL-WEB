@@ -1,83 +1,72 @@
 # Restaurante Orígenes SV
 
-Monorepo ERP/POS multisucursal:
-
-- `apps/backend/`: Express, Sequelize y SQL Server.
-- `apps/frontend/`: React, Vite y Reactstrap.
-- `scripts/dev.mjs`: inicia frontend y backend desde una terminal.
+Monorepo ERP/POS con React, Vite, Express y SQL Server.
 
 ## Requisitos
 
-- Node.js 20.19+ y npm.
-- Docker Compose con el servicio SQL Server iniciado.
-- Base de datos y usuario SQL Server configurados para el backend.
+- Node.js 20.19 o posterior y npm.
+- SQL Server accesible desde el equipo.
+- Una base `origenes_sv` ya preparada y un usuario SQL con los permisos de la aplicación.
 
-## Instalación inicial
-
-Ejecuta `npm install` una sola vez desde la raíz del proyecto. El archivo raíz
-`package.json` configura los workspaces y el lockfile raíz administra las
-dependencias de ambas aplicaciones.
-
-### Windows — PowerShell
-
-```powershell
-Set-Location "C:\ruta\al\PROYECTOFINAL-WEB"
-npm install
-notepad apps\backend\.env
-```
-
-### Linux
-
-```bash
-cd "/ruta/al/PROYECTOFINAL-WEB"
-npm install
-nano apps/backend/.env
-```
-
-Si `apps/backend/.env` no existe, el editor lo crea. Configura las variables
-requeridas, el secreto JWT y las credenciales de SQL Server. La guía completa
-está en [apps/backend/README.md](./apps/backend/README.md).
-
-## Iniciar todo desde una terminal
-
-Confirma que SQL Server esté ejecutándose y, desde la raíz:
+La aplicación no crea ni cambia la base de datos al iniciar. El backend usa
+`apps/backend/.env`; si aún no existe, copia los archivos de ejemplo sin
+sobrescribir configuraciones locales:
 
 ```sh
+cp apps/backend/.env.example apps/backend/.env
+cp apps/frontend/.env.example apps/frontend/.env
+```
+
+En `apps/backend/.env`, configura `DB_HOST`, `DB_PORT`, `DB_USER`,
+`DB_PASSWORD` y un `JWT_SECRET` aleatorio de al menos 32 caracteres. Conserva
+`DB_NAME=origenes_sv`. El usuario SQL debe tener acceso a esa base y pertenecer
+a `rol_aplicacion`. No publiques archivos `.env` ni secretos.
+
+Si la base todavía no tiene el esquema, la instalación SQL se realiza una sola
+vez con los scripts de `database/`, en este orden:
+
+1. `01_tables.sql`
+2. `02_schemas.sql`
+3. `05_functions.sql`
+4. `03_procedures.sql`
+5. `04_triggers.sql`
+6. `06_views.sql`
+7. `07_security.sql`
+
+Estos scripts no son parte del arranque de npm y no se deben volver a ejecutar
+sobre una base que ya tiene el esquema. `01_tables.sql` usa el nombre fijo
+`origenes_sv` y solo crea la base si todavía no existe.
+
+Para crear cuentas locales de prueba, ejecuta `database/09_demo_users.sql`
+después de instalar el esquema. Crea un usuario para cada rol y sus registros
+de empleado/sucursal necesarios. Las cuentas usan la contraseña `123` y el
+script restablece esa contraseña para esas seis cuentas al volver a ejecutarse.
+Es solo para desarrollo local; no lo ejecutes en producción. Si también quieres
+cargar el catálogo de demostración, ejecuta `database/08_data.sql` después del
+09.
+
+## Instalar y ejecutar
+
+Desde la raíz del proyecto:
+
+```sh
+npm install
 npm run dev
 ```
 
-El supervisor inicia los dos procesos y los detiene al presionar `Ctrl+C`.
+El primer comando instala las dependencias de ambos workspaces. El segundo
+inicia frontend y backend; no ejecuta instaladores ni crea bases de datos.
 
-- Frontend: `http://127.0.0.1:5173`
-- Backend: `http://127.0.0.1:3000`
-- Salud de la API: `http://127.0.0.1:3000/api/health`
+- Frontend: http://127.0.0.1:5173
+- API: http://127.0.0.1:3000/api
+- Salud de la API: http://127.0.0.1:3000/api/health
 
-El frontend reenvía `/api` al backend. Los puertos se pueden cambiar definiendo
-`BACKEND_PORT` y `FRONTEND_PORT` en un `.env` de la raíz; al cambiar puertos,
-el supervisor configura el proxy y el origen CORS correspondiente.
-
-## Ejecutar una sola aplicación
-
-Desde la raíz:
-
-```sh
-npm run dev:backend
-npm run dev:frontend
-```
-
-También se puede compilar el frontend con `npm run build`.
-
-## SQL Server local en Docker
-
-El backend se conecta al puerto del host publicado por Docker Compose. En la
-configuración local usada para este proyecto, se conecta a `localhost:1434`;
-confirma que el mapeo Compose sea, por ejemplo, `1434:1433`. En el `.env` del
-backend configura `DB_PORT=1434`.
-
-Para el certificado local autofirmado del contenedor se usa
-`DB_TRUST_SERVER_CERTIFICATE=true` en desarrollo. Esto no es apropiado para
-producción: allí usa un certificado válido y confiable y deja la validación
-activada. No publiques `.env` ni secretos en el repositorio.
-
-Para instalar SQL Server y cargar datos opcionales de demostración, consulta
-[la guía de base de datos](./database/README.md).
+Presiona `Ctrl+C` para detener ambos procesos. Para iniciar sesión, usa una
+cuenta existente en `seguridad.usuario`. Las cuentas de prueba creadas por el
+script 09 son `admin@origenes.test`, `gerente@origenes.test`,
+`cajero@origenes.test`, `bodega@origenes.test`, `compras@origenes.test` y
+`rrhh@origenes.test`; todas usan `123`. `database/08_data.sql` es opcional y
+solo carga datos de catálogo. Los usuarios adicionales se registran mediante
+`POST /api/auth/register` con una sesión ADMIN; la contraseña se elige al
+registrarlos y debe tener entre 12 y 72 bytes. Las contraseñas del SQL 09 son
+solo para esas cuentas locales de prueba.
