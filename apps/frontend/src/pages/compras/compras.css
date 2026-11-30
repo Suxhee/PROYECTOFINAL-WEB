@@ -1,0 +1,636 @@
+
+/* identidad visual del modulo de compras */
+.compras,
+.compras-dialogo {
+  --compras-primary: var(--cafe-oscuro, #302B28);
+  --compras-secondary: var(--coral, #E39184);
+  --compras-accent: var(--terracota, #D07E57);
+  --compras-ochre: var(--cafe-medio, #A86D2D);
+  --compras-background: var(--crema, #F6EEE3);
+  --compras-surface: var(--blanco, #FFFFFF);
+  --compras-text: var(--cafe-oscuro, #302B28);
+  --compras-muted: #716761;
+  --compras-border: #E5D9CE;
+  --compras-success: #52734D;
+  --compras-warning: #A86D2D;
+  --compras-danger: #B54040;
+  --compras-heading: var(--font-heading, 'Fraunces', serif);
+
+  --bs-body-color: var(--compras-text);
+  --bs-border-color: var(--compras-border);
+  --bs-secondary-color: var(--compras-muted);
+  --bs-secondary-rgb: 113, 103, 97;
+  --bs-success-rgb: 82, 115, 77;
+  --bs-danger-rgb: 181, 64, 64;
+  --bs-warning-rgb: 104, 66, 28;
+
+  color: var(--compras-text);
+  font-family: var(--font-body, 'DM Sans', sans-serif);
+  font-size: 14px;
+}
+
+/* contenedor principal */
+.compras {
+  padding: 0 24px 20px;
+  background: transparent;
+}
+
+/* encabezado principal */
+.compras > header {
+  padding: 0;
+  margin-bottom: 20px;
+  border: none;
+  background: transparent;
+}
+
+/* etiqueta superior del modulo */
+.compras-eyebrow {
+  display: inline-block;
+  margin-bottom: 8px;
+  padding: 6px 14px;
+  background: var(--compras-surface);
+  border-radius: 20px;
+  color: var(--compras-primary);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+
+/* titulo principal */
+.compras > header h1 {
+  margin: 8px 0 6px;
+  color: var(--compras-text);
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* descripcion del modulo */
+.compras > header p {
+  margin: 0;
+  color: var(--compras-muted);
+  font-size: 14px;
+}
+
+/* titulos y subtitulos */
+.compras :is(h1, h2, h3),
+.compras-dialogo .modal-title {
+  font-family: var(--compras-heading);
+  font-weight: 600;
+  color: var(--compras-text);
+}
+
+.compras h2,
+.compras h3 {
+  font-size: 24px;
+}
+
+.compras > header h1 {
+  font-weight: 700;
+}
+
+/* navegacion interna */
+.compras .compras-pestanas {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-block-end: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+/* pestanas inactivas */
+.compras-pestanas .nav-link {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 10px 16px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: var(--compras-primary);
+  background: var(--compras-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background 0.2s ease;
+}
+
+.compras-pestanas .nav-link:hover {
+  color: var(--compras-primary);
+  background: #D98174;
+}
+
+/* pestana seleccionada */
+.compras-pestanas .nav-link.active,
+.compras-pestanas .nav-link.active:hover {
+  color: var(--compras-surface);
+  background: var(--compras-primary);
+  border-color: var(--compras-primary);
+  font-weight: 600;
+}
+
+.compras-pestanas .nav-link[aria-disabled="true"] {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* paneles de contenido */
+.compras-panel {
+  min-width: 0;
+  padding: clamp(.75rem, 2.5vw, 1.75rem);
+  border: 1px solid var(--compras-border);
+  border-radius: 10px;
+  background: var(--compras-surface);
+  overflow-wrap: anywhere;
+}
+
+/* barras de herramientas y acciones */
+.compras-barra,
+.compras-registrar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem;
+}
+
+.compras-barra {
+  justify-content: space-between;
+}
+
+.compras-registrar {
+  justify-content: flex-end;
+}
+
+/* navegacion mediante teclado */
+:is(.compras, .compras-dialogo) :focus-visible {
+  outline: 2px solid var(--compras-primary);
+  outline-offset: 2px;
+}
+
+/* formularios seleccionados */
+:is(.compras, .compras-dialogo)
+:is(.form-control, .form-select, .form-check-input):focus {
+  border-color: var(--compras-accent);
+  box-shadow: 0 0 0 3px rgba(208, 126, 87, 0.12);
+}
+
+/* campos de formularios */
+:is(.compras, .compras-dialogo)
+:is(.form-control, .form-select) {
+  min-width: 0;
+  min-height: 2.75rem;
+  border: 1px solid var(--compras-border);
+  border-radius: 7px;
+  background-color: var(--compras-surface);
+  color: var(--compras-text);
+  font-family: var(--font-body, 'DM Sans', sans-serif);
+  font-size: 14px;
+}
+
+:is(.compras, .compras-dialogo)
+.form-control::placeholder {
+  color: var(--compras-muted);
+  opacity: 0.8;
+}
+
+/* campos invalidos */
+:is(.compras, .compras-dialogo) .is-invalid {
+  border-color: var(--compras-danger);
+}
+
+/* casillas de seleccion */
+:is(.compras, .compras-dialogo)
+.form-check-input:checked {
+  background-color: var(--compras-primary);
+  border-color: var(--compras-primary);
+}
+
+/* etiquetas de formularios */
+:is(.compras, .compras-dialogo)
+:is(.form-label, .form-check-label) {
+  color: var(--compras-text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* iconos de campos de busqueda */
+:is(.compras, .compras-dialogo) .input-group-text {
+  background: var(--compras-surface);
+  border-color: var(--compras-border);
+  color: var(--compras-muted);
+}
+
+/* estilos generales de botones */
+:is(.compras, .compras-dialogo) .btn {
+  min-height: 2.75rem;
+  border-radius: 7px;
+  font-family: var(--font-body, 'DM Sans', sans-serif);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* botones principales */
+:is(.compras, .compras-dialogo) .btn-primary {
+  --bs-btn-color: #FFFFFF;
+  --bs-btn-bg: var(--compras-primary);
+  --bs-btn-border-color: var(--compras-primary);
+
+  --bs-btn-hover-color: #FFFFFF;
+  --bs-btn-hover-bg: #49413C;
+  --bs-btn-hover-border-color: #49413C;
+
+  --bs-btn-active-color: #FFFFFF;
+  --bs-btn-active-bg: #49413C;
+  --bs-btn-active-border-color: #49413C;
+
+  --bs-btn-disabled-color: #FFFFFF;
+  --bs-btn-disabled-bg: var(--compras-primary);
+  --bs-btn-disabled-border-color: var(--compras-primary);
+
+  --bs-btn-focus-shadow-rgb: 48, 43, 40;
+}
+
+/* botones secundarios */
+:is(.compras, .compras-dialogo)
+:is(.btn-secondary, .btn-outline-primary) {
+  --bs-btn-color: var(--compras-text);
+  --bs-btn-bg: var(--compras-secondary);
+  --bs-btn-border-color: var(--compras-secondary);
+
+  --bs-btn-hover-color: var(--compras-text);
+  --bs-btn-hover-bg: #D98174;
+  --bs-btn-hover-border-color: #D98174;
+
+  --bs-btn-active-color: var(--compras-text);
+  --bs-btn-active-bg: #D98174;
+  --bs-btn-active-border-color: #D98174;
+
+  --bs-btn-focus-shadow-rgb: 227, 145, 132;
+}
+
+/* botones de acciones alternativas */
+:is(.compras, .compras-dialogo) .btn-outline-secondary {
+  --bs-btn-color: var(--compras-text);
+  --bs-btn-bg: var(--compras-surface);
+  --bs-btn-border-color: var(--compras-border);
+
+  --bs-btn-hover-color: var(--compras-text);
+  --bs-btn-hover-bg: var(--compras-background);
+  --bs-btn-hover-border-color: var(--compras-accent);
+
+  --bs-btn-active-color: var(--compras-text);
+  --bs-btn-active-bg: var(--compras-background);
+  --bs-btn-active-border-color: var(--compras-accent);
+}
+
+/* botones de eliminar o desactivar */
+:is(.compras, .compras-dialogo) .btn-outline-danger {
+  --bs-btn-color: var(--compras-danger);
+  --bs-btn-border-color: var(--compras-danger);
+  --bs-btn-hover-color: #FFFFFF;
+  --bs-btn-hover-bg: var(--compras-danger);
+  --bs-btn-hover-border-color: var(--compras-danger);
+}
+
+/* contenedor de las tablas */
+.compras .table-responsive {
+  border: 1px solid var(--compras-border);
+  border-radius: 7px;
+}
+
+/* tablas de registros */
+.compras .table {
+  --bs-table-color: var(--compras-text);
+  --bs-table-bg: var(--compras-surface);
+  --bs-table-striped-bg: var(--compras-surface);
+  --bs-table-striped-color: var(--compras-text);
+  --bs-table-hover-bg: #FAF5EF;
+  --bs-table-hover-color: var(--compras-text);
+  --bs-table-border-color: var(--compras-border);
+
+  margin: 0;
+  font-size: 14px;
+  vertical-align: middle;
+}
+
+/* encabezados de tablas */
+.compras .table th {
+  --bs-table-bg: var(--compras-background);
+  background: var(--compras-background);
+  color: var(--compras-text);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.compras .table :is(th, td) {
+  padding: .75rem;
+}
+
+.compras .table td {
+  overflow-wrap: normal;
+  vertical-align: middle;
+}
+
+.compras .table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* filas sin registros */
+.compras .table td[colspan] {
+  background: var(--compras-surface);
+  color: var(--compras-muted);
+  font-weight: 500;
+}
+
+/* etiquetas de estado */
+.compras .badge {
+  border-radius: 20px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.compras .badge.bg-primary {
+  background-color: var(--compras-primary) !important;
+  color: #FFFFFF !important;
+}
+
+.compras .badge.bg-success {
+  background-color: #E4EDDF !important;
+  color: var(--compras-success) !important;
+}
+
+.compras .badge.bg-warning {
+  background-color: #F2E4CD !important;
+  color: #80501F !important;
+}
+
+.compras .badge.bg-danger {
+  background-color: #F6DEDA !important;
+  color: var(--compras-danger) !important;
+}
+
+.compras .badge.bg-info {
+  background-color: #F5D9D2 !important;
+  color: var(--compras-text) !important;
+}
+
+.compras .badge.bg-secondary {
+  background-color: #E8DCCD !important;
+  color: var(--compras-text) !important;
+}
+
+/* filtros de busqueda */
+.compras-filtros {
+  padding-block-start: .85rem;
+  border-radius: 7px;
+  background: var(--compras-surface);
+}
+
+/* tarjetas de indicadores */
+.compras-indicadores .card {
+  border: 1px solid var(--compras-border);
+  border-radius: 9px;
+  background: var(--compras-surface);
+  box-shadow: none;
+}
+
+.compras-indicadores .card p,
+.compras-partida-subtotal,
+.compras-resumen {
+  font-variant-numeric: tabular-nums;
+}
+
+/* mensajes y alertas */
+:is(.compras, .compras-dialogo) .alert {
+  border: 0;
+  border-inline-start: 3px solid;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* mensajes de error */
+:is(.compras, .compras-dialogo) .alert-danger {
+  --bs-alert-color: #772B2B;
+  --bs-alert-bg: #F6DEDA;
+  --bs-alert-border-color: var(--compras-danger);
+  border-inline-start-color: var(--compras-danger);
+}
+
+/* mensajes de confirmacion */
+:is(.compras, .compras-dialogo) .alert-success {
+  --bs-alert-color: #355231;
+  --bs-alert-bg: #E4EDDF;
+  --bs-alert-border-color: var(--compras-success);
+  border-inline-start-color: var(--compras-success);
+}
+
+/* mensajes de advertencia */
+:is(.compras, .compras-dialogo) .alert-warning {
+  --bs-alert-color: #68421C;
+  --bs-alert-bg: #F2E4CD;
+  --bs-alert-border-color: var(--compras-warning);
+  border-inline-start-color: var(--compras-warning);
+}
+
+/* mensajes informativos */
+:is(.compras, .compras-dialogo) .alert-info {
+  --bs-alert-color: var(--compras-primary);
+  --bs-alert-bg: #FBEFEC;
+  --bs-alert-border-color: var(--compras-accent);
+  border-inline-start-color: var(--compras-accent);
+}
+
+/* indicador de carga */
+.compras div[role='status']:has(.spinner-border) {
+  margin-block: .75rem;
+  padding: .875rem;
+  border-radius: 7px;
+  background: var(--compras-surface);
+  color: var(--compras-primary);
+}
+
+/* listado de partidas de la compra */
+.compras-partidas {
+  display: grid;
+  gap: .875rem;
+}
+
+/* contenedor de cada partida */
+.compras-partida {
+  padding: 1rem;
+  border: 1px solid var(--compras-border);
+  border-radius: 7px;
+  background: var(--compras-surface);
+}
+
+.compras-partida legend {
+  float: none;
+  width: auto;
+  margin: 0;
+  padding-inline: .375rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+/* distribucion original de los campos */
+.compras-partida-campos {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 2fr)
+    repeat(3, minmax(0, 1fr))
+    auto auto;
+  align-items: end;
+  gap: .75rem;
+}
+
+/* subtotal de cada partida */
+.compras-partida-subtotal {
+  display: grid;
+  gap: .35rem;
+  padding-block-end: .45rem;
+}
+
+/* resumen de la compra */
+.compras-resumen {
+  padding: 1rem;
+  border: 1px solid var(--compras-border);
+  border-radius: 10px;
+  background: var(--compras-surface);
+}
+
+.compras-resumen > div {
+  gap: .75rem;
+}
+
+/* importe total de la compra */
+.compras-total {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: .65rem;
+  border-radius: 7px;
+  color: var(--compras-surface);
+  background: var(--compras-primary);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+/* estilos de los modales de compras */
+.compras-dialogo .modal-content {
+  --bs-modal-bg: var(--compras-surface);
+  --bs-modal-color: var(--compras-text);
+  --bs-modal-border-color: var(--compras-border);
+
+  background-color: var(--compras-surface);
+  color: var(--compras-text);
+  border: 1px solid var(--compras-border);
+  border-radius: 10px;
+  box-shadow: 0 8px 30px rgba(48, 43, 40, 0.12);
+}
+
+.compras-dialogo .modal-header {
+  background-color: var(--compras-surface);
+  border-bottom-color: var(--compras-border);
+  border-radius: 10px 10px 0 0;
+}
+
+.compras-dialogo .modal-title {
+  font-size: 22px;
+  color: var(--compras-primary);
+}
+
+.compras-dialogo .modal-body {
+  background-color: var(--compras-surface);
+}
+
+.compras-dialogo .modal-footer {
+  background-color: var(--compras-surface);
+  border-top-color: var(--compras-border);
+  border-radius: 0 0 10px 10px;
+}
+
+/* adaptacion a pantallas medianas */
+@media (max-width: 1199.98px) {
+  .compras-partida-campos {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .compras-partida-campos > :first-child {
+    grid-column: span 2;
+  }
+
+  .compras-partida-accion {
+    justify-self: end;
+  }
+}
+
+/* adaptacion a tablets */
+@media (max-width: 767.98px) {
+  .compras {
+    padding: 0 16px 16px;
+  }
+
+  .compras > header {
+    margin-bottom: 1rem !important;
+  }
+
+  .compras .table td:first-child {
+    min-width: 8.5rem;
+  }
+
+  .compras .compras-pestanas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .compras-partida-campos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .compras-partida-campos > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .compras-partida {
+    padding: .625rem;
+  }
+}
+
+/* adaptacion a celulares */
+@media (max-width: 576px) {
+  .compras {
+    padding: 0 12px 12px;
+  }
+
+  .compras > header h1 {
+    font-size: 30px;
+  }
+
+  .compras h2,
+  .compras h3 {
+    font-size: 22px;
+  }
+}
+
+/* adaptacion a celulares pequeños */
+@media (max-width: 399.98px) {
+  .compras-partida-campos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .compras-partida-accion,
+  .compras-registrar .btn {
+    width: 100%;
+  }
+}
+
+/* reduce las animaciones */
+@media (prefers-reduced-motion: reduce) {
+  .compras-pestanas .nav-link {
+    transition: none;
+  }
+}

@@ -1,0 +1,389 @@
+/* Paleta oficial Orígenes SV; estilos limitados a caja y sus modales. */
+.caja-page,.caja-modal {
+  --color-1:var(--crema, #F6EEE3);
+  --color-2:var(--coral, #E39184);
+  --color-3:var(--terracota, #D07E57);
+  --color-4:var(--cafe-medio, #A86D2D);
+  --color-5:var(--cafe-oscuro, #302B28);
+  --color-6:var(--blanco, #FFFFFF);
+  --cafe:var(--color-5);
+  --medio:var(--color-4);
+  --beige:var(--color-2);
+  --borde:#E5D9CE;
+  --muted:#716761;
+  color:var(--cafe);
+  font-family:var(--font-body, "DM Sans", sans-serif);
+}
+.caja-page { min-height:calc(100vh - 120px); padding:clamp(16px,2.5vw,32px); background:transparent; border-radius:12px; }
+.caja-header,.caja-panel-title { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+.caja-header { margin-bottom:16px; }
+.caja-eyebrow { font-size:10px; font-weight:600; letter-spacing:2px; color:var(--medio); }
+.caja-page h2,.caja-page h4,.caja-page h5,.caja-modal h4,.caja-modal h5,.caja-modal .modal-title { font-family:var(--font-heading, "Fraunces", serif); font-weight:500; color:var(--cafe); }
+.caja-page h2 { font-size:clamp(28px,3vw,38px); margin:7px 0; }
+.caja-panel-title h4 { font-size:25px; margin:0 0 4px; }
+.caja-panel-title p,.caja-header p,.caja-empty p,.caja-nota { margin:0; font-size:.875rem; color:var(--muted); }
+.caja-demo { font-size:.79rem; color:var(--muted); border:1px solid var(--borde); background:color-mix(in srgb, var(--color-4) 12%, var(--color-1)); padding:8px 12px; border-radius:6px; margin-bottom:10px; }
+.caja-nav { display:flex; gap:22px; overflow:auto; border-bottom:1px solid var(--borde); margin-bottom:22px; }
+.caja-nav button { padding:12px 3px; border:0; border-bottom:3px solid transparent; background:var(--color-2); white-space:nowrap; color:var(--color-5); font-weight:500; }
+.caja-nav button.active { background:var(--color-5); color:var(--color-6); border-bottom-color:var(--color-5); font-weight:600; }
+.caja-panel { background:#fff; border:1px solid var(--borde); padding:clamp(14px,2vw,25px); border-radius:12px; margin-bottom:18px; }
+.caja-panel-title { margin-bottom:18px; }
+.caja-page .badge { font-size:.75rem; padding:6px 10px; font-weight:600; border-radius:5px; }
+.caja-page .badge.bg-success { background:#e5efe7!important; color:#27543b; }
+.caja-page .badge.bg-secondary { background:var(--color-1)!important; color:var(--color-5); }
+.caja-datos { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:18px; margin:0; padding:18px 0; border-top:1px solid var(--borde); border-bottom:1px solid var(--borde); }
+.caja-datos dt { font-weight:500; font-size:.78rem; color:var(--muted); margin-bottom:5px; }
+.caja-datos dd { margin:0; font-weight:600; }
+.caja-money { font-variant-numeric:tabular-nums; white-space:nowrap; }
+.caja-toolbar { display:flex; flex-wrap:wrap; gap:9px; align-items:center; margin-top:18px; }
+.caja-empty { border-top:1px solid var(--borde); padding:28px 0 12px; }
+.caja-empty .btn { margin-top:16px; }
+:is(.caja-page,.caja-modal) .btn { border-radius:8px; font-size:.875rem; font-weight:500; }
+:is(.caja-page,.caja-modal) .btn-primary { --bs-btn-color:#fff; --bs-btn-bg:var(--cafe); --bs-btn-border-color:var(--cafe); --bs-btn-hover-bg:var(--color-3); --bs-btn-hover-border-color:var(--color-3); --bs-btn-hover-color:var(--color-5); --bs-btn-active-bg:var(--cafe); --bs-btn-active-border-color:var(--cafe); --bs-btn-disabled-bg:var(--cafe); --bs-btn-disabled-border-color:var(--cafe); --bs-btn-focus-shadow-rgb:48,43,40; }
+:is(.caja-page,.caja-modal) .btn-outline-secondary { --bs-btn-color:var(--medio); --bs-btn-border-color:var(--beige); --bs-btn-hover-bg:var(--crema); --bs-btn-hover-border-color:var(--medio); --bs-btn-hover-color:var(--cafe); --bs-btn-active-bg:var(--crema); --bs-btn-active-color:var(--cafe); --bs-btn-active-border-color:var(--medio); }
+:is(.caja-page,.caja-modal) .form-control,:is(.caja-page,.caja-modal) .form-select { border-color:var(--beige); color:var(--cafe); border-radius:8px; font-size:.875rem; }
+:is(.caja-page,.caja-modal) .form-control:focus,:is(.caja-page,.caja-modal) .form-select:focus { border-color:var(--medio); box-shadow:0 0 0 .18rem rgba(168,109,45,.22); }
+:is(.caja-page,.caja-modal) label { display:block; color:var(--cafe); font-size:.8rem; font-weight:600; margin-bottom:6px; }
+:is(.caja-page,.caja-modal) .text-muted { color:var(--muted)!important; }
+.caja-filtros { display:grid; grid-template-columns:minmax(205px,1.5fr) repeat(4,minmax(125px,1fr)); gap:12px; align-items:end; margin-bottom:13px; }
+.caja-filtros--actividad { grid-template-columns:minmax(205px,1.5fr) repeat(2,minmax(125px,1fr)); }
+.caja-listbar,.caja-pagination { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; color:var(--muted); font-size:.8rem; }
+.caja-listbar { padding:4px 0 9px; }
+.caja-listbar .btn-link { color:var(--medio); }
+.caja-table-wrap { border:1px solid var(--borde); border-radius:8px; overflow:hidden; }
+:is(.caja-page,.caja-modal) .table { margin-bottom:0; --bs-table-color:var(--cafe); --bs-table-bg:var(--color-6); --bs-table-border-color:var(--borde); --bs-table-hover-bg:#F6EEE3; --bs-table-hover-color:var(--cafe); font-size:.875rem; }
+:is(.caja-page,.caja-modal) .table th { background:var(--color-6); color:var(--cafe); font-size:.76rem; font-weight:650; padding:12px 11px; vertical-align:middle; white-space:nowrap; }
+:is(.caja-page,.caja-modal) .table td { padding:12px 11px; vertical-align:middle; }
+.caja-table tbody tr:nth-child(even) { --bs-table-bg:var(--color-6); }
+.caja-table td:not(:last-child) { white-space:nowrap; }
+.caja-link,.caja-sort { border:none; background:none; font:inherit; padding:0; color:var(--medio); cursor:pointer; }
+.caja-link { font-weight:600; text-decoration:underline; text-underline-offset:3px; }
+.caja-sort { color:inherit; font-weight:inherit; }
+.caja-pagination { padding-top:15px; }
+.caja-pagination .form-select { width:auto; }
+.caja-modal .modal-content { border:1px solid var(--borde); border-radius:12px; }
+.caja-modal .modal-header,.caja-modal .modal-footer { background:var(--color-6); border-color:var(--borde); }
+.caja-modal .modal-body { padding:24px; }
+.caja-form .card-body { padding:0; }
+.caja-form form > .btn { display:block; margin-left:auto; }
+.caja-documento header { text-align:center; padding:10px 0 18px; }
+.caja-documento header p { color:var(--muted); font-size:.85rem; margin:0; }
+.caja-documento .caja-datos { margin-bottom:16px; }
+.caja-documento .table { margin-bottom:16px; }
+.caja-firma { text-align:center; margin-top:36px; font-size:.8rem; color:var(--muted); }
+@media(max-width:1050px){.caja-filtros{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:540px){.caja-filtros{grid-template-columns:1fr;}.caja-toolbar .btn{width:100%;}.caja-modal .modal-body{padding:15px;}}
+
+
+/* Acentos oficiales: contraste de lectura con carbón, no blanco sobre coral. */
+:is(.caja-page, .caja-modal) .btn-primary {
+  --bs-btn-hover-bg: var(--color-3); --bs-btn-hover-border-color: var(--color-3);
+  --bs-btn-hover-color: var(--color-5); --bs-btn-active-bg: var(--color-2);
+  --bs-btn-active-border-color: var(--color-2); --bs-btn-active-color: var(--color-5);
+}
+:is(.caja-page, .caja-modal) .btn-outline-secondary { --bs-btn-hover-border-color: var(--color-4); }
+:is(.caja-page, .caja-modal) :is(.form-control,.form-select):focus { border-color: var(--color-4); box-shadow: 0 0 0 .18rem rgba(168,109,45,.22); }
+:is(.caja-page, .caja-modal) .alert-warning { --bs-alert-color: var(--color-5); --bs-alert-bg: color-mix(in srgb, var(--color-4) 12%, var(--color-1)); --bs-alert-border-color: var(--borde); border-left: 3px solid var(--color-4); }
+ .caja-nav button.active { border-bottom-color:var(--color-4); }
+.caja-demo { border-left:3px solid var(--color-4); }
+.caja-link { text-decoration-color:var(--color-4); }
+.caja-eyebrow { color:var(--color-5); }
+
+/* Ticket de caja: 80 mm de papel, con 4 mm de margen interior por lado. */
+.caja-ticket { box-sizing:border-box; width:80mm; max-width:100%; margin:0 auto; padding:4mm; background:#fff; border:1px solid var(--borde); font-family:var(--font-body, "DM Sans", sans-serif); font-size:12px; line-height:1.45; color:var(--color-5); overflow-wrap:anywhere; }
+.caja-ticket header { padding:0 0 10px; }
+.caja-ticket header h4 { font-family:var(--font-heading, "Fraunces", serif); font-weight:700; font-size:16px; margin:0 0 4px; }
+.caja-ticket header h5 { font-family:var(--font-body, "DM Sans", sans-serif); font-weight:600; font-size:13px; margin:0 0 3px; }
+.caja-ticket header p { font-size:11px; }
+.caja-ticket-bloque { border-top:1px dashed #8b847e; padding:8px 0; margin:0; }
+.caja-ticket dl,.caja-ticket p { margin:0; }
+.caja-ticket-fila { display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin:3px 0; }
+.caja-ticket-fila dt { font-weight:400; flex:1; }
+.caja-ticket-fila dd { margin:0; text-align:right; font-weight:600; max-width:65%; font-variant-numeric:tabular-nums; }
+.caja-ticket h6 { font-size:12px; font-weight:700; margin:0 0 4px; }
+.caja-ticket-total { font-weight:700; }
+.caja-ticket footer { border-top:1px dashed #8b847e; padding-top:8px; text-align:center; font-size:10px; }
+.caja-ticket-aviso { font-weight:700; text-align:center; }
+.caja-print-modal .modal-body { background:var(--color-1); }
+/* El tamaño/longitud del papel se selecciona en el controlador de la impresora. */
+@page cajaTicket { margin:0; }
+@media print {
+  body:has(.caja-print-modal) > :not(:has(.caja-print-modal)):not(.caja-print-modal) { display:none!important; }
+  body:has(.caja-print-modal) { margin:0!important; padding:0!important; overflow:visible!important; }
+  body:has(.caja-print-modal) .modal { position:static!important; display:block!important; width:auto!important; height:auto!important; overflow:visible!important; padding:0!important; }
+  body:has(.caja-print-modal) .modal-dialog { page:cajaTicket; display:block!important; max-width:none!important; margin:0!important; min-height:0!important; transform:none!important; }
+  body:has(.caja-print-modal) .modal-content { border:0!important; box-shadow:none!important; background:#fff!important; }
+  body:has(.caja-print-modal) .modal-body { padding:0!important; background:#fff!important; }
+  body:has(.caja-print-modal) .modal-header,body:has(.caja-print-modal) .modal-footer,body:has(.caja-print-modal) .modal-backdrop { display:none!important; }
+  body:has(.caja-print-modal) .caja-ticket { width:80mm; max-width:100%; margin:0; border:0; color:#000; font-size:11px; }
+  body:has(.caja-print-modal) .caja-ticket :is(h4,h5,h6,p,dt,dd) { color:#000!important; }
+  body:has(.caja-print-modal) .caja-ticket-bloque { break-inside:avoid; }
+}
+
+
+/* Escala tipográfica administrativa de Orígenes SV (Caja y RRHH).
+   Solo pantalla: conservar las dimensiones originales de los documentos impresos. */
+@media screen {
+  :is(.caja-page, .caja-modal) {
+    --admin-font-body: var(--font-body, "DM Sans", sans-serif);
+    --admin-font-heading: var(--font-heading, "Fraunces", serif);
+    --admin-title: clamp(1.75rem, 3vw, 2.375rem);
+    --admin-section: 1.625rem;
+    --admin-modal-title: 1.375rem;
+    --admin-body: 1rem;
+    --admin-control: .9375rem;
+    --admin-table: .875rem;
+    --admin-small: .8125rem;
+    --admin-eyebrow: .6875rem;
+    font-family: var(--admin-font-body);
+    font-size: var(--admin-body);
+    line-height: 1.5;
+  }
+  .caja-page h2 {
+    font-family: var(--admin-font-heading);
+    font-size: var(--admin-title);
+    font-weight: 500;
+    line-height: 1.2;
+  }
+  :is(.caja-page, .caja-modal) h4:not(.caja-ticket *, .boleta-printable *) {
+    font-family: var(--admin-font-heading);
+    font-size: var(--admin-section);
+    font-weight: 500;
+    line-height: 1.25;
+  }
+  :is(.caja-page, .caja-modal) h5:not(.caja-ticket *, .boleta-printable *),
+  .caja-modal .modal-title {
+    font-family: var(--admin-font-heading);
+    font-size: var(--admin-modal-title);
+    font-weight: 500;
+    line-height: 1.3;
+  }
+  :is(.caja-page, .caja-modal) :is(.btn, .form-control, .form-select) {
+    font-family: var(--admin-font-body);
+    font-size: var(--admin-control);
+    line-height: 1.5;
+  }
+  :is(.caja-page, .caja-modal) :is(.btn-sm, .form-control-sm, .form-select-sm) {
+    font-size: var(--admin-table);
+  }
+  :is(.caja-page, .caja-modal) :is(label, .form-label) {
+    font-size: var(--admin-small);
+    font-weight: 600;
+  }
+  :is(.caja-page, .caja-modal) .table:not(.caja-ticket *, .boleta-printable *) {
+    font-size: var(--admin-table);
+    line-height: 1.5;
+  }
+  :is(.caja-page, .caja-modal) .table:not(.caja-ticket *, .boleta-printable *) :is(th, td) {
+    padding: .75rem .75rem;
+  }
+  :is(.caja-page, .caja-modal) .table:not(.caja-ticket *, .boleta-printable *) thead th {
+    font-size: var(--admin-small);
+    font-weight: 600;
+  }
+  :is(.caja-page, .caja-modal) :is(.badge, .small, small):not(.caja-ticket *, .boleta-printable *) {
+    font-size: var(--admin-small);
+  }
+  .caja-eyebrow { font-size: var(--admin-eyebrow); font-weight: 600; }
+  .caja-nav button { font-size: var(--admin-body); line-height: 1.5; }
+  .caja-panel-title p, .caja-header p, .caja-empty p { font-size: var(--admin-control); }
+  .caja-demo, .caja-nota, .caja-listbar, .caja-pagination, .caja-datos dt { font-size: var(--admin-small); }
+  .caja-page .badge { font-size: var(--admin-small); }
+  .caja-modal .modal-title { font-size: var(--admin-modal-title); }
+}
+
+/* Controles administrativos: jerarquía, contraste y estados coherentes.
+   Solo pantalla. No afecta los documentos de impresión. */
+@media screen {
+  :is(.caja-page, .caja-modal) {
+    --borde: #E5D9CE;
+    --beige: var(--coral);
+    --admin-control-border: #E5D9CE;
+  }
+  .caja-page { background: transparent; }
+  .caja-panel { background: var(--color-6); }
+  .caja-modal .modal-footer { background: var(--color-6); }
+  :is(.caja-page, .caja-modal) .alert-warning {
+    --bs-alert-bg: color-mix(in srgb, var(--color-1) 70%, var(--color-6));
+    border-left-color: var(--color-3);
+  }
+  .caja-demo { background: color-mix(in srgb, var(--color-1) 70%, var(--color-6)); border-left-color: var(--color-3); }
+  :is(.caja-page, .caja-modal) .btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    gap: .4rem; min-height: 40px; padding: .5rem .9rem;
+    font-weight: 600; line-height: 1.35; border-radius: 7px;
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+  }
+  :is(.caja-page, .caja-modal) .btn-sm { min-height: 34px; padding: .35rem .65rem; font-weight: 500; }
+  :is(.caja-page, .caja-modal) .btn-primary {
+    --bs-btn-color: var(--color-6);
+    --bs-btn-bg: var(--color-5);
+    --bs-btn-border-color: var(--color-5);
+    --bs-btn-hover-color: var(--color-5);
+    --bs-btn-hover-bg: var(--color-3);
+    --bs-btn-hover-border-color: var(--color-3);
+    --bs-btn-active-color: var(--color-6);
+    --bs-btn-active-bg: var(--color-5);
+    --bs-btn-active-border-color: var(--color-5);
+    --bs-btn-focus-shadow-rgb: 48, 43, 40;
+  }
+  :is(.caja-page, .caja-modal) :is(.btn-secondary, .btn-outline-secondary) {
+    --bs-btn-color: var(--color-5);
+    --bs-btn-bg: var(--color-6);
+    --bs-btn-border-color: var(--admin-control-border);
+    --bs-btn-hover-color: var(--color-5);
+    --bs-btn-hover-bg: var(--color-1);
+    --bs-btn-hover-border-color: var(--color-5);
+    --bs-btn-active-color: var(--color-5);
+    --bs-btn-active-bg: var(--color-1);
+    --bs-btn-active-border-color: var(--color-5);
+    --bs-btn-focus-shadow-rgb: 48, 43, 40;
+  }
+  :is(.caja-page, .caja-modal) .btn:not(.btn-link):disabled,
+  :is(.caja-page, .caja-modal) .btn:not(.btn-link).disabled {
+    --bs-btn-disabled-color: #73685e;
+    --bs-btn-disabled-bg: var(--color-1);
+    --bs-btn-disabled-border-color: var(--borde);
+    opacity: 1; cursor: not-allowed;
+  }
+  :is(.caja-page, .caja-modal) .btn-link { color: var(--color-5); text-underline-offset: 3px; }
+  :is(.caja-page, .caja-modal) .btn-link:hover { text-decoration-color: var(--color-4); }
+  :is(.caja-page, .caja-modal) :is(.form-control, .form-select) { min-height: 40px; border-color: var(--admin-control-border); background-color: var(--color-6); }
+  :is(.caja-page, .caja-modal) :is(.form-control-sm, .form-select-sm) { min-height: 34px; }
+  :is(.caja-page, .caja-modal) :is(.form-control, .form-select):focus {
+    border-color: var(--color-4); box-shadow: 0 0 0 .15rem rgba(168,109,45,.2);
+  }
+  :is(.caja-page, .caja-modal) :is(.btn, button, a):focus-visible { outline: 2px solid var(--color-5); outline-offset: 2px; }
+  .caja-nav { gap: 6px; }
+  .caja-nav button {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: .65rem .95rem; min-height: 44px; border-radius: 6px 6px 0 0;
+    border-bottom: 3px solid transparent; white-space: nowrap;
+    background: var(--color-2); color: var(--color-5); font-weight: 500; line-height: 1.4;
+  }
+  .caja-nav button:hover { background: var(--color-3); color: var(--color-5); }
+  .caja-nav button.active {
+    background: var(--color-5);
+    color: var(--color-6); border-bottom-color: var(--color-5); font-weight: 600;
+  }
+  .caja-modal .modal-header { background: var(--color-6); border-bottom: 1px solid var(--borde); }
+  .caja-modal .modal-footer { gap: .35rem; }
+  .caja-modal .modal-body { overflow-wrap: anywhere; }
+}
+@media screen and (max-width: 576px) {
+  .caja-nav button { padding: .55rem .7rem; font-size: .875rem; }
+  .caja-nav { gap: 4px; }
+}
+@media (prefers-reduced-motion: reduce) { :is(.caja-page, .caja-modal) .btn { transition: none; } }
+
+@media screen {
+  :is(.caja-page, .caja-modal) :is(.form-control, .form-select).is-invalid { border-color: var(--bs-danger, #b42318); }
+  :is(.caja-page, .caja-modal) :is(.form-control, .form-select).is-invalid:focus { box-shadow: 0 0 0 .15rem rgba(180,35,24,.18); }
+}
+
+/* acabado visual compartido con pos, inventario y compras */
+@media screen {
+  :is(.caja-page, .caja-modal) {
+    --admin-title: 32px;
+    --admin-section: 24px;
+    --admin-body: 14px;
+    --admin-control: 14px;
+    --admin-table: 14px;
+    --admin-small: 13px;
+  }
+
+  .caja-page { padding: 0 24px 20px; background: transparent; }
+  .caja-header { margin-bottom: 20px; padding: 0; background: transparent; }
+  .caja-eyebrow {
+    display: inline-block;
+    padding: 6px 14px;
+    margin-bottom: 8px;
+    background: #FFFFFF;
+    border-radius: 20px;
+    color: #302B28;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+  }
+  .caja-page h2 { margin: 8px 0 6px; font-weight: 700; }
+  .caja-panel { background: var(--color-6); border-radius: 10px; }
+  .caja-panel-title { margin-bottom: 16px; }
+  .caja-nav { gap: 8px; border: 0; margin-bottom: 18px; padding: 0; }
+  .caja-nav button {
+    min-height: 0;
+    padding: 10px 16px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: var(--color-2);
+    color: var(--color-5);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .caja-nav button:hover { background: #D98174; color: var(--color-5); }
+  .caja-nav button.active, .caja-nav button.active:hover {
+    background: var(--color-5);
+    color: var(--color-6);
+    border-color: var(--color-5);
+    font-weight: 600;
+  }
+  :is(.caja-page, .caja-modal) .btn-primary {
+    --bs-btn-hover-color: #FFFFFF;
+    --bs-btn-hover-bg: #49413C;
+    --bs-btn-hover-border-color: #49413C;
+    --bs-btn-active-color: #FFFFFF;
+    --bs-btn-active-bg: #49413C;
+    --bs-btn-active-border-color: #49413C;
+  }
+  :is(.caja-page, .caja-modal) .btn-secondary {
+    --bs-btn-color: var(--color-5);
+    --bs-btn-bg: var(--color-2);
+    --bs-btn-border-color: var(--color-2);
+    --bs-btn-hover-color: var(--color-5);
+    --bs-btn-hover-bg: #D98174;
+    --bs-btn-hover-border-color: #D98174;
+    --bs-btn-active-color: var(--color-5);
+    --bs-btn-active-bg: #D98174;
+    --bs-btn-active-border-color: #D98174;
+  }
+  .caja-toolbar .btn-outline-secondary {
+    --bs-btn-color: var(--color-5);
+    --bs-btn-bg: var(--color-2);
+    --bs-btn-border-color: var(--color-2);
+    --bs-btn-hover-color: var(--color-5);
+    --bs-btn-hover-bg: #D98174;
+    --bs-btn-hover-border-color: #D98174;
+  }
+  :is(.caja-page, .caja-modal) :is(.form-control, .form-select):focus {
+    border-color: var(--color-3);
+    box-shadow: 0 0 0 3px rgba(208,126,87,.12);
+  }
+  :is(.caja-page, .caja-modal) :is(.form-control, .form-select).is-invalid:focus {
+    border-color: var(--bs-danger, #b42318);
+    box-shadow: 0 0 0 .15rem rgba(180,35,24,.18);
+  }
+  :is(.caja-page, .caja-modal) .table:not(.caja-ticket *, .boleta-printable *) thead th {
+    --bs-table-bg: var(--color-1);
+    background: var(--color-1);
+  }
+  .caja-table-wrap { overflow-x: auto; }
+  .caja-page .badge { border-radius: 20px; font-size: 12px; }
+  .caja-page .badge.bg-success { color: #27543b !important; }
+  .caja-page .badge.bg-secondary { color: var(--color-5) !important; }
+  .caja-modal .modal-content {
+    --bs-modal-bg: var(--color-6);
+    --bs-modal-color: var(--color-5);
+    background: var(--color-6);
+    color: var(--color-5);
+    border-radius: 10px;
+  }
+  .caja-modal .modal-body { background: var(--color-6); }
+  .caja-print-modal .modal-body { background: var(--color-1); }
+}
+@media screen and (max-width: 768px) {
+  .caja-page { padding: 0 16px 16px; }
+}
+@media screen and (max-width: 576px) {
+  .caja-page { padding: 0 12px 12px; --admin-title: 30px; --admin-section: 22px; }
+  .caja-nav button { padding: 9px 12px; }
+}
