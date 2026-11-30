@@ -599,8 +599,6 @@ export default function POS() {
     let inventarioDescontado = false;
     try {
 
-      //const estadoActual = await obtenerEstadoCaja();
-
       const respuestaEstado = await obtenerEstadoCaja();
       const estadoActual = respuestaEstado?.data ?? respuestaEstado;
 
