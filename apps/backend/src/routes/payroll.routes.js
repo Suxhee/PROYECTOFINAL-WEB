@@ -18,6 +18,7 @@ router.post('/generate', controlador.generarPlanilla); // generar planilla de un
 router.get('/periods', controlador.listarPlanillas); // listar periodos (planillas)
 router.post('/periods', controlador.generarPlanilla); // generar la planilla de un periodo
 router.get('/periods/:id', controlador.obtenerPlanilla); // detalle de un periodo
+router.patch('/periods/:id/pay', controlador.pagarPlanilla); // marcar como pagada desde el historial
 router.get('/', controlador.listarPlanillas); // listar planillas
 router.get('/:id/payslip/:employeeId', controlador.obtenerBoleta); // boleta de un empleado
 router.get('/:id', controlador.obtenerPlanilla); // detalle de una planilla
