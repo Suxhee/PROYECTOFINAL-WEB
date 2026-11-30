@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { Input, Button } from 'reactstrap';
 import ProductCard from './ProductCard.jsx';
@@ -51,13 +50,8 @@ export default function ProductGrid({ productos = [], onAgregar }) {
   return (
     <section className="pos-catalog">
 
-      {/* encabezado y buscador */}
+      {/* buscador de productos */}
       <div className="pos-catalog-header">
-
-        <div className="pos-catalog-title">
-          <h2>Nuestro menú</h2>
-          <p>Selecciona los productos del pedido</p>
-        </div>
 
         <div className="pos-search-container">
 

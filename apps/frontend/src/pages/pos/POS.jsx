@@ -740,14 +740,6 @@ export default function POS() {
 
         </div>
 
-        <div className="pos-brand">
-
-          <span>orígenes.</span>
-
-          <small>De nuestra tierra, a tu mesa.</small>
-
-        </div>
-
       </header>
 
       {/* mostrar los mensajes generales */}
@@ -813,6 +805,10 @@ export default function POS() {
         iva={iva}
         total={total}
         onConfirmar={confirmarVenta}
+        onAumentar={aumentarCantidad}
+        onDisminuir={disminuirCantidad}
+        onEliminar={eliminarProducto}
+        mensajePedido={alertaStock ? alertaStock.errores.join(' ') : mensaje}
         onClosed={mostrarRecibo}
       />
 
@@ -824,7 +820,7 @@ export default function POS() {
       />
 
       {/* alerta flotante de existencias */}
-      {alertaStock && (
+      {alertaStock && !modalPago && (
 
         <aside
           className="pos-stock-alert"

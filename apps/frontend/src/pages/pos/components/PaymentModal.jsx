@@ -22,6 +22,10 @@ export default function PaymentModal({
   iva = 0,
   total = 0,
   onConfirmar,
+  onAumentar,
+  onDisminuir,
+  onEliminar,
+  mensajePedido = '',
   onClosed
 }) {
 
@@ -691,6 +695,7 @@ export default function PaymentModal({
                   <button
                     type="button"
                     className="pos-exact-amount"
+                    disabled={procesando || carrito.length === 0}
                     onClick={() => {
 
                       setMontoRecibido(total.toFixed(2));
@@ -759,6 +764,9 @@ export default function PaymentModal({
               </div>
 
               <div className="pos-payment-products">
+                {carrito.length === 0 && (
+                  <p className="pos-payment-empty">Tu pedido está vacío.</p>
+                )}
 
                 {carrito.map((item) => (
 
@@ -767,9 +775,26 @@ export default function PaymentModal({
                     key={item.productoId}
                   >
 
-                    <span className="pos-payment-product-qty">
-                      {item.cantidad} ×
-                    </span>
+                    {/* modificar la cantidad sin cerrar el cobro */}
+                    <div className="pos-payment-product-qty">
+                      <button
+                        type="button"
+                        aria-label={`Disminuir cantidad de ${item.nombre}`}
+                        disabled={procesando || item.cantidad <= 1}
+                        onClick={() => onDisminuir(item.productoId)}
+                      >
+                        −
+                      </button>
+                      <span>{item.cantidad}</span>
+                      <button
+                        type="button"
+                        aria-label={`Aumentar cantidad de ${item.nombre}`}
+                        disabled={procesando}
+                        onClick={() => onAumentar(item.productoId)}
+                      >
+                        +
+                      </button>
+                    </div>
 
                     <span className="pos-payment-product-name">
                       {item.nombre}
@@ -779,11 +804,28 @@ export default function PaymentModal({
                       ${(item.precio * item.cantidad).toFixed(2)}
                     </strong>
 
+                    <button
+                      type="button"
+                      className="pos-payment-remove"
+                      aria-label={`Eliminar ${item.nombre}`}
+                      disabled={procesando}
+                      onClick={() => onEliminar(item.productoId)}
+                    >
+                      ×
+                    </button>
+
                   </div>
 
                 ))}
 
               </div>
+
+              {/* mostrar los errores del pedido dentro del modal */}
+              {mensajePedido && (
+                <Alert color="warning" className="pos-payment-stock-message">
+                  {mensajePedido}
+                </Alert>
+              )}
 
               {/* importes de la venta */}
               <div className="pos-payment-totals">
@@ -815,7 +857,7 @@ export default function PaymentModal({
               </div>
 
               {/* mostrar el cambio o el monto faltante */}
-              {metodoPago === 'efectivo' && (
+              {metodoPago === 'efectivo' && carrito.length > 0 && (
 
                 <div
                   className={`pos-payment-change ${
@@ -873,7 +915,15 @@ export default function PaymentModal({
           procesando ||
           !onConfirmar ||
           carrito.length === 0 ||
-          !clienteValido
+           !clienteValido ||
+           !Number.isFinite(total) ||
+           total <= 0 ||
+           (metodoPago === 'efectivo' && (
+             montoRecibido.trim() === '' ||
+             !Number.isFinite(Number(montoRecibido)) ||
+             montoInsuficiente
+           )) ||
+           (metodoPago !== 'efectivo' && !referencia.trim())
           }
           >
 

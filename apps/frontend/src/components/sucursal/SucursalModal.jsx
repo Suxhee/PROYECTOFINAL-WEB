@@ -22,9 +22,9 @@ export default function SucursalModal({
 
     // obtiene los datos compartidos de las sucursales
     const {
+        nombreSucursal,
         sucursales,
         sucursalId,
-        sucursalAsignadaId,
         puedeCambiarSucursal,
         cargando,
         cambiando,
@@ -93,6 +93,11 @@ export default function SucursalModal({
         sucursal.activa
     );
 
+    // nombres para el resumen de la sucursal y la seleccion
+    const actual = sucursales.find(s => s.id === sucursalId);
+    const destino = sucursales.find(s => s.id === seleccionada);
+    const nombreActual = nombreSucursal || actual?.nombre || 'Sucursal actual';
+
     // identifica si existe una operacion pendiente
     const cambioBloqueado = Boolean(motivoBloqueo);
 
@@ -159,6 +164,7 @@ export default function SucursalModal({
             isOpen={isOpen}
             toggle={manejarCerrar}
             centered
+            scrollable
             size="md"
             backdrop={cambiando ? 'static' : true}
             keyboard={!cambiando}
@@ -180,6 +186,37 @@ export default function SucursalModal({
                 <p className="sucursal-descripcion">
                     Selecciona la sucursal que deseas consultar.
                 </p>
+
+                {/* informacion de la sucursal consultada */}
+                <section className="sucursal-contexto" aria-label="Sucursal actual">
+                    <div className="sucursal-contexto-principal">
+                        <div className="sucursal-contexto-icono" aria-hidden="true">
+                            <svg
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.7"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                >
+                                <path d="M3 9l2-5h14l2 5" />
+                                <path d="M3 9v2a3 3 0 0 0 6 0V9" />
+                                <path d="M9 9v2a3 3 0 0 0 6 0V9" />
+                                <path d="M15 9v2a3 3 0 0 0 6 0V9" />
+                                <path d="M5 14v7h14v-7" />
+                                <path d="M10 21v-5h4v5" />
+                            </svg>
+                        </div>
+                        <div className="sucursal-contexto-datos">
+                            <span className="sucursal-contexto-label">SUCURSAL ACTUAL</span>
+                            <strong>{nombreActual}</strong>
+                            {actual?.departamento && <small>{actual.departamento}</small>}
+                        </div>
+                        <span className="sucursal-contexto-estado">Activa</span>
+                    </div>
+                </section>
 
                 {/* mensaje de operaciones pendientes */}
                 {cambioBloqueado && (
@@ -230,10 +267,6 @@ export default function SucursalModal({
 
                 </div>
 
-                <span className="sucursal-etiqueta">
-                    SUCURSALES AUTORIZADAS
-                </span>
-
                 {/* estado de carga */}
                 {cargando ? (
 
@@ -263,8 +296,6 @@ export default function SucursalModal({
                             const esActual =
                                 sucursal.id === sucursalId;
 
-                            const esAsignada =
-                                sucursal.id === sucursalAsignadaId;
 
                             const esSeleccionada =
                                 sucursal.id === seleccionada;
@@ -340,14 +371,6 @@ export default function SucursalModal({
 
                                         )}
 
-                                        {/* identifica la sucursal laboral */}
-                                        {esAsignada && (
-
-                                            <span className="sucursal-asignada">
-                                                Sucursal asignada
-                                            </span>
-
-                                        )}
 
                                         {/* identifica la sucursal consultada */}
                                         {esActual && (
@@ -409,6 +432,7 @@ export default function SucursalModal({
                     </span>
 
                     <p>
+                        <strong>Antes de cambiar</strong>
                         Cambiar de sucursal modifica el contexto
                         de consulta del sistema, pero no cambia
                         tu asignación laboral. Las operaciones
@@ -420,6 +444,14 @@ export default function SucursalModal({
             </ModalBody>
 
             <ModalFooter>
+                {/* resumen del cambio antes de confirmar */}
+                {seleccionValida && seleccionada !== sucursalId && (
+                    <div className="sucursal-resumen" aria-live="polite">
+                            <strong>{nombreActual}</strong>
+                            <span aria-hidden="true">→</span>
+                            <strong>{destino?.nombre}</strong>
+                    </div>
+                )}
 
                 <Button
                     className="sucursal-cancelar"

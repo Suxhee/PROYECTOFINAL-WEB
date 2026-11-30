@@ -1,4 +1,3 @@
-
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500&display=swap');
 
 /* colores principales del pos */
@@ -27,10 +26,10 @@
   --borde: #e5d9ce;
   --texto-secundario: #716761;
 
-  background: var(--crema);
+  background: transparent;
   color: var(--cafe-oscuro);
   font-family: var(--font-body);
-  padding: 26px;
+  padding: 0 26px 20px;
   border-radius: 12px;
   min-height: calc(100vh - 120px);
 }
@@ -41,11 +40,11 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 24px;
-  background: #F6EEE3;
+  gap: 16px;
+  background: transparent;
   border-radius: 10px;
-  padding: 24px;
-  margin-bottom: 32px;
+  padding: 0;
+  margin-bottom: 20px;
 }
 
 .pos-eyebrow {
@@ -59,7 +58,7 @@
   text-transform: uppercase;
   padding: 8px 14px;
   border-radius: 999px;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 .pos-header h1 {
@@ -76,34 +75,6 @@
   font-size: 14px;
   color: #716761;
   margin: 0;
-}
-
-/* nombre y frase del restaurante */
-
-.pos-brand {
-  border-left: 1px solid #E5D9CE;
-  padding-left: 24px;
-  min-width: 240px;
-  text-align: left;
-}
-
-.pos-brand span {
-  display: block;
-  font-family: 'Fraunces', serif;
-  font-size: 32px;
-  font-weight: 800;
-  color: #1F1A17;
-  line-height: 1;
-}
-
-.pos-brand small {
-  display: block;
-  margin-top: 8px;
-  font-family: 'Fraunces', serif;
-  font-size: 11px;
-  font-weight: 500;
-  font-style: italic;
-  color: #6F625A;
 }
 
 /* dividir el catalogo y el carrito */
@@ -126,7 +97,7 @@
   justify-content: space-between;
   align-items: center;
   gap: 18px;
-  margin-bottom: 22px;
+  margin-bottom: 16px;
 }
 
 .pos-catalog-title h2 {
@@ -469,11 +440,7 @@
     align-items: flex-start;
   }
 
-  .pos-brand {
-    width: 100%;
-  }
-
-  .pos-categories {
+.pos-categories {
     gap: 12px;
   }
 }
@@ -929,9 +896,9 @@
 /* opcion para pagar el monto exacto */
 
 .pos-exact-amount {
-  background: #89551f;
+  background: transparent;
   border: none;
-  color: var(--blanco);
+  color: #89551f;
   font-family: var(--font-body);
   font-size: 12px;
   font-weight: 600;
@@ -989,9 +956,9 @@
 
 .pos-payment-product {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) auto;
-  gap: 8px;
-  align-items: start;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 6px;
+  align-items: center;
   font-size: 13px;
 }
 
@@ -1963,4 +1930,127 @@
     bottom: 16px;
     max-height: calc(100dvh - 32px);
   }
+}
+
+/* mantener el buscador encima de las categorias */
+.pos-page .pos-catalog-header {
+  width: 100%;
+  margin: 0 0 16px;
+  padding: 0;
+}
+.pos-page .pos-search-container {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  flex: 1;
+  box-sizing: border-box;
+}
+.pos-page .pos-search {
+  width: 100%;
+  min-width: 0;
+  flex: 1;
+  font-size: 14px;
+}
+.pos-page .pos-search-clear { flex-shrink: 0; }
+.pos-page .pos-categories { gap: 8px; margin-top: 0; margin-bottom: 24px; }
+@media (max-width: 576px) {
+  .pos-page .pos-catalog-header { margin-bottom: 12px; }
+  .pos-page .pos-categories { gap: 6px; margin-bottom: 16px; }
+  .pos-page .pos-search { font-size: 13px; }
+}
+
+/* controles discretos en el resumen tipo recibo */
+.pos-payment-modal .pos-payment-product-qty {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.pos-payment-modal .pos-payment-product-qty span {
+  min-width: 14px;
+  text-align: center;
+  color: var(--cafe-oscuro);
+}
+.pos-payment-modal .pos-payment-product-qty button,
+.pos-payment-modal .pos-payment-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--texto-secundario);
+  font: 600 15px var(--font-body);
+  cursor: pointer;
+}
+.pos-payment-modal .pos-payment-remove { color: #a34747; font-size: 18px; }
+.pos-payment-modal .pos-payment-product-qty button:hover:not(:disabled),
+.pos-payment-modal .pos-payment-remove:hover:not(:disabled) {
+  background: transparent;
+  color: var(--cafe-oscuro);
+}
+.pos-payment-modal .pos-payment-product-qty button:disabled,
+.pos-payment-modal .pos-payment-remove:disabled,
+.pos-payment-modal .pos-exact-amount:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+.pos-payment-modal .pos-payment-product strong { white-space: nowrap; }
+.pos-payment-modal .pos-exact-amount,
+.pos-payment-modal .pos-exact-amount:hover,
+.pos-payment-modal .pos-exact-amount:active {
+  background: transparent;
+  box-shadow: none;
+  color: #89551f;
+}
+.pos-payment-modal .pos-payment-product button:focus-visible,
+.pos-payment-modal .pos-exact-amount:focus-visible {
+  outline: 2px solid var(--cafe-medio);
+  outline-offset: 2px;
+}
+.pos-payment-empty { margin: 0; font-size: 13px; color: var(--texto-secundario); }
+.pos-payment-stock-message { margin: 0 0 10px; overflow-wrap: anywhere; }
+
+/* distribuir los controles del resumen del pedido */
+
+.pos-payment-modal .pos-payment-product {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) auto 22px;
+  align-items: center;
+  gap: 8px;
+}
+
+/* separar los controles de cantidad */
+
+.pos-payment-modal .pos-payment-product-qty {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: max-content;
+  flex-shrink: 0;
+}
+
+.pos-payment-modal .pos-payment-product-qty button {
+  flex-shrink: 0;
+  width: 22px;
+  height: 26px;
+  position: relative;
+}
+
+/* mantener el nombre dentro de su columna */
+
+.pos-payment-modal .pos-payment-product-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* mostrar el enfoque solo al navegar con el teclado */
+
+.pos-payment-modal .pos-payment-product button:focus:not(:focus-visible) {
+  outline: none;
+  box-shadow: none;
 }
