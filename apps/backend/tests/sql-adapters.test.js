@@ -1,8 +1,15 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
+const {errorHandler,httpError}=require('../src/middlewares/errorHandler');
 // Mock del límite de acceso SQL; verifica contratos, no el motor ni procedimientos.
 const calls=[];let rows=[];
-const mock={query:async(sql,bind)=>{calls.push({sql,bind});return rows;},one:async(sql,bind)=>{calls.push({sql,bind});return rows[0]||null;},id:Number,amount:Number,text:v=>v,ok:(res,data,status=200)=>{res.data=data;res.status=status;return res;},fail:(statusCode,message)=>{throw Object.assign(Error(message),{statusCode});},pending:()=>()=>{},actor:r=>({uid:r.user.id,branch:r.user.branchId,emp:r.user.employeeId})};
+let queryError;
+async function query(sql,bind){
+  calls.push({sql,bind});
+  if(queryError && sql.includes(queryError.procedure)) throw queryError.error;
+  return rows;
+}
+const mock={query,one:async(sql,bind)=>(await query(sql,bind))[0]||null,id:Number,amount:Number,text:v=>v,ok:(res,data,status=200)=>{res.data=data;res.status=status;return res;},fail:(statusCode,message)=>{throw httpError(statusCode,message);},pending:()=>()=>{},actor:r=>({uid:r.user.id,branch:r.user.branchId,emp:r.user.employeeId})};
 require.cache[require.resolve('../src/services/sql')]={exports:mock};
 require.cache[require.resolve('../src/config/env')]={exports:{JWT_SESSION_MINUTES:480}};
 require.cache[require.resolve('../src/services/session')]={exports:{
@@ -17,8 +24,76 @@ const sales=require('../src/controllers/sales.controller');
 const purchases=require('../src/controllers/purchases.controller');
 const auth=require('../src/controllers/auth.controller');
 const bcrypt=require('bcryptjs');
-const {errorHandler}=require('../src/middlewares/errorHandler');
 const req={user:{id:5,branchId:2,employeeId:8}};
+
+function assertPublicError(error,status,message){
+  const res={
+    status(code){this.statusCode=code;return this;},
+    json(body){this.body=body;return this;},
+  };
+  errorHandler(error,{},res,err=>{throw err;});
+  assert.equal(res.statusCode,status);
+  assert.deepEqual(res.body,{success:false,message});
+}
+
+test('traduce únicamente los códigos SQL de negocio conocidos',()=>{
+  const cases=[
+    [52002,'Esta caja está deshabilitada. Selecciona otra caja disponible.'],
+    [52004,'Esta caja ya tiene un turno abierto.'],
+    [52005,'Ya tienes un turno abierto. Ciérralo antes de abrir otro.'],
+    [52013,'El turno ya no está abierto. Actualiza el estado de Caja.'],
+    [52061,'El turno ya no está abierto. Actualiza el estado de Caja.'],
+    [52063,'Los totales cambiaron. Actualiza el resumen y explica cualquier diferencia antes de cerrar.'],
+    [56002,'El proveedor ya no está disponible. Selecciona un proveedor activo.'],
+    [56008,'Ya existe una compra de este proveedor con ese número de factura.'],
+    [56033,'El importe supera el saldo pendiente. Actualiza la factura y revisa el monto.'],
+    [57036,'Ya existe un insumo con ese nombre.'],
+  ];
+  for(const [number,message] of cases){
+    assertPublicError({original:{number,message:'Detalle interno de SQL'}},409,message);
+  }
+  for(const number of [2601,2627]){
+    assertPublicError({parent:{number}},409,'El registro entra en conflicto con datos existentes.');
+  }
+});
+
+test('preserva el 409 de Caja y el 422 por retiro superior al disponible',async()=>{
+  rows=[];
+  await assert.rejects(caja.cajaActual(req,{}),error=>{
+    assertPublicError(error,409,'No hay turno abierto.');
+    return true;
+  });
+  rows=[{id:7}];
+  queryError={procedure:'sp_api_movimiento',error:{original:{number:52062}}};
+  try {
+    const request={...req,body:{turnoId:7,tipo:'retiro',monto:10,concepto:'Prueba'}};
+    await assert.rejects(caja.registrarMovimiento(request,{}),error=>{
+      assertPublicError(error,422,'El retiro excede el efectivo disponible.');
+      return true;
+    });
+  } finally {
+    queryError=undefined;
+  }
+});
+
+test('57036 al desactivar un insumo informa que no está configurado',async()=>{
+  queryError={procedure:'sp_api_desactivar_insumo',error:{original:{number:57036}}};
+  try {
+    await assert.rejects(inv.eliminarInsumo({...req,params:{id:4}},{}),error=>{
+      assertPublicError(error,409,'El insumo no está configurado en esta sucursal.');
+      return true;
+    });
+  } finally {
+    queryError=undefined;
+  }
+});
+
+test('los errores inesperados y 3915 no revelan detalles internos',()=>{
+  assertPublicError({original:{number:3915,message:'Detalle interno de SQL'}},500,'Error interno del servidor.');
+  assertPublicError(Error('Información sensible'),500,'Error interno del servidor.');
+  assertPublicError(httpError(500,'Información sensible'),500,'Error interno del servidor.');
+  assertPublicError(Object.assign(Error('Contenido de la solicitud'),{status:400}),400,'No se pudo procesar la solicitud.');
+});
 test('inventario se limita a la sucursal autenticada',async()=>{rows=[{id:4,name:'Cafe',quantity:3}];const res={};await inv.listarInsumos(req,res);assert.equal(calls.at(-1).bind.branch,2);assert.equal(res.data[0].id,4);});
 test('inventario: registra insumos mediante el procedimiento SQL',async()=>{rows=[{id_insumo:9},{id:9,name:'Canela'}];const res={};await inv.crearInsumo({...req,body:{name:'Canela',unit:'g'}},res);const registro=calls.findLast(call=>call.sql.includes('sp_api_guardar_insumo'));assert.equal(registro.bind.name,'Canela');assert.equal(res.status,201);});
 test('inventario: informa cuando el nombre del insumo ya existe',()=>{const res={status(code){this.statusCode=code;return this;},json(body){this.body=body;return this;}};errorHandler({original:{number:57036}}, {}, res, error=>{throw error;});assert.equal(res.statusCode,409);assert.equal(res.body.message,'Ya existe un insumo con ese nombre.');});

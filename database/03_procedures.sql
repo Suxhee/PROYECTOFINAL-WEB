@@ -1797,6 +1797,20 @@ BEGIN
       THROW 56053, 'No se permiten insumos duplicados en la compra.', 1;
 
     BEGIN TRANSACTION;
+    IF EXISTS (
+      SELECT 1
+      FROM compras.compra_inventario WITH (UPDLOCK, HOLDLOCK)
+      WHERE id_proveedor = @supplier AND numero_factura = @numero_factura
+    )
+      THROW 56008, 'Ya existe una compra de ese proveedor con ese numero de factura.', 1;
+
+    IF NOT EXISTS (
+      SELECT 1
+      FROM compras.proveedor WITH (HOLDLOCK)
+      WHERE id_proveedor = @supplier AND activo = 1
+    )
+      THROW 56002, 'El proveedor no existe o esta inactivo.', 1;
+
     SET @fecha_vencimiento = COALESCE(@fecha_limite, @fecha);
     INSERT INTO @compra_result
     EXEC compras.sp_registrar_compra
