@@ -7,7 +7,7 @@ import readline from 'node:readline';
 import { Writable } from 'node:stream';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const order = ['01_tables.sql','02_schemas.sql','05_functions.sql','03_procedures.sql','04_triggers.sql','06_views.sql','07_security.sql'];
+export const order = ['01_tables.sql','02_schemas.sql','migrations/01_factura_sequence.sql','05_functions.sql','03_procedures.sql','04_triggers.sql','06_views.sql','07_security.sql'];
 export function databaseName(name) {
   if (!/^OrigenesSV(?:_[A-Za-z0-9]{1,48})?$/i.test(name)) throw new Error('Usa OrigenesSV o un nombre como OrigenesSV_Dev2 (letras y numeros).');
   return name;
