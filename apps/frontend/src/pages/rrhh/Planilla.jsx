@@ -175,7 +175,7 @@ export default function Planilla() {
     <div>
       <h4>Generación de planilla quincenal</h4>
       <p className="text-muted">
-        ISSS, AFP y renta sobre la base gravada. En modo real, el backend calcula y conserva los importes según la configuración del período.
+        Selecciona la quincena que quieres generar.
       </p>
 
       {error && <Alert color="danger">{error}</Alert>}
@@ -247,9 +247,7 @@ export default function Planilla() {
       </Modal>
       {planilla && (
         <>
-          {/*{planilla.calculoAcademico && <Alert color="warning">Planilla registrada en SQL Server con reglas académicas configuradas; validar deducciones y renta antes de pagos reales.</Alert>}
-          {planilla.simulada && <Alert color="warning">Planilla simulada: cálculo académico, no válido para pagos reales.</Alert>}
-          */}<div className="d-flex justify-content-between flex-wrap mb-2">
+          <div className="d-flex justify-content-between flex-wrap mb-2">
             <div>
               <h5>Resultado de planilla</h5>
               <span className="text-muted">
@@ -270,7 +268,6 @@ export default function Planilla() {
           periodo={planilla?.periodo}
           fechaGeneracion={planilla?.fechaGeneracion}
           simulada={planilla?.simulada}
-          calculoAcademico={planilla?.calculoAcademico}
           onCerrar={() => setEmpleadoSeleccionado(null)}
         />
       )}

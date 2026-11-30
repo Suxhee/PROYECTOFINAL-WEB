@@ -99,7 +99,10 @@ async function generarPlanilla(req,res){
     const n=e.original?.number??e.parent?.number;
 
     const messages={
-      58014:'Ya existe una planilla para esta sucursal y período.',
+      58011:'Este período ya está cerrado. Consulta las planillas registradas en Historial.',
+      58012:'La sucursal seleccionada no está activa. Verifica la sucursal e inténtalo de nuevo.',
+      58013:'Este período ya tiene una planilla. Puedes consultarla en Historial.',
+      58014:'Ya existe una planilla para esta sucursal y período. Puedes consultarla en Historial.',
       58015:'No hay empleados activos con salario.',
       58016:'Configura deducciones quincenales vigentes de ISSS, AFP y renta.',
       58017:'Hay configuraciones de deducción duplicadas.',

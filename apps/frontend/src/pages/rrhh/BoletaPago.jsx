@@ -14,7 +14,6 @@ export default function BoletaPago({
   fechaGeneracion,
   onCerrar,
   simulada,
-  calculoAcademico,
 }) {
   if (!empleado) return null;
 
@@ -58,8 +57,7 @@ export default function BoletaPago({
       <div className="card-body">
         <h5 className="text-uppercase fw-bold">Orígenes SV</h5>
         <p className="text-muted">Detalle de remuneración quincenal · No acredita transferencia bancaria</p>
-        {calculoAcademico && <p className="fw-bold">CÁLCULO ACADÉMICO REGISTRADO — NO VÁLIDO PARA PAGOS SIN VALIDACIÓN</p>}
-        {simulada && <p className="fw-bold">SIMULACIÓN ACADÉMICA — NO VÁLIDA PARA PAGOS</p>}
+        {simulada && <p className="fw-bold">Boleta de demostración</p>}
         <p className="mb-1">
           <strong>Empleado:</strong> {empleado.nombre}
         </p>

@@ -168,7 +168,6 @@ export default function HistorialPlanillas() {
             <strong>Detalle: {detalle.periodo}</strong>
           </ModalHeader>
           <ModalBody>
-            {detalle?.calculoAcademico && <Alert color="warning">Cálculo académico registrado; no válido para pagos reales sin validación.</Alert>}
             <TablaPlanilla empleados={empleados} onBoleta={setEmpleadoSeleccionado} />
           </ModalBody>
         </Modal>
@@ -180,7 +179,6 @@ export default function HistorialPlanillas() {
           periodo={detalle?.periodo}
           fechaGeneracion={detalle?.fechaGeneracion}
           simulada={detalle?.simulada}
-          calculoAcademico={detalle?.calculoAcademico}
           onCerrar={() => setEmpleadoSeleccionado(null)}
         />
       )}
