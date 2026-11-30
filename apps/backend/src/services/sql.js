@@ -2,9 +2,10 @@
 // Todos los parámetros de usuario viajan como parámetros enlazados, no como texto SQL.
 const { sequelize } = require('../models/index.model');
 const { QueryTypes } = require('sequelize');
+const { httpError } = require('../middlewares/errorHandler');
 const query = (sql, bind = {}, transaction) => sequelize.query(sql, { bind, type: QueryTypes.SELECT, transaction });
 const one = async (...args) => (await query(...args))[0] || null;
-const fail = (statusCode, message) => { throw Object.assign(new Error(message), { statusCode }); };
+const fail = (statusCode, message) => { throw httpError(statusCode, message); };
 const id = (v, name='ID') => { const n = Number(v); if (!Number.isSafeInteger(n) || n<1 || n>2147483647) fail(400, `${name} inválido.`); return n; };
 const amount = (v, name='Monto') => { if (v === '' || v == null || typeof v === 'boolean' || !Number.isFinite(Number(v)) || Number(v)<0 || Number(v)>999999999999) fail(400, `${name} inválido.`); return Math.round(Number(v)*100)/100; };
 const text = (v, name, max, optional=false) => { if(optional && (v == null || v === '')) return null; if(typeof v !== 'string' || !v.trim() || v.trim().length>max) fail(400, `${name} inválido.`); return v.trim(); };

@@ -1,3 +1,5 @@
+const { httpError } = require('../middlewares/errorHandler');
+
 const PUBLIC_MESSAGES = {
   400: 'La solicitud no es válida.',
   401: 'No se pudo autenticar la solicitud.',
@@ -15,9 +17,7 @@ function createServiceError(internalMessage, statusCode = 500, code = 'SERVICE_E
   const publicMessage = validStatusCode >= 500
     ? GENERIC_SERVER_MESSAGE
     : PUBLIC_MESSAGES[validStatusCode] || 'No se pudo procesar la solicitud.';
-  const error = new Error(publicMessage);
-
-  error.statusCode = validStatusCode;
+  const error = httpError(validStatusCode, publicMessage);
   error.code = code;
   error.internalMessage = internalMessage;
   return error;

@@ -89,10 +89,17 @@ const actualizarInsumo = (req, res) => guardarInsumo(req, res, true);
 
 async function eliminarInsumo(req, res) {
   const inventoryId = id(req.params.id);
-  await query(
-    'EXEC inventario.sp_api_desactivar_insumo @uid=$uid,@branch=$branch,@insumo=$inventoryId',
-    { uid: req.user.id, branch: req.user.branchId, inventoryId },
-  );
+  try {
+    await query(
+      'EXEC inventario.sp_api_desactivar_insumo @uid=$uid,@branch=$branch,@insumo=$inventoryId',
+      { uid: req.user.id, branch: req.user.branchId, inventoryId },
+    );
+  } catch (error) {
+    if ((error.original?.number ?? error.parent?.number) === 57036) {
+      fail(409, 'El insumo no está configurado en esta sucursal.');
+    }
+    throw error;
+  }
   return ok(res, { id: inventoryId, active: false });
 }
 
