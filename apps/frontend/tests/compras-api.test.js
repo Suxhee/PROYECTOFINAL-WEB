@@ -19,6 +19,7 @@ import {
 import { get, patch } from '../src/api/client.js';
 
 const fetchOriginal = globalThis.fetch;
+const windowOriginal = Object.getOwnPropertyDescriptor(globalThis, 'window');
 const storageOriginal = Object.getOwnPropertyDescriptor(
   globalThis,
   'sessionStorage'
@@ -32,6 +33,7 @@ beforeEach(() => {
   respuestas = [];
 
   const almacenamiento = new Map();
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: new EventTarget() });
 
   Object.defineProperty(globalThis, 'sessionStorage', {
     configurable: true,
@@ -70,6 +72,8 @@ beforeEach(() => {
 
 afterEach(() => {
   globalThis.fetch = fetchOriginal;
+  if (windowOriginal) Object.defineProperty(globalThis, 'window', windowOriginal);
+  else delete globalThis.window;
 
   if (storageOriginal) {
     Object.defineProperty(

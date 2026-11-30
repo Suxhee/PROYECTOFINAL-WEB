@@ -1,113 +1,68 @@
 const bcrypt = require('bcryptjs');
 const env = require('../config/env');
+const { one, id, ok, fail, text } = require('../services/sql');
+const { issue, hash, principal } = require('../services/session');
 
-const ROLES_VALIDOS = ['admin', 'gerente', 'cajero', 'barista']; //roles existentes
-const JWT_ISSUER = 'order-system-api';
-const JWT_AUDIENCE = 'order-system-web';
+const roles = ['admin', 'gerente', 'cajero', 'bodega', 'compras', 'rrhh'];
+const perfilSql = `
+  SELECT u.id_usuario, u.rol, u.id_sucursal, u.id_empleado,
+         u.correo AS email, e.nombre AS name
+  FROM seguridad.usuario u
+  JOIN rrhh.empleado e ON e.id_empleado = u.id_empleado
+  WHERE u.id_usuario=$uid AND u.activo=1 AND e.activo=1`;
 
-//==============================================
-//            FUNCIONES AUXILIARES
-//==============================================
+async function obtenerPerfil(uid) {
+  const row = await one(perfilSql, { uid });
+  if (!row) fail(404, 'Usuario no encontrado.');
+  return {
+    ...principal(row),
+    email: row.email,
+    name: row.name,
+    assignedBranchId: row.id_sucursal,
+    canSwitchBranch: false,
+  };
+}
 
-const firmarToken = (usuario) =>   //crea el token con el ID y el rol del usuario
-  jwt.sign({ id: usuario.id, role: usuario.role }, env.JWT_SECRET, {
-    expiresIn: env.JWT_EXPIRES_IN || '8h',
-    issuer: JWT_ISSUER,
-    audience: JWT_AUDIENCE,
-  });
-
-const limpiarUsuario = (usuario) => {  //Devuelve el usuario sin la contraseña para no mandarla al Frontend
-  const { password, ...rest } = usuario.toJSON();
-  return rest;
-};
-
-//==============================================
-//                 CONTROLLERS
-//==============================================
-
-/* POST /api/auth/register
-CREA UN USUARIO NUEVO */
-const registrar = async (req, res, next) => {
-  try {
-    const { name, email, password, role } = req.body;
-
-    if (!name || !email || !password) {
-      return res
-        .status(400)
-        .json({ success: false, message: 'name, email y password son obligatorios' });
-    }
-    if (password.length < 6) {
-      return res
-        .status(400)
-        .json({ success: false, message: 'La contraseña debe tener al menos 6 caracteres' });
-    }
-
-    const existe = await User.findOne({ where: { email } });
-    if (existe) {
-      return res.status(409).json({ success: false, message: 'El correo ya está registrado' });
-    }
-
-    // Solo un admin autenticado puede asignar roles distintos a cajero
-    const solicitanteEsAdmin = req.user && req.user.role === 'admin';
-    const rolFinal = solicitanteEsAdmin && ROLES_VALIDOS.includes(role) ? role : 'cajero';
-
-    const passwordCifrada = await bcrypt.hash(password, 10);
-    const usuario = await User.create({ name, email, password: passwordCifrada, role: rolFinal });
-
-    return res.status(201).json({
-      success: true,
-      data: { user: limpiarUsuario(usuario), token: firmarToken(usuario) },
-    });
-  } catch (error) {
-    next(error);
+async function registrar(req, res) {
+  const email = text(req.body.email, 'Correo', 150).toLowerCase();
+  const password = req.body.password;
+  const role = req.body.role ?? 'cajero';
+  if (typeof password !== 'string' || password.length < 6 || Buffer.byteLength(password) > 72) {
+    fail(400, 'La contraseña debe tener al menos 6 caracteres y ocupar como máximo 72 bytes.');
   }
-};
+  if (!roles.includes(role)) fail(400, 'Rol inválido.');
+  const branch = id(req.body.branchId, 'Sucursal');
+  const employee = id(req.body.employeeId, 'Empleado');
+  const digest = await bcrypt.hash(password, 12);
+  const row = await one(`EXEC seguridad.sp_crear_usuario
+    @id_usuario_solicitante=$uid, @correo=$email, @password_hash=$digest,
+    @rol=$role, @id_sucursal=$branch, @id_empleado=$employee`,
+  { uid: req.user.id, email, digest, role: role.toUpperCase(), branch, employee });
+  return ok(res, { user: await obtenerPerfil(row.id_usuario) }, 201);
+}
 
-/*POST /api/auth/login
-VALIDA CORREO Y CONTRASEÑA*/ 
-const iniciarSesion = async (req, res, next) => {
-  try {
-    const { email, password } = req.body;
-
-    if (!email || !password) {
-      return res
-        .status(400)
-        .json({ success: false, message: 'email y password son obligatorios' });
-    }
-
-    const usuario = await User.findOne({ where: { email } });
-    const passwordValida = usuario ? await bcrypt.compare(password, usuario.password) : false; //revisa si la contra escrita coincide con la cifrada
-
-    if (!usuario || !passwordValida) {
-      return res.status(401).json({ success: false, message: 'Credenciales inválidas' });
-    }
-    if (usuario.active === false) {
-      return res.status(403).json({ success: false, message: 'Usuario desactivado' });
-    }
-
-    return res.json({
-      success: true,
-      data: { user: limpiarUsuario(usuario), token: firmarToken(usuario) },
-    });
-  } catch (error) {
-    next(error);
+async function iniciarSesion(req, res) {
+  const email = text(req.body.email, 'Correo', 150).toLowerCase();
+  const password = req.body.password;
+  if (typeof password !== 'string' || !password || password.length > 255) fail(400, 'Contraseña inválida.');
+  const credencial = await one('EXEC seguridad.sp_obtener_credencial @correo=$email', { email });
+  if (!credencial || !await bcrypt.compare(password, credencial.password_hash)) {
+    fail(401, 'Credenciales inválidas');
   }
-};
+  const uid = credencial.id_usuario;
+  const user = await obtenerPerfil(uid);
+  const token = issue(uid);
+  await one(`EXEC seguridad.sp_crear_sesion
+    @id_usuario=$uid, @token_hash=$digest, @minutos=$minutes`,
+  { uid, digest: hash(token), minutes: env.JWT_SESSION_MINUTES });
+  return ok(res, { user, token });
+}
 
-/*GET /api/auth/me
-DATOS DEL USUARIO QUE TIENE LA SESION INICIADA*/ 
-const perfil = async (req, res, next) => {
-  try {
-    const usuario = await User.findByPk(req.user.id); 
-    if (!usuario) {
-      return res.status(404).json({ success: false, message: 'Usuario no encontrado' });
-    }
-    return res.json({ success: true, data: limpiarUsuario(usuario) });
-  } catch (error) {
-    next(error);
-  }
-};
+const perfil = async (req, res) => ok(res, await obtenerPerfil(req.user.id));
 
+async function cerrarSesion(req, res) {
+  await one('EXEC seguridad.sp_cerrar_sesion @token_hash=$digest', { digest: hash(req.token) });
+  return res.json({ success: true, message: 'Sesión cerrada correctamente' });
+}
 
-
-module.exports = { registrar, iniciarSesion, perfil };
+module.exports = { registrar, iniciarSesion, perfil, cerrarSesion };
