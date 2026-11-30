@@ -16,7 +16,11 @@ export function sqlBatches(source, name) {
   databaseName(name);
   const lines = source.replace(/^\uFEFF/, '').split(/\r?\n/);
   const out = []; let batch = [];
-  const flush = () => { const sql = batch.join('\n').trim(); if (sql) out.push(sql.replace(/\bOrigenesSV\b/gi,name)); batch=[]; };
+  const flush = () => {
+    const sql = batch.join('\n').trim();
+    if (sql) out.push(sql.replace(/^(\s*(?:CREATE\s+DATABASE|USE)\s+)(?:OrigenesSV|origenes_sv)\b/gim, (_, prefix) => prefix + name));
+    batch = [];
+  };
   for (const line of lines) {
     if (/^\s*:ON\s+ERROR\s+EXIT\s*$/i.test(line)) continue; // runner stops on first SQL error
     if (/^\s*GO\s*(?:--.*)?$/i.test(line)) { flush(); continue; }
@@ -35,6 +39,7 @@ export async function runBatches(files, execute, report = () => {}) {
 }
 const ident = s => '[' + s.replaceAll(']',']]') + ']';
 const literal = s => "N'" + s.replaceAll("'","''") + "'";
+export const preflightSql = name => `SELECT DB_ID(${literal(databaseName(name))}) AS dbid, IS_SRVROLEMEMBER('sysadmin') AS admin;`;
 const password = () => `Osv!aA7_${randomBytes(20).toString('hex')}`;
 const backendEnv = (name, login, pass, jwt) => `NODE_ENV=development\nPORT=3000\nCORS_ORIGIN=http://127.0.0.1:5173\nDB_HOST=127.0.0.1\nDB_PORT=1434\nDB_NAME=${name}\nDB_USER=${login}\nDB_PASSWORD=${pass}\nDB_ENCRYPT=true\nDB_TRUST_SERVER_CERTIFICATE=true\nJWT_SECRET=${jwt}\nJWT_SESSION_MINUTES=480\n`;
 const frontendEnv = 'VITE_API_URL=/api\nVITE_USE_MOCK=false\n';
@@ -103,7 +108,7 @@ async function main() {
     if (!pass) throw new Error('La contraseña SQL no puede estar vacia.');
     admin=await openConnection(Connection,user,pass,'master');
     const run=sql=>execute(admin,Request,sql);
-    const existing=await run(`SELECT DB_ID(${literal(name)}) AS dbid, IS_SRVROLEMEMBER('sysadmin') AS admin;`);
+    const existing=await run(preflightSql(name));
     if (existing[0]?.admin!==1) throw new Error('Se requiere una cuenta SQL administradora (sysadmin) para instalar.');
     if (existing[0]?.dbid!=null) throw new Error(`La base ${name} ya existe. No se modifico. Usa otro nombre o configura tu base existente manualmente.`);
     const serviceUser=`origenes_local_${randomBytes(8).toString('hex')}`;
