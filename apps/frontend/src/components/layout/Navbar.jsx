@@ -15,6 +15,12 @@ import useSucursal from '../../hooks/useSucursal.js';
 import SucursalModal from '../sucursal/SucursalModal.jsx';
 import { cerrarSesion } from '../../api/auth.js';
 
+import {
+  tienePermiso,
+  puedeConsultarCaja,
+  puedeConsultarStock
+} from '../../utils/permisos.js';
+
 import './navbar.css';
 
 // rutas de los modulos
@@ -90,6 +96,97 @@ function IconoPermiso({ permitido }) {
   );
 }
 
+// actualiza el indicador al navegar y cada 30 segundos
+function useActualizarIndicador(usuario, sucursalId, cambiando, actualizar) {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    if (!usuario || !sucursalId || cambiando) return;
+    actualizar();
+  }, [pathname, usuario, sucursalId, cambiando, actualizar]);
+
+  useEffect(() => {
+    if (!usuario || !sucursalId || cambiando) return;
+    const intervalo = setInterval(() => actualizar(), 30000);
+    return () => clearInterval(intervalo);
+  }, [usuario, sucursalId, cambiando, actualizar]);
+}
+
+// solo se monta cuando el usuario puede consultar caja
+function IndicadorCaja({ usuario, sucursalId, cambiando }) {
+  const caja = useCajaEstado();
+  useActualizarIndicador(usuario, sucursalId, cambiando, caja.refrescar);
+
+  // estado actual de caja
+  const estadoCaja =
+    cambiando || caja.cargando
+      ? 'Consultando caja'
+      : caja.error
+        ? 'Caja sin conexión'
+        : caja.abierta === true
+          ? 'Caja abierta'
+          : caja.abierta === false
+            ? 'Caja cerrada'
+            : 'Caja sin datos';
+
+  const claseCaja =
+    cambiando || caja.cargando || caja.error
+      ? 'estado-neutral'
+      : caja.abierta === true
+        ? 'estado-abierto'
+        : caja.abierta === false
+          ? 'estado-cerrado'
+          : 'estado-neutral';
+
+  return (
+    <div className="origenes-indicador">
+      <span
+        className={`origenes-estado-punto ${claseCaja}`}
+        aria-hidden="true"
+      />
+      <span>{estadoCaja}</span>
+    </div>
+  );
+}
+
+// solo se monta cuando el usuario puede consultar stock
+function IndicadorStock({ usuario, sucursalId, cambiando }) {
+  const stock = useAlertasStock();
+  useActualizarIndicador(usuario, sucursalId, cambiando, stock.recargar);
+
+  // cantidad de alertas de inventario
+  const cantidadAlertas = stock.alertas?.length ?? 0;
+
+  const textoAlertas =
+    cambiando || stock.loading
+      ? 'Consultando stock'
+      : stock.error
+        ? 'Stock no disponible'
+        : `${cantidadAlertas} ${
+            cantidadAlertas === 1 ? 'alerta' : 'alertas'
+          } de stock`;
+
+  return (
+    <div className="origenes-indicador">
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        aria-hidden="true"
+      >
+        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+        <path d="M10 21h4" />
+      </svg>
+
+      <span>{textoAlertas}</span>
+    </div>
+  );
+}
+
 export default function Navbar() {
 
   // estados de los menus
@@ -111,47 +208,12 @@ export default function Navbar() {
     cambiando
   } = useSucursal();
 
-  // indicadores de caja e inventario
-  const caja = useCajaEstado();
-  const stock = useAlertasStock();
-
-  const actualizarCaja = caja.refrescar;
-  const actualizarStock = stock.recargar;
-
-  // actualiza los indicadores al navegar o cambiar de sucursal
-  useEffect(() => {
-    if (!usuario || !sucursalId || cambiando) return;
-
-    actualizarCaja();
-    actualizarStock();
-
-  }, [
-    location.pathname,
-    usuario,
-    sucursalId,
-    cambiando,
-    actualizarCaja,
-    actualizarStock
-  ]);
-
-  // actualiza los indicadores cada 30 segundos
-  useEffect(() => {
-    if (!usuario || !sucursalId || cambiando) return;
-
-    const intervalo = setInterval(() => {
-      actualizarCaja();
-      actualizarStock();
-    }, 30000);
-
-    return () => clearInterval(intervalo);
-
-  }, [
-    usuario,
-    sucursalId,
-    cambiando,
-    actualizarCaja,
-    actualizarStock
-  ]);
+  // permisos del usuario para navegar y consultar indicadores
+  const linksPermitidos = links.filter(
+    ([ruta]) => tienePermiso(usuario, ruta)
+  );
+  const mostrarCaja = puedeConsultarCaja(usuario);
+  const mostrarStock = puedeConsultarStock(usuario);
 
   // cierra los menus cuando se pierde la sesion o el permiso
   useEffect(() => {
@@ -238,39 +300,6 @@ export default function Navbar() {
         ? `Sucursal #${sucursalAsignadaId}`
         : 'Sin asignación');
 
-  // estado actual de caja
-  const estadoCaja =
-    cambiando || caja.cargando
-      ? 'Consultando caja'
-      : caja.error
-        ? 'Caja sin conexión'
-        : caja.abierta === true
-          ? 'Caja abierta'
-          : caja.abierta === false
-            ? 'Caja cerrada'
-            : 'Caja sin datos';
-
-  const claseCaja =
-    cambiando || caja.cargando || caja.error
-      ? 'estado-neutral'
-      : caja.abierta === true
-        ? 'estado-abierto'
-        : caja.abierta === false
-          ? 'estado-cerrado'
-          : 'estado-neutral';
-
-  // cantidad de alertas de inventario
-  const cantidadAlertas = stock.alertas?.length ?? 0;
-
-  const textoAlertas =
-    cambiando || stock.loading
-      ? 'Consultando stock'
-      : stock.error
-        ? 'Stock no disponible'
-        : `${cantidadAlertas} ${
-            cantidadAlertas === 1 ? 'alerta' : 'alertas'
-          } de stock`;
-
   return (
     <>
       <header className="origenes-navbar">
@@ -293,7 +322,7 @@ export default function Navbar() {
             }`}
             aria-label="Módulos del sistema"
           >
-            {links.map(([ruta, nombre]) => (
+            {linksPermitidos.map(([ruta, nombre]) => (
               <NavLink
                 key={ruta}
                 to={ruta}
@@ -480,35 +509,14 @@ export default function Navbar() {
       </header>
 
       {/* indicadores fuera de la barra de navegacion */}
-      {usuario && sucursalId && (
+      {usuario && sucursalId && (mostrarCaja || mostrarStock) && (
         <div className="origenes-indicadores">
-
-          <div className="origenes-indicador">
-            <span
-              className={`origenes-estado-punto ${claseCaja}`}
-              aria-hidden="true"
-            />
-            <span>{estadoCaja}</span>
-          </div>
-
-          <div className="origenes-indicador">
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.7"
-              strokeLinecap="round"
-              aria-hidden="true"
-            >
-              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
-              <path d="M10 21h4" />
-            </svg>
-
-            <span>{textoAlertas}</span>
-          </div>
-
+          {mostrarCaja && (
+            <IndicadorCaja usuario={usuario} sucursalId={sucursalId} cambiando={cambiando} />
+          )}
+          {mostrarStock && (
+            <IndicadorStock usuario={usuario} sucursalId={sucursalId} cambiando={cambiando} />
+          )}
         </div>
       )}
 

@@ -1,5 +1,3 @@
-
-
 import { useCallback, useEffect, useState } from 'react';
 
 import {
@@ -7,6 +5,7 @@ import {
     crearInsumo,
     actualizarInsumo,
     eliminarInsumo,
+    ajustarStock,
     modoInventarioMock,
     EVENTO_INVENTARIO,
 } from '../api/inventario.js';
@@ -130,6 +129,21 @@ export default function useInsumos() {
         }
     };
 
+    // ajusta las existencias segun el conteo fisico
+    const ajustar = async (id, cantidadReal, nota) => {
+        setGuardando(true);
+
+        try {
+            return await ajustarStock(
+                id,
+                cantidadReal,
+                nota
+            );
+        } finally {
+            setGuardando(false);
+        }
+    };
+
     // Conserva las propiedades utilizadas por la interfaz existente.
     return {
         ...estado,
@@ -137,8 +151,8 @@ export default function useInsumos() {
         agregar,
         actualizar,
         eliminar,
+        ajustar,
         recargar: cargarInsumos,
         usarMock: modoInventarioMock,
     };
 }
-
