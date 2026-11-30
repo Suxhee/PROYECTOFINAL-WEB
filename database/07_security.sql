@@ -31,6 +31,7 @@ GRANT EXECUTE ON SCHEMA::reportes   TO rol_aplicacion;
 
 -- Para enviar los detalles (pedido y compra) como parametro de tabla
 GRANT EXECUTE ON TYPE::ventas.tt_detalle_pedido  TO rol_aplicacion;
+GRANT REFERENCES ON TYPE::ventas.tt_detalle_pedido TO rol_aplicacion;
 GRANT EXECUTE ON TYPE::compras.tt_detalle_compra TO rol_aplicacion;
 
 GRANT SELECT ON OBJECT::reportes.vw_insumos_bajo_minimo TO rol_aplicacion;

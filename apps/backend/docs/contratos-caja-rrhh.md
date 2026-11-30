@@ -2,7 +2,7 @@
 
 ## Base y alcance
 
-Esta integración conserva el diseño, CSS, navegación y componentes de Caja y RRHH, y conecta sus operaciones a SQL Server mediante la API REST. No modifica las páginas de POS, compras, inventario ni login. Los contratos descritos corresponden a las correcciones de estos dos módulos; no implican que el resto del sistema esté terminado.
+Esta integración conecta Caja, RRHH y el cobro de POS a SQL Server mediante la API REST. Conserva los estilos existentes y limita el acceso a Caja y RRHH según los roles de la API.
 
 ## Instalación local
 
@@ -41,7 +41,9 @@ Prefijo `/api/cash-register`, token Bearer requerido en modo real.
 | POST /close | `{turnoId,efectivoContado,tarjetaContada,digitalContado,observacion}` | Cierre guardado |
 | GET / o /:id | — | Historial general o detalle |
 
-Efectivo esperado = fondo inicial + pagos en efectivo + ingresos - retiros. No se inventan facturas para ingresos/retiros. El procedimiento de movimiento valida turno propio, saldo y monto positivo dentro de una transacción. El cierre vuelve a calcular con bloqueo; exige observación ante diferencias. Se conservan comprobantes e historial. Para comprobar: abrir con $50, ingresar $10, retirar $5, verificar $55 esperado sin ventas, cerrar con $55 / $0 / $0, recargar y consultar historial. Probar un retiro superior al saldo y comprobar que se rechaza. No se prueba el flujo de venta POS aquí: el backend anterior todavía tiene registro de ventas pendiente.
+Efectivo esperado = fondo inicial + pagos en efectivo + ingresos - retiros. No se inventan facturas para ingresos/retiros. El procedimiento de movimiento valida turno propio, saldo y monto positivo dentro de una transacción. El cierre vuelve a calcular con bloqueo; exige observación ante diferencias. Se conservan comprobantes e historial. Para comprobar: abrir con $50, ingresar $10, retirar $5, verificar $55 esperado sin ventas, cerrar con $55 / $0 / $0, recargar y consultar historial. Probar un retiro superior al saldo y comprobar que se rechaza.
+
+El cobro POS usa `POST /api/sales` con `{clave,turnoId,productos:[{id,cantidad}],pago}`. El pedido, la factura, el consumo de inventario y el pago en caja se guardan en una transacción. Repetir el mismo cuerpo con la misma clave devuelve el comprobante del cobro confirmado. Los productos de reventa requieren un vínculo con el inventario de sucursal y se rechazan mientras no exista. Para bases con una cuenta limitada a `rol_aplicacion`, comprueba que tenga `EXECUTE` y `REFERENCES` sobre `ventas.tt_detalle_pedido`. El script de permisos incluye ambas concesiones para instalaciones nuevas.
 
 ## Contratos HTTP de RRHH
 
@@ -65,6 +67,9 @@ Planillas: el nuevo procedimiento no altera el mensual original. Crea o reutiliz
 Para comprobar RRHH: registrar empleado de prueba con correo único, editar salario, consultar lista, dar de baja un empleado distinto al propio y verificar que persiste al recargar. Para planilla, configurar primero deducciones de prueba aprobadas por el equipo y usar una quincena válida con empleados elegibles; verificar importes y boleta. No usar datos personales reales en pruebas.
 
 ## Validación y limitaciones
+
+- **Reventa:** el esquema no relaciona cada producto de reventa con una existencia de la sucursal. El cobro rechaza estos productos hasta contar con ese vínculo y con un descuento integrado en la transacción.
+- **Selector de sucursal:** el frontend llama a `/branches` y `/auth/switch-branch`. El backend todavía no ofrece esas rutas y opera con la sucursal asignada a la sesión.
 
 - `node --test apps/backend/tests/sql-adapters.test.js`: 9/9. Usa dobles de acceso SQL, no una instancia MSSQL.
 - `node --test apps/frontend/tests/caja-rrhh-contratos.test.js apps/frontend/tests/caja.test.js apps/frontend/tests/rrhh.test.js`: 7/7. Verifica rutas, métodos y cuerpos mediante fetch simulado y pruebas existentes de mocks.

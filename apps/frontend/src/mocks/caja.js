@@ -29,7 +29,7 @@ export function resumenCajaMock() {
   return copia(cajaResumenMock);
 }
 // Acumula una venta simulada ya validada por POS en el turno vigente.
-export function registrarVentaCajaMock({ turnoId, total, metodoPago } = {}) {
+export function registrarVentaCajaMock({ turnoId, total, metodoPago } = {}, guardarInventario) {
   if (!cajaEstadoMock.abierta) throw new Error('No hay turno abierto.');
   if (turnoId !== cajaEstadoMock.caja.id) throw new Error('El turno cambió; actualiza el estado.');
   const campos = {
@@ -43,6 +43,7 @@ export function registrarVentaCajaMock({ turnoId, total, metodoPago } = {}) {
   // Se suma el total de la venta, no el efectivo recibido antes del cambio.
   const acumulado = centavos(cajaResumenMock[campo]) + centavos(total);
   if (!Number.isSafeInteger(acumulado)) throw new Error('Monto acumulado fuera de rango.');
+  guardarInventario?.();
   cajaResumenMock[campo] = acumulado / 100;
   return resumenCajaMock();
 }

@@ -6,6 +6,7 @@ import {
   ModalFooter,
   Button
 } from 'reactstrap';
+import { modoDemostracion } from '../../../api/mode.js';
 
 export default function Receipt({
   isOpen,
@@ -100,7 +101,7 @@ export default function Receipt({
 
             <h2>Venta completada</h2>
 
-            <p>Pago registrado en modo de prueba.</p>
+            <p>{modoDemostracion ? 'Pago registrado en modo de prueba.' : 'Pago registrado en caja.'}</p>
 
           </div>
 

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { listarCajasActivas,listarCierresCaja,listarMovimientosCaja,registrarMovimientoCaja } from '../src/api/caja.js';
 import { crearEmpleado,darBajaEmpleado,generarPlanilla,obtenerPlanilla } from '../src/api/rrhh.js';
+import { crearVenta } from '../src/api/ventas.js';
 import { canAccessModule } from '../src/routes/moduleAccess.js';
 test('Caja y RRHH: las funciones reales utilizan rutas, verbos y cuerpos acordados',async t=>{
  const calls=[];t.mock.method(globalThis,'fetch',async (url,options)=>{calls.push({url,method:options.method,body:options.body&&JSON.parse(options.body)});return new Response(JSON.stringify({success:true,data:[]}),{headers:{'Content-Type':'application/json'}});});
@@ -15,4 +16,25 @@ test('los roles de Caja y RRHH coinciden con las rutas protegidas', () => {
     assert.equal(canAccessModule('/caja', { role }), ['admin', 'gerente', 'cajero'].includes(role));
     assert.equal(canAccessModule('/rrhh', { role }), ['admin', 'rrhh'].includes(role));
   }
+});
+
+test('POS conserva la clave en un reintento y rechaza un comprobante incompleto', async t => {
+  const intento = {
+    clave: '318a8c9b-8cba-4712-95b4-5a647bc5b7c1', turnoId: 7,
+    productos: [{ id: 4, cantidad: 2 }],
+    pago: { tipoComprobante: 'CF', metodoPago: 'efectivo', total: 10, montoRecibido: 12 },
+  };
+  const comprobante = {
+    saleId: 12, correlativo: 'FCF-0000000012', subtotal: 8.85, iva: 1.15, total: 10,
+    productos: [{ productoId: 4, precio: 5, cantidad: 2, nombre: 'Café' }],
+  };
+  let llamadas = 0;
+  t.mock.method(globalThis, 'fetch', async (url, opciones) => {
+    assert.equal(url, '/api/sales');
+    assert.equal(opciones.method, 'POST');
+    assert.deepEqual(JSON.parse(opciones.body), intento);
+    return Response.json({ success: true, data: ++llamadas === 1 ? {} : comprobante });
+  });
+  await assert.rejects(crearVenta(intento), /comprobante/);
+  assert.deepEqual(await crearVenta(intento), comprobante);
 });

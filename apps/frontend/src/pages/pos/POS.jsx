@@ -9,6 +9,9 @@ import {
 } from '../../api/caja.js';
 import { modoDemostracion } from '../../api/mode.js';
 import { obtenerUsuarioActual } from '../../api/auth.js';
+import { crearVenta } from '../../api/ventas.js';
+import { canAccessModule } from '../../routes/moduleAccess.js';
+import { registrarSalidaVenta } from '../../mocks/inventarioStore.js';
 
 import ProductGrid from './components/ProductGrid.jsx';
 import Cart from './components/Cart.jsx';
@@ -19,7 +22,6 @@ import {
     listarProductos,
     listarInsumos,
     listarRecetas,
-    actualizarInventarioPorVenta,
     EVENTO_INVENTARIO
 } from '../../api/inventario.js';
 
@@ -49,6 +51,7 @@ export default function POS() {
 
   // evitar que una venta se registre dos veces
   const bloqueoVenta = useRef(false);
+  const intentoCobro = useRef(null);
 
   // guardar los productos del pedido
   const [carrito, setCarrito] = useState([]);
@@ -428,7 +431,7 @@ export default function POS() {
 
   // abrir o cerrar el modal de pago
   const toggleModalPago = () => {
-    if (bloqueoVenta.current) return;
+    if (bloqueoVenta.current || intentoCobro.current) return;
     setModalPago(estadoActual => !estadoActual);
   };
 
@@ -439,6 +442,10 @@ export default function POS() {
 
   // comprobar el estado actual de caja
   const validarTurno = () => {
+
+  if (!modoDemostracion && !canAccessModule('/caja', usuario)) {
+    return 'Tu rol no tiene permiso para registrar ventas.';
+  }
 
   if (cargando) {
     return 'Consultando el estado de caja.';
@@ -527,12 +534,43 @@ export default function POS() {
       return;
     }
 
-    // comprobar que estamos usando datos simulados
     if (!modoDemostracion) {
-      setModalPago(false);
-      setMensaje(
-        'El registro de ventas todavía no está conectado.'
-      );
+      const previo = intentoCobro.current;
+      const intento = previo ?? {
+        clave: crypto.randomUUID(),
+        turnoId: turnoCobro.current,
+        productos: carrito.map(({ productoId, cantidad }) => ({ id: productoId, cantidad })),
+        pago: datosPago,
+      };
+      intentoCobro.current = intento;
+      bloqueoVenta.current = true;
+      try {
+        const comprobante = await crearVenta(intento);
+        setVentaConfirmada({
+          ...comprobante,
+          fecha: new Date().toISOString(),
+          pago: intento.pago,
+        });
+        intentoCobro.current = null;
+        setModalPago(false);
+        setCarrito([]);
+        cerrarAlertaStock();
+        setMensaje('');
+        window.dispatchEvent(new Event(EVENTO_INVENTARIO));
+        void refrescar();
+      } catch (err) {
+        if (!previo && err.status >= 400 && err.status < 500 && err.status !== 401 && err.status !== 429) {
+          intentoCobro.current = null;
+        }
+        if (intentoCobro.current) {
+          throw new Error('No se pudo confirmar el resultado. Vuelve a confirmar para consultar el mismo cobro.');
+        }
+        window.dispatchEvent(new Event(EVENTO_INVENTARIO));
+        void refrescar();
+        throw err;
+      } finally {
+        bloqueoVenta.current = false;
+      }
       return;
     }
     // comprobar nuevamente el estado del inventario
@@ -600,8 +638,6 @@ export default function POS() {
 
     // evitar confirmaciones duplicadas
     bloqueoVenta.current = true;
-    // comprobar si ya se desconto el inventario
-    let inventarioDescontado = false;
     // registrar el ingreso en caja
     try {
 
@@ -618,36 +654,17 @@ export default function POS() {
       throw new Error('El turno cambió. Vuelve a iniciar el cobro.');
       }
       
-      // descontar las existencias del inventario compartido
-      await actualizarInventarioPorVenta(
-      venta.productos,
-      sucursalId,
-      venta.id
-      );
-
-      inventarioDescontado = true;
-
       await registrarVentaCajaSimulada({
         turnoId: venta.cajaId,
         total: venta.total,
         metodoPago: datosPago.metodoPago
-      });
+      }, () => registrarSalidaVenta(venta.productos, sucursalId, venta.id));
+      window.dispatchEvent(new Event(EVENTO_INVENTARIO));
 
     } catch (err) {
-
-    if (inventarioDescontado) {
-    setMensaje(
-      'Se descontó el inventario, pero no se registró el ingreso en caja. Revisa las existencias antes de continuar.'
-    );
-
-    setCarrito([]);
-    cerrarAlertaStock();
-
-    } else {
     setMensaje(
       err.message || 'No se pudo registrar la venta.'
     );
-    }
 
     setModalPago(false);
     void refrescar();

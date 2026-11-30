@@ -34,6 +34,10 @@ test('ingresos POS simulados: validación de turno y cuadre por medio', () => {
   assert.throws(() => registrar(NaN,'efectivo'), /inválido/);
   assert.throws(() => registrar(10,'otro'), /inválido/);
   assert.deepEqual(resumenCajaMock(), {efectivoEsperado:50,tarjetaEsperada:0,digitalEsperado:0});
+  assert.throws(() => registrarVentaCajaMock({ turnoId: caja.id, total: 10, metodoPago: 'efectivo' }, () => {
+    throw new Error('Inventario insuficiente');
+  }), /Inventario insuficiente/);
+  assert.equal(resumenCajaMock().efectivoEsperado, 50);
   registrar(10.10,'efectivo');
   registrar(0.20,'efectivo');
   registrar(20,'tarjeta');
