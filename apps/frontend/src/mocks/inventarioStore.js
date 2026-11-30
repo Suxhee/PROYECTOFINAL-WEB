@@ -139,6 +139,21 @@ function cantidadEntera(valor, permitirCero = false) {
 
 // Protege las relaciones entre productos, insumos y recetas.
 function validarRegistro(nombre, datos, estado, id = null) {
+    if (nombre === 'insumos') {
+        const nombreNormalizado = datos.name?.trim().toLowerCase();
+        const nombreOriginal = estado.insumos.find(item =>
+            mismoId(item.id, id)
+        )?.name?.trim().toLowerCase();
+
+        if (nombreNormalizado && nombreNormalizado !== nombreOriginal &&
+            estado.insumos.some(item =>
+                !mismoId(item.id, id) &&
+                item.name?.trim().toLowerCase() === nombreNormalizado
+            )) {
+            throw new Error('Ya existe un insumo con ese nombre.');
+        }
+    }
+
     if (nombre === 'productos' && datos.tipo === 'empacado') {
         const tieneRecetas = estado.recetas.some(
             receta => mismoId(receta.productoId, id)
