@@ -1,0 +1,406 @@
+/* colores de la ventana de sucursales */
+.sucursal-modal {
+    --sucursal-crema: #F6EEE3;
+    --sucursal-coral: #E39184;
+    --sucursal-terracota: #D07E57;
+    --sucursal-ocre: #A86D2D;
+    --sucursal-oscuro: #302B28;
+    --sucursal-blanco: #FFFFFF;
+    --sucursal-borde: #E5D9CE;
+    --sucursal-texto: #716761;
+
+    font-family: 'DM Sans', sans-serif;
+    max-width: 540px;
+}
+
+/* estructura principal de la ventana */
+.sucursal-modal .modal-content {
+    background: var(--sucursal-blanco);
+    border: 1px solid var(--sucursal-borde);
+    border-radius: 16px;
+    box-shadow: 0 16px 50px rgba(48, 43, 40, 0.15);
+    overflow: hidden;
+}
+
+/* encabezado de la ventana */
+.sucursal-modal .modal-header {
+    padding: 24px 26px 10px;
+    border-bottom: none;
+}
+
+.sucursal-modal .modal-title {
+    font-family: 'Fraunces', serif;
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--sucursal-oscuro);
+}
+
+.sucursal-modal .btn-close {
+    font-size: 12px;
+    box-shadow: none;
+}
+
+/* contenido principal */
+.sucursal-modal .modal-body {
+    padding: 4px 26px 24px;
+}
+
+.sucursal-descripcion {
+    font-size: 14px;
+    color: var(--sucursal-texto);
+    line-height: 1.6;
+    margin-bottom: 22px;
+}
+
+/* buscador de sucursales */
+.sucursal-buscador {
+    margin-bottom: 22px;
+}
+
+.sucursal-buscador .form-control {
+    min-height: 44px;
+    border: 1px solid var(--sucursal-borde);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 14px;
+    color: var(--sucursal-oscuro);
+    background: var(--sucursal-blanco);
+}
+
+.sucursal-buscador .form-control:focus {
+    border-color: var(--sucursal-terracota);
+    box-shadow: 0 0 0 3px rgba(208, 126, 87, 0.12);
+}
+
+.sucursal-buscador .form-control::placeholder {
+    color: #958A82;
+}
+
+.sucursal-buscador .form-control:disabled {
+    background: #F5F2EF;
+    cursor: not-allowed;
+}
+
+/* etiqueta del listado */
+.sucursal-etiqueta {
+    display: block;
+    color: var(--sucursal-texto);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+    margin-bottom: 12px;
+}
+
+/* listado de sucursales */
+.sucursal-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 340px;
+    overflow-y: auto;
+    padding: 3px;
+}
+
+/* tarjeta individual de cada sucursal */
+.sucursal-tarjeta {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: 15px;
+    background: var(--sucursal-blanco);
+    border: 1px solid var(--sucursal-borde);
+    border-radius: 10px;
+    text-align: left;
+    cursor: pointer;
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease;
+}
+
+.sucursal-tarjeta:hover:not(:disabled) {
+    border-color: var(--sucursal-terracota);
+    background: #FCF8F4;
+}
+
+/* tarjeta seleccionada */
+.sucursal-tarjeta.seleccionada {
+    background: var(--sucursal-crema);
+    border-color: var(--sucursal-terracota);
+}
+
+.sucursal-tarjeta:focus-visible {
+    outline: 2px solid var(--sucursal-ocre);
+    outline-offset: 2px;
+}
+
+.sucursal-tarjeta:disabled {
+    cursor: not-allowed;
+    opacity: 0.7;
+}
+
+/* icono de la sucursal */
+.sucursal-icono {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+    background: var(--sucursal-crema);
+    color: var(--sucursal-ocre);
+    border-radius: 9px;
+    transition: background 0.2s ease;
+}
+
+.sucursal-tarjeta.seleccionada .sucursal-icono {
+    background: var(--sucursal-oscuro);
+    color: var(--sucursal-blanco);
+}
+
+/* informacion de cada sucursal */
+.sucursal-informacion {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    gap: 3px;
+    overflow-wrap: anywhere;
+}
+
+.sucursal-nombre {
+    color: var(--sucursal-oscuro);
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.sucursal-departamento {
+    color: var(--sucursal-texto);
+    font-size: 12px;
+}
+
+.sucursal-direccion {
+    color: var(--sucursal-texto);
+    font-size: 12px;
+}
+
+/* identifica la sucursal laboral */
+.sucursal-asignada {
+    color: #89551F;
+    font-size: 11px;
+    font-weight: 600;
+    margin-top: 3px;
+}
+
+/* identifica la sucursal consultada actualmente */
+.sucursal-actual {
+    color: #52765B;
+    font-size: 11px;
+    font-weight: 600;
+    margin-top: 3px;
+}
+
+/* indicador circular de seleccion */
+.sucursal-indicador {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 21px;
+    height: 21px;
+    flex-shrink: 0;
+    border: 1.5px solid #C4B9B0;
+    border-radius: 50%;
+    font-size: 12px;
+}
+
+.sucursal-indicador.activo {
+    background: var(--sucursal-ocre);
+    border-color: var(--sucursal-ocre);
+    color: var(--sucursal-blanco);
+}
+
+/* estados de carga y listado vacio */
+.sucursal-estado {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 110px;
+    padding: 20px;
+    color: var(--sucursal-texto);
+    font-size: 13px;
+    text-align: center;
+}
+
+.sucursal-estado .spinner-border {
+    color: var(--sucursal-ocre);
+}
+
+/* aviso sobre el cambio de sucursal */
+.sucursal-aviso {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: 22px;
+    padding: 13px;
+    background: var(--sucursal-crema);
+    border-radius: 8px;
+}
+
+.sucursal-aviso-icono {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
+    border: 1px solid var(--sucursal-ocre);
+    border-radius: 50%;
+    color: var(--sucursal-ocre);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.sucursal-aviso p {
+    color: var(--sucursal-texto);
+    font-size: 12px;
+    line-height: 1.6;
+    margin: 0;
+}
+
+/* mensajes de error */
+.sucursal-modal .alert-danger {
+    background: #F9E6E3;
+    border: 1px solid #E8B9B3;
+    color: #A34747;
+    border-radius: 8px;
+    font-size: 13px;
+}
+
+.sucursal-modal .alert-danger .btn-link {
+    color: #A34747;
+    font-weight: 600;
+}
+
+/* advertencia de operaciones pendientes */
+.sucursal-modal .alert-warning {
+    background: #FFF3DF;
+    border: 1px solid #E8D2AC;
+    color: #89551F;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+/* seccion inferior de botones */
+.sucursal-modal .modal-footer {
+    border-top: 1px solid var(--sucursal-borde);
+    padding: 16px 26px;
+    gap: 8px;
+}
+
+/* boton cancelar */
+.sucursal-modal .sucursal-cancelar {
+    background: var(--sucursal-blanco);
+    color: var(--sucursal-oscuro);
+    border: 1px solid var(--sucursal-borde);
+    border-radius: 8px;
+    padding: 10px 18px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.sucursal-modal .sucursal-cancelar:hover:not(:disabled) {
+    background: var(--sucursal-crema);
+    color: var(--sucursal-oscuro);
+    border-color: var(--sucursal-borde);
+}
+
+/* boton confirmar cambio */
+.sucursal-modal .sucursal-confirmar {
+    background: var(--sucursal-oscuro);
+    color: var(--sucursal-blanco);
+    border: 1px solid var(--sucursal-oscuro);
+    border-radius: 8px;
+    padding: 10px 18px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.sucursal-modal .sucursal-confirmar:hover:not(:disabled) {
+    background: #51443C;
+    border-color: #51443C;
+}
+
+/* botones deshabilitados */
+.sucursal-modal .sucursal-confirmar:disabled,
+.sucursal-modal .sucursal-cancelar:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+/* enfoque de los botones mediante teclado */
+.sucursal-modal .modal-footer .btn:focus-visible {
+    outline: 2px solid var(--sucursal-ocre);
+    outline-offset: 2px;
+    box-shadow: none;
+}
+
+/* barra de desplazamiento del listado */
+.sucursal-lista::-webkit-scrollbar {
+    width: 5px;
+}
+
+.sucursal-lista::-webkit-scrollbar-thumb {
+    background: #D8C7B6;
+    border-radius: 6px;
+}
+
+/* adaptacion a pantallas pequeñas */
+@media (max-width: 576px) {
+
+    .sucursal-modal .modal-header {
+        padding: 20px 18px 10px;
+    }
+
+    .sucursal-modal .modal-title {
+        font-size: 23px;
+    }
+
+    .sucursal-modal .modal-body {
+        padding: 4px 18px 20px;
+    }
+
+    .sucursal-modal .modal-footer {
+        padding: 15px 18px;
+    }
+
+    .sucursal-tarjeta {
+        padding: 12px;
+        gap: 10px;
+    }
+
+    .sucursal-icono {
+        width: 42px;
+        height: 42px;
+    }
+
+    .sucursal-lista {
+        max-height: 280px;
+    }
+
+    .sucursal-modal .modal-footer .btn {
+        flex: 1;
+    }
+
+}
+
+/* reduce las animaciones segun las preferencias del usuario */
+@media (prefers-reduced-motion: reduce) {
+
+    .sucursal-tarjeta,
+    .sucursal-icono {
+        transition: none;
+    }
+
+}

@@ -1,0 +1,275 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500&display=swap');
+
+/* colores y estructura principal */
+.login-page {
+    --login-crema: #F6EEE3;
+    --login-coral: #E39184;
+    --login-terracota: #D07E57;
+    --login-ocre: #A86D2D;
+    --login-oscuro: #302B28;
+    --login-blanco: #FFFFFF;
+    --login-borde: #E5D9CE;
+
+    display: grid;
+    grid-template-columns: 45% 55%;
+    min-height: 100vh;
+    background: var(--login-crema);
+    color: var(--login-oscuro);
+    font-family: 'DM Sans', sans-serif;
+}
+
+/* lado izquierdo: identidad del restaurante */
+.login-brand {
+    background: var(--login-oscuro);
+    color: var(--login-crema);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 60px;
+}
+
+.login-brand-content {
+    width: 100%;
+    max-width: 420px;
+}
+
+.login-logo {
+    font-family: 'Fraunces', serif;
+    font-size: clamp(48px, 6vw, 85px);
+    font-weight: 800;
+    letter-spacing: -3px;
+    line-height: 1.1;
+}
+
+.login-slogan {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-size: 18px;
+    margin-top: 12px;
+}
+
+.login-brand-line {
+    width: 50px;
+    height: 4px;
+    background: var(--login-coral);
+    margin: 35px 0;
+}
+
+.login-brand-description {
+    font-size: 15px;
+    line-height: 1.8;
+    color: #E5D9CE;
+}
+
+/* lado derecho: formulario */
+.login-form-section {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 45px;
+}
+
+.login-form-container {
+    width: 100%;
+    max-width: 400px;
+}
+
+.login-eyebrow {
+    display: inline-block;
+    background: var(--login-blanco);
+    color: var(--login-oscuro);
+    padding: 7px 12px;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    margin-bottom: 18px;
+}
+
+.login-form-container h1 {
+    font-family: 'Fraunces', serif;
+    font-size: 40px;
+    font-weight: 700;
+    color: var(--login-oscuro);
+    margin-bottom: 12px;
+}
+
+.login-description {
+    font-size: 14px;
+    line-height: 1.6;
+    color: #716761;
+    margin-bottom: 32px;
+}
+
+/* campos del formulario */
+.login-page .form-group,
+.login-page .mb-3 {
+    margin-bottom: 22px !important;
+}
+
+.login-page label {
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 8px;
+}
+
+.login-page .form-control {
+    background: var(--login-blanco);
+    color: var(--login-oscuro);
+    border: 1px solid var(--login-borde);
+    border-radius: 8px;
+    min-height: 48px;
+    padding: 12px 14px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+}
+
+.login-page .form-control:focus {
+    border-color: var(--login-terracota);
+    box-shadow: 0 0 0 3px rgba(208, 126, 87, 0.12);
+}
+
+.login-page .form-control::placeholder {
+    color: #958A82;
+}
+
+/* mostrar y ocultar contraseña */
+.login-password {
+    position: relative;
+}
+
+.login-password .form-control {
+    padding-right: 85px;
+}
+
+.login-toggle-password {
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    border: none;
+    background: transparent;
+    color: #716761;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* boton de inicio de sesion */
+.login-page .login-submit {
+    width: 100%;
+    min-height: 48px;
+    background: var(--login-oscuro);
+    border: none;
+    border-radius: 8px;
+    color: var(--login-blanco);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    margin-top: 10px;
+    transition: background 0.2s ease;
+}
+
+.login-page .login-submit:hover {
+    background: #51443C;
+}
+
+.login-page .login-submit:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+/* mensaje de error */
+.login-page .alert-danger {
+    background: #F9E6E3;
+    border: 1px solid #E8B9B3;
+    color: #A34747;
+    border-radius: 8px;
+    font-size: 13px;
+}
+
+/* texto inferior */
+.login-footer {
+    text-align: center;
+    font-size: 11px;
+    color: #716761;
+    margin-top: 28px;
+}
+
+/* adaptacion para pantallas pequeñas */
+@media (max-width: 768px) {
+    .login-page {
+        grid-template-columns: 1fr;
+    }
+
+    .login-brand {
+        padding: 35px 25px;
+        text-align: center;
+    }
+
+    .login-logo {
+        font-size: 48px;
+    }
+
+    .login-slogan {
+        font-size: 14px;
+        margin-bottom: 0;
+    }
+
+    .login-brand-line,
+    .login-brand-description {
+        display: none;
+    }
+
+    .login-form-section {
+        padding: 40px 25px;
+    }
+
+    .login-form-container h1 {
+        font-size: 32px;
+    }
+}
+
+/* campos con errores */
+.login-page .form-control.is-invalid {
+    border-color: #A34747;
+}
+
+.login-page .form-control.is-invalid:focus {
+    border-color: #A34747;
+    box-shadow: 0 0 0 3px rgba(163, 71, 71, 0.12);
+}
+
+.login-page .invalid-feedback {
+    color: #A34747;
+    font-size: 12px;
+}
+
+/* evita que el icono se superponga con el boton */
+.login-password .form-control.is-invalid {
+    background-image: none;
+    padding-right: 85px;
+}
+
+/* aviso de mayusculas */
+.login-page #aviso-mayusculas {
+    color: #89551F !important;
+    font-size: 12px;
+}
+
+/* opcion de recordar correo */
+.login-page .form-check-input:checked {
+    background-color: #302B28;
+    border-color: #302B28;
+}
+
+.login-page .form-check-input:focus {
+    border-color: #D07E57;
+    box-shadow: 0 0 0 3px rgba(208, 126, 87, 0.12);
+}
+
+.login-page .form-check-label {
+    font-size: 13px;
+    color: #716761;
+    cursor: pointer;
+}

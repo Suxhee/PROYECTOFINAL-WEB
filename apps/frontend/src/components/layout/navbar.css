@@ -1,0 +1,510 @@
+/* colores y tipografia de la navegacion */
+.origenes-navbar {
+    --nav-oscuro: #302B28;
+    --nav-crema: #F6EEE3;
+    --nav-coral: #E39184;
+    --nav-terracota: #D07E57;
+    --nav-secundario: #49403A;
+    --nav-texto: #C5B8AE;
+
+    background: var(--nav-oscuro);
+    border-bottom: 2px solid var(--nav-terracota);
+    font-family: 'DM Sans', sans-serif;
+    position: relative;
+    z-index: 100;
+}
+
+/* distribucion horizontal del navbar */
+.origenes-navbar-contenedor {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 25px;
+    padding: 13px 28px;
+    width: 100%;
+    min-height: 70px;
+    box-sizing: border-box;
+}
+
+/* identidad visual de origenes */
+.origenes-marca {
+    font-family: 'Fraunces', serif;
+    font-size: 25px;
+    font-weight: 700;
+    letter-spacing: -1px;
+    color: var(--nav-crema);
+    white-space: nowrap;
+    flex-shrink: 0;
+    padding-right: 10px;
+    line-height: 1;
+}
+
+.origenes-marca span {
+    color: var(--nav-coral);
+}
+
+/* navegacion de los modulos */
+.origenes-nav {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    gap: 24px;
+    min-width: 0;
+}
+
+/* enlaces de navegacion */
+.origenes-nav-link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    padding: 12px 0;
+    color: var(--nav-texto);
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color 0.2s ease;
+}
+
+.origenes-nav-link:hover {
+    color: var(--nav-crema);
+}
+
+/* identifica el modulo actual */
+.origenes-nav-link.activo {
+    color: #FFFFFF;
+    font-weight: 600;
+}
+
+.origenes-nav-link.activo::after {
+    content: '';
+    position: absolute;
+    bottom: 3px;
+    left: 0;
+    width: 100%;
+    height: 2px;
+    background: var(--nav-coral);
+    border-radius: 2px;
+}
+
+/* acciones del lado derecho */
+.origenes-navbar-acciones {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    flex-shrink: 0;
+    margin-left: auto;
+}
+
+/* selector corporativo de sucursales */
+.origenes-navbar .navbar-sucursal {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: var(--nav-secundario);
+    text-align: left;
+    cursor: pointer;
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease;
+}
+
+.origenes-navbar .navbar-sucursal:hover:not(:disabled) {
+    background: #554A43;
+    border-color: #716157;
+}
+
+/* icono de tienda */
+.navbar-sucursal-icono {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #E39184;
+    flex-shrink: 0;
+}
+
+/* informacion de la sucursal */
+.origenes-navbar .navbar-sucursal-info {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.origenes-navbar .navbar-sucursal-info small {
+    font-size: 9px;
+    font-weight: 500;
+    letter-spacing: 1px;
+    color: #CBBDB2;
+    white-space: nowrap;
+    line-height: 1.2;
+}
+
+/* nombre de la sucursal en coral */
+.origenes-navbar .navbar-sucursal-info strong {
+    color: #E39184;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    max-width: 200px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* flechas o candado de la sucursal */
+.navbar-sucursal-flecha {
+    display: flex;
+    align-items: center;
+    color: #CBBDB2;
+    flex-shrink: 0;
+    margin-left: 3px;
+}
+
+/* mantiene visible la sucursal sin permitir cambios */
+.origenes-navbar .navbar-sucursal:disabled {
+    opacity: 1;
+    cursor: default;
+}
+
+/* perfil del usuario */
+.origenes-perfil {
+    flex-shrink: 0;
+}
+
+.origenes-navbar .origenes-perfil-boton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+    box-shadow: none;
+}
+
+.origenes-navbar .origenes-perfil-boton:hover,
+.origenes-navbar .origenes-perfil-boton:active,
+.origenes-navbar .origenes-perfil-boton:focus {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+}
+
+/* avatar con las iniciales del usuario */
+.origenes-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    background: #E5D9CE;
+    color: #302B28;
+    border-radius: 50%;
+    font-size: 12px;
+    font-weight: 700;
+    transition: background 0.2s ease;
+}
+
+.origenes-perfil-boton:hover .origenes-avatar {
+    background: #F6EEE3;
+}
+
+/* menu desplegable del perfil */
+.origenes-navbar .origenes-perfil-menu {
+    min-width: 240px;
+    max-width: 300px;
+    margin-top: 12px;
+    padding: 8px;
+    background: #FFFFFF;
+    border: 1px solid #E5D9CE;
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(48, 43, 40, 0.12);
+}
+
+/* datos del usuario autenticado */
+.origenes-perfil-datos {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 12px;
+    overflow-wrap: anywhere;
+}
+
+.origenes-perfil-datos strong {
+    font-size: 14px;
+    color: #302B28;
+    font-weight: 700;
+}
+
+.origenes-perfil-datos span {
+    font-size: 12px;
+    color: #716761;
+}
+
+/* rol del usuario */
+.origenes-perfil-datos .origenes-perfil-rol {
+    align-self: flex-start;
+    background: #F6EEE3;
+    color: #89551F;
+    border-radius: 5px;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 4px 8px;
+    text-transform: uppercase;
+    margin-top: 3px;
+}
+
+/* sucursal laboral del empleado */
+.origenes-perfil-sucursal {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 10px 12px;
+}
+
+.origenes-perfil-sucursal small {
+    color: #716761;
+    font-size: 11px;
+}
+
+.origenes-perfil-sucursal strong {
+    color: #302B28;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.origenes-perfil-menu .dropdown-divider {
+    border-color: #E5D9CE;
+    margin: 5px 0;
+}
+
+/* opcion para cerrar sesion */
+.origenes-perfil-menu .origenes-cerrar-sesion {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 12px;
+    border-radius: 6px;
+    color: #A34747;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.origenes-perfil-menu .origenes-cerrar-sesion:hover,
+.origenes-perfil-menu .origenes-cerrar-sesion:focus {
+    background: #F9E6E3;
+    color: #A34747;
+}
+
+/* boton cuando no existe una sesion */
+.origenes-iniciar-sesion {
+    background: transparent;
+    color: #F6EEE3;
+    border: 1px solid #716157;
+    border-radius: 7px;
+    padding: 9px 15px;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.origenes-iniciar-sesion:hover {
+    background: #49403A;
+    border-color: #E39184;
+}
+
+/* indicadores de caja e inventario */
+.origenes-indicadores {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 18px;
+    padding: 12px 28px 0;
+    font-family: 'DM Sans', sans-serif;
+    background: transparent;
+}
+
+.origenes-indicador {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: #716761;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+/* indicador circular del estado de caja */
+.origenes-estado-punto {
+    width: 7px;
+    height: 7px;
+    flex-shrink: 0;
+    border-radius: 50%;
+}
+
+.origenes-estado-punto.estado-abierto {
+    background: #52765B;
+}
+
+.origenes-estado-punto.estado-cerrado {
+    background: #A34747;
+}
+
+.origenes-estado-punto.estado-neutral {
+    background: #B9AAA0;
+}
+
+/* menu para dispositivos pequeños */
+.origenes-menu-movil {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    color: #F6EEE3;
+    background: transparent;
+    border: none;
+    padding: 5px;
+    cursor: pointer;
+}
+
+/* enfoque mediante teclado */
+.origenes-navbar button:focus-visible,
+.origenes-nav-link:focus-visible {
+    outline: 2px solid #E39184;
+    outline-offset: 4px;
+}
+
+/* adaptacion a tablets y pantallas pequeñas */
+@media (max-width: 991px) {
+
+    .origenes-navbar-contenedor {
+        padding: 12px 20px;
+        gap: 15px;
+    }
+
+    .origenes-nav {
+        display: none;
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 3px;
+        padding: 12px 20px;
+        background: #302B28;
+        border-top: 1px solid #49403A;
+        border-bottom: 2px solid #D07E57;
+        box-shadow: 0 8px 16px rgba(0, 0, 0, 0.12);
+    }
+
+    .origenes-nav.menu-abierto {
+        display: flex;
+    }
+
+    .origenes-nav-link {
+        padding: 12px;
+        border-radius: 6px;
+    }
+
+    .origenes-nav-link.activo {
+        background: #49403A;
+        color: #E39184;
+    }
+
+    .origenes-nav-link.activo::after {
+        display: none;
+    }
+
+    .origenes-menu-movil {
+        display: flex;
+    }
+
+    .origenes-navbar-acciones {
+        gap: 12px;
+    }
+
+}
+
+/* adaptacion a celulares */
+@media (max-width: 576px) {
+
+    .origenes-navbar-contenedor {
+        padding: 10px 12px;
+        gap: 10px;
+        min-height: 64px;
+    }
+
+    .origenes-marca {
+        font-size: 22px;
+        padding-right: 0;
+    }
+
+    .origenes-navbar-acciones {
+        gap: 9px;
+        min-width: 0;
+    }
+
+    .origenes-navbar .navbar-sucursal {
+        gap: 6px;
+        padding: 7px 8px;
+        min-width: 0;
+    }
+
+    .navbar-sucursal-icono svg {
+        width: 17px;
+        height: 17px;
+    }
+
+    .origenes-navbar .navbar-sucursal-info small {
+        font-size: 8px;
+        letter-spacing: 0.4px;
+        max-width: 100px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .origenes-navbar .navbar-sucursal-info strong {
+        font-size: 11px;
+        max-width: 90px;
+    }
+
+    .navbar-sucursal-flecha {
+        margin-left: 0;
+    }
+
+    .navbar-sucursal-flecha svg {
+        width: 12px;
+    }
+
+    .origenes-avatar {
+        width: 30px;
+        height: 30px;
+        font-size: 11px;
+    }
+
+    .origenes-indicadores {
+        padding: 12px 15px 0;
+        gap: 12px;
+    }
+
+    .origenes-indicador {
+        font-size: 11px;
+    }
+
+}
+
+/* reduce las animaciones si el usuario lo prefiere */
+@media (prefers-reduced-motion: reduce) {
+
+    .origenes-nav-link,
+    .navbar-sucursal,
+    .origenes-avatar {
+        transition: none;
+    }
+
+}
