@@ -2,36 +2,59 @@ import { useState } from 'react';
 import { Input, Button } from 'reactstrap';
 import ProductCard from './ProductCard.jsx';
 
+function normalizarTexto(texto) {
+  return String(texto ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+function normalizarCategoria(valor) {
+  const categoriaOriginal = String(valor ?? '').trim();
+  const categoriaNormalizada = normalizarTexto(categoriaOriginal);
+  const nombres = {
+    cafe: 'Bebidas calientes',
+    cafes: 'Bebidas calientes',
+    'bebida caliente': 'Bebidas calientes',
+    'bebidas calientes': 'Bebidas calientes',
+    'bebidas frias': 'Bebidas frías',
+    'platos tipicos': 'Platos típicos',
+    pupusas: 'Pupusas',
+    postres: 'Postres',
+    empacados: 'Empacados',
+    alimentos: 'Alimentos',
+  };
+
+  return nombres[categoriaNormalizada] || categoriaOriginal || 'Sin categoría';
+}
+
 export default function ProductGrid({ productos = [], onAgregar }) {
 
   // estados del buscador y las categorias
   const [busqueda, setBusqueda] = useState('');
   const [categoria, setCategoria] = useState('Todos');
 
+  // Las categorías disponibles dependen del menú que realmente devolvió la API.
   const categorias = [
     'Todos',
-    'Cafés',
-    'Bebidas frías',
-    'Alimentos',
-    'Postres',
-    'Empacados'
+    ...Array.from(new Set(
+      productos
+        .filter((producto) => producto.activo !== false)
+        .map((producto) => normalizarCategoria(producto.categoria ?? producto.category))
+    )).sort((a, b) => a.localeCompare(b, 'es')),
   ];
 
-  // quitar tildes y mayusculas para facilitar la busqueda
-  const normalizarTexto = (texto) => {
-    return texto
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
-      .trim();
-  };
+  // Si cambia la sucursal y ya no existe la categoría seleccionada, vuelve a Todos.
+  const categoriaActiva = categorias.includes(categoria) ? categoria : 'Todos';
 
   // filtrar productos por nombre y categoria
   const productosFiltrados = productos.filter((producto) => {
 
+    const categoriaProducto = normalizarCategoria(producto.categoria ?? producto.category);
     const coincideCategoria =
-      categoria === 'Todos' ||
-      producto.categoria === categoria;
+      categoriaActiva === 'Todos' ||
+      normalizarTexto(categoriaProducto) === normalizarTexto(categoriaActiva);
 
     const coincideBusqueda = normalizarTexto(producto.nombre)
       .includes(normalizarTexto(busqueda));
@@ -101,8 +124,8 @@ export default function ProductGrid({ productos = [], onAgregar }) {
           <Button
             key={item}
             type="button"
-            className={`pos-category ${categoria === item ? 'active' : ''}`}
-            aria-pressed={categoria === item}
+            className={`pos-category ${categoriaActiva === item ? 'active' : ''}`}
+            aria-pressed={categoriaActiva === item}
             onClick={() => setCategoria(item)}
           >
             {item}
@@ -119,7 +142,10 @@ export default function ProductGrid({ productos = [], onAgregar }) {
           {productosFiltrados.map((producto) => (
             <ProductCard
               key={producto.id}
-              producto={producto}
+              producto={{
+                ...producto,
+                categoria: normalizarCategoria(producto.categoria ?? producto.category),
+              }}
               onAgregar={onAgregar}
             />
           ))}
