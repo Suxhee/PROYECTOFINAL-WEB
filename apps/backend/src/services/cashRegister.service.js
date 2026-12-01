@@ -180,9 +180,66 @@ async function findTurnForUser(user, { closed, transaction } = {}) {
 async function getState(user) {
   const current = await findTurnForUser(user, { closed: false });
   const last = await findTurnForUser(user, { closed: true });
+
   const [caja] = current ? await hydrateTurns([current]) : [null];
   const [ultimoCierre] = last ? await hydrateTurns([last]) : [null];
-  return { abierta: Boolean(caja), caja, ultimoCierre };
+
+  // Obtener los datos del usuario y la sucursal seleccionada.
+  const scope = roleScope(user);
+  const role = String(user.role).toLowerCase();
+  const isAdmin = role === 'admin';
+
+  // Buscar las cajas habilitadas de la sucursal actual.
+  const boxes = await Caja.findAll({
+    attributes: ['id_caja', 'numero_caja'],
+    where: {
+      id_sucursal: scope.branchId,
+      abierta: true,
+    },
+  });
+
+  const boxNumbers = new Map(
+    boxes.map(box => [
+      Number(box.id_caja),
+      Number(box.numero_caja),
+    ])
+  );
+
+  // Buscar los turnos que siguen abiertos.
+  const where = {
+    id_caja: {
+      [Op.in]: [...boxNumbers.keys()],
+    },
+    fecha_cierre: null,
+  };
+
+  // Solo el administrador puede vender en turnos ajenos.
+  if (!isAdmin) {
+    where.id_empleado = scope.employeeId;
+  }
+
+  const turns =
+    boxes.length &&
+    ['admin', 'gerente', 'cajero'].includes(role)
+      ? await TurnoCaja.findAll({
+          where,
+          order: [['id_turno', 'ASC']],
+        })
+      : [];
+
+  // Turnos disponibles para realizar ventas.
+  const turnosVenta = (await hydrateTurns(turns)).map(turn => ({
+    ...turn,
+    numeroCaja: boxNumbers.get(turn.cajaId),
+    propio: turn.cajeroId === scope.employeeId,
+  }));
+
+  return {
+    abierta: Boolean(caja),
+    caja,
+    ultimoCierre,
+    turnosVenta,
+  };
 }
 
 async function getCurrent(user) {

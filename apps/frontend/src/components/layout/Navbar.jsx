@@ -113,37 +113,128 @@ function useActualizarIndicador(usuario, sucursalId, cambiando, actualizar) {
 }
 
 // solo se monta cuando el usuario puede consultar caja
+// Indicador de caja y selector de turnos para ventas.
 function IndicadorCaja({ usuario, sucursalId, cambiando }) {
   const caja = useCajaEstado();
-  useActualizarIndicador(usuario, sucursalId, cambiando, caja.refrescar);
 
-  // estado actual de caja
+  const [selectorAbierto, setSelectorAbierto] =
+    useState(false);
+
+  useActualizarIndicador(
+    usuario,
+    sucursalId,
+    cambiando,
+    caja.refrescar
+  );
+
+  const esAdmin =
+    String(usuario?.role ?? '').toLowerCase() === 'admin';
+
+  const turnos = caja.turnosVenta ?? [];
+  const seleccionado = caja.turnoVenta;
+
+  const hayTurnos = turnos.length > 0;
+
+  // Cierra el selector al cambiar de sucursal.
+  useEffect(() => {
+    setSelectorAbierto(false);
+  }, [sucursalId, cambiando]);
+
   const estadoCaja =
     cambiando || caja.cargando
       ? 'Consultando caja'
       : caja.error
         ? 'Caja sin conexión'
-        : caja.abierta === true
-          ? 'Caja abierta'
-          : caja.abierta === false
-            ? 'Caja cerrada'
-            : 'Caja sin datos';
+        : hayTurnos
+          ? seleccionado
+            ? 'Caja abierta'
+            : 'Seleccionar caja'
+          : caja.abierta === null
+            ? 'Caja sin datos'
+            : 'Caja cerrada';
 
   const claseCaja =
     cambiando || caja.cargando || caja.error
       ? 'estado-neutral'
-      : caja.abierta === true
+      : hayTurnos
         ? 'estado-abierto'
-        : caja.abierta === false
-          ? 'estado-cerrado'
-          : 'estado-neutral';
+        : caja.abierta === null
+          ? 'estado-neutral'
+          : 'estado-cerrado';
+
+  const puedeSeleccionar =
+    esAdmin &&
+    turnos.length > 1 &&
+    !cambiando &&
+    !caja.cargando &&
+    !caja.error;
+
+  // Solo muestra el selector si hay varios turnos disponibles.
+  if (puedeSeleccionar) {
+    return (
+      <Dropdown
+        isOpen={selectorAbierto}
+        toggle={() =>
+          setSelectorAbierto(anterior => !anterior)
+        }
+      >
+        <DropdownToggle
+          tag="button"
+          type="button"
+          className="origenes-indicador bg-transparent border-0"
+        >
+          <span
+            className={`origenes-estado-punto ${claseCaja}`}
+            aria-hidden="true"
+          />
+
+          <span>
+            {seleccionado
+              ? `Caja ${seleccionado.numeroCaja ?? seleccionado.cajaId} abierta`
+              : 'Seleccionar caja'}
+          </span>
+
+          <span aria-hidden="true">⌄</span>
+        </DropdownToggle>
+
+        <DropdownMenu end>
+          <DropdownItem header>
+            Turnos disponibles
+          </DropdownItem>
+
+          {turnos.map(turno => (
+            <DropdownItem
+              key={turno.id}
+              active={seleccionado?.id === turno.id}
+              onClick={() =>
+                caja.seleccionarTurnoVenta(turno.id)
+              }
+            >
+              Caja {turno.numeroCaja ?? turno.cajaId}
+              {' - '}
+              {turno.cajeroNombre || 'Empleado'}
+              {turno.propio ? ' (Turno propio)' : ''}
+            </DropdownItem>
+          ))}
+        </DropdownMenu>
+      </Dropdown>
+    );
+  }
 
   return (
-    <div className="origenes-indicador">
+    <div
+      className="origenes-indicador"
+      title={
+        seleccionado
+          ? `Responsable: ${seleccionado.cajeroNombre ?? 'Empleado'}`
+          : undefined
+      }
+    >
       <span
         className={`origenes-estado-punto ${claseCaja}`}
         aria-hidden="true"
       />
+
       <span>{estadoCaja}</span>
     </div>
   );
