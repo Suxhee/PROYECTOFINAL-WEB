@@ -34,6 +34,19 @@ import {
 
 import './pos.css';
 
+const imagenesMenu = import.meta.glob('./imagenes-menu/*.webp', {
+  eager: true,
+  import: 'default',
+  query: '?url',
+});
+
+function imagenDelMenu(nombre) {
+  const archivo = nombre.trim().toLowerCase().normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .replace(/\s+/g, '-');
+  return imagenesMenu[`./imagenes-menu/${archivo}.webp`];
+}
+
 export default function POS() {
 
   // consultar el estado compartido de caja
@@ -222,6 +235,7 @@ export default function POS() {
   // calcular la disponibilidad con las existencias actuales
   const catalogo = productosInventario.map(producto => ({
   ...producto,
+  imagen: producto.imagen || imagenDelMenu(producto.nombre),
   disponibilidad: calcularDisponibilidad(
     producto.id,  
     insumos,

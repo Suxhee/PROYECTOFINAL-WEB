@@ -16,6 +16,7 @@ export default function ProductCard({ producto, onAgregar }) {
           <img
             src={producto.imagen}
             alt={producto.nombre}
+            loading="lazy"
           />
         ) : (
           <span>{producto.categoria}</span>
