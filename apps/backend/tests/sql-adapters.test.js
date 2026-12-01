@@ -9,7 +9,10 @@ async function query(sql,bind){
   if(queryError && sql.includes(queryError.procedure)) throw queryError.error;
   return rows;
 }
-const mock={query,one:async(sql,bind)=>(await query(sql,bind))[0]||null,id:Number,amount:Number,text:v=>v,ok:(res,data,status=200)=>{res.data=data;res.status=status;return res;},fail:(statusCode,message)=>{throw httpError(statusCode,message);},pending:()=>()=>{},actor:r=>({uid:r.user.id,branch:r.user.branchId,emp:r.user.employeeId})};
+const mock={query,one:async(sql,bind)=>{
+  if(sql.includes('WHERE dui=$dui') || sql.includes('LOWER(correo)=LOWER($correo)')) return null;
+  return (await query(sql,bind))[0]||null;
+},id:Number,amount:Number,text:v=>v,ok:(res,data,status=200)=>{res.data=data;res.status=status;return res;},fail:(statusCode,message)=>{throw httpError(statusCode,message);},pending:()=>()=>{},actor:r=>({uid:r.user.id,branch:r.user.branchId,emp:r.user.employeeId})};
 require.cache[require.resolve('../src/services/sql')]={exports:mock};
 require.cache[require.resolve('../src/config/env')]={exports:{JWT_SESSION_MINUTES:480}};
 require.cache[require.resolve('../src/services/session')]={exports:{
@@ -48,6 +51,8 @@ test('traduce únicamente los códigos SQL de negocio conocidos',()=>{
     [56008,'Ya existe una compra de este proveedor con ese número de factura.'],
     [56033,'El importe supera el saldo pendiente. Actualiza la factura y revisa el monto.'],
     [57036,'Ya existe un insumo con ese nombre.'],
+    [58107,'Ya existe un empleado con ese DUI.'],
+    [58108,'Ya existe un empleado con ese correo.'],
   ];
   for(const [number,message] of cases){
     assertPublicError({original:{number,message:'Detalle interno de SQL'}},409,message);
@@ -108,6 +113,32 @@ test('movimientos: rechazo de turno ajeno y uso de procedimiento SQL',async()=>{
 const rrhh=require('../src/controllers/payroll.controller');
 test('RRHH: crea empleado por procedimiento y devuelve el registro de la sucursal activa',async()=>{
  rows=[{id_empleado:12,id:12,nombre:'Prueba'}];const res={};await rrhh.crearEmpleado({...req,body:{nombre:'Prueba',dui:'12345678-9',correo:'prueba@example.test',cargo:'cajero',salarioMensual:600,fechaIngreso:'2025-01-01'}},res);assert.equal(res.status,201);assert.ok(calls.some(c=>c.sql.includes('sp_api_guardar_empleado')&&c.bind.uid===5&&c.bind.branch===2&&c.bind.correo==='prueba@example.test'));
+});
+test('RRHH: el registro no envia el parametro de recolocacion a la firma antigua',async()=>{
+ rows=[{id_empleado:13,id:13,nombre:'Alta compatible'}];const res={};
+ await rrhh.crearEmpleado({...req,body:{nombre:'Alta compatible',dui:'12345678-9',correo:'alta@example.test',cargo:'cajero',salarioMensual:700,fechaIngreso:'2025-01-01',branchId:2}},res);
+ const registro=calls.findLast(c=>c.sql.includes('sp_api_guardar_empleado'));
+ assert.equal(res.status,201);
+ assert.match(registro.sql,/@employee=\$employee/);
+ assert.doesNotMatch(registro.sql,/destination_branch/);
+ assert.equal(registro.bind.destination,2);
+});
+test('RRHH: edita sin trasladar usando la firma compatible',async()=>{
+ rows=[{id:14,id_empleado:14,nombre:'Edicion',dui:'12345678-9',correo:'edicion@example.test',cargo:'cajero',salarioMensual:650,fechaIngreso:'2025-01-01',activo:true,branchId:2}];
+ const res={};
+ await rrhh.actualizarEmpleado({...req,params:{id:'14'},body:{nombre:'Edicion',dui:'12345678-9',correo:'edicion@example.test',cargo:'cajero',salarioMensual:650,fechaIngreso:'2025-01-01',activo:true,branchId:2}},res);
+ const registro=calls.findLast(c=>c.sql.includes('sp_api_guardar_empleado'));
+ assert.equal(res.status,200);
+ assert.doesNotMatch(registro.sql,/destination_branch/);
+});
+test('RRHH: recoloca con destino distinto usando la firma ampliada',async()=>{
+ rows=[{id:15,id_empleado:15,nombre:'Traslado',dui:'12345678-9',correo:'traslado@example.test',cargo:'cajero',salarioMensual:650,fechaIngreso:'2025-01-01',activo:true,branchId:2}];
+ const res={};
+ await rrhh.actualizarEmpleado({...req,params:{id:'15'},body:{nombre:'Traslado',dui:'12345678-9',correo:'traslado@example.test',cargo:'cajero',salarioMensual:650,fechaIngreso:'2025-01-01',activo:true,branchId:3}},res);
+ const registro=calls.findLast(c=>c.sql.includes('sp_api_guardar_empleado'));
+ assert.equal(res.status,200);
+ assert.match(registro.sql,/destination_branch=\$destination/);
+ assert.equal(registro.bind.destination,3);
 });
 test('RRHH: la quincena seleccionada se traduce al rango de fechas, sin salario mensual en frontend',async()=>{
  rows=[{id_planilla:9,id:9,regla_version:'QUINCENA-ACADEMICA:1,2,3',salarioQuincenal:300}];const res={};await rrhh.generarPlanilla({...req,body:{anio:2024,mes:2,quincena:2}},res);assert.equal(res.status,201);assert.ok(calls.some(c=>c.sql.includes('sp_api_generar_periodo')&&c.bind.branch===2&&c.bind.start==='2024-02-16'&&c.bind.end==='2024-02-29'));assert.equal(res.data.calculoAcademico,true);

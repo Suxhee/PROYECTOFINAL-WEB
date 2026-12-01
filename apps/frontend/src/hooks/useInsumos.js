@@ -9,9 +9,11 @@ import {
     modoInventarioMock,
     EVENTO_INVENTARIO,
 } from '../api/inventario.js';
+import useSucursal from './useSucursal.js';
 
 // Hook encargado de administrar el estado de los insumos.
 export default function useInsumos() {
+    const { sucursalId } = useSucursal();
     const [estado, setEstado] = useState({
         loading: true,
         data: [],
@@ -52,7 +54,7 @@ export default function useInsumos() {
                     'No se pudieron cargar los insumos.',
             }));
         }
-    }, []);
+    }, [sucursalId]);
 
     useEffect(() => {
         // Consulta los datos al montar el componente.

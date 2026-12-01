@@ -16,6 +16,7 @@ import {
 
 import { modoDemostracion } from "../../api/mode.js";
 import { esDuiValido, esNumeroPositivo } from "../../utils/validaciones";
+import useSucursal from "../../hooks/useSucursal.js";
 
 function hoyLocal() {
   const d = new Date();
@@ -30,6 +31,7 @@ const formularioVacio = {
   cargo: "barista",
   salarioMensual: "",
   fechaIngreso: "",
+  branchId: null,
 };
 
 export default function EmpleadoForm({
@@ -40,6 +42,12 @@ export default function EmpleadoForm({
   guardando,
   errorServidor,
 }) {
+  const {
+    sucursalId,
+    sucursales,
+    cargando,
+    cargarSucursales,
+  } = useSucursal();
   const [formulario, setFormulario] = useState(formularioVacio);
   const [error, setError] = useState("");
 
@@ -53,12 +61,22 @@ export default function EmpleadoForm({
         cargo: empleado.cargo ?? "barista",
         salarioMensual: empleado.salarioMensual ?? "",
         fechaIngreso: empleado.fechaIngreso?.slice(0, 10) ?? "",
+        branchId: empleado.branchId ?? sucursalId,
       });
     } else {
-      setFormulario(formularioVacio);
+      setFormulario({
+        ...formularioVacio,
+        branchId: sucursalId,
+      });
     }
     setError("");
   }, [empleado, abierto]);
+
+  useEffect(() => {
+    if (abierto) {
+      cargarSucursales();
+    }
+  }, [abierto, cargarSucursales]);
 
   // Actualiza un campo del formulario sin modificar los demás.
   function cambiar(campo, valor) {
@@ -101,6 +119,12 @@ export default function EmpleadoForm({
       return;
     }
 
+    if (!Number.isSafeInteger(Number(formulario.branchId)) ||
+        Number(formulario.branchId) <= 0) {
+      setError("Selecciona una sucursal válida.");
+      return;
+    }
+
     const hoy = hoyLocal();
     if (formulario.fechaIngreso > hoy) {
       setError("La fecha de ingreso no puede ser futura.");
@@ -115,6 +139,7 @@ export default function EmpleadoForm({
       salarioMensual: Number(formulario.salarioMensual),
       fechaIngreso: formulario.fechaIngreso,
       activo: empleado?.activo ?? true,
+      branchId: Number(formulario.branchId),
     });
   }
 
@@ -190,6 +215,27 @@ export default function EmpleadoForm({
               onChange={(e) => cambiar("fechaIngreso", e.target.value)}
               required
             />
+          </FormGroup>
+
+          <FormGroup>
+            <Label for="sucursalEmpleado">Sucursal</Label>
+            <Input
+              id="sucursalEmpleado"
+              type="select"
+              value={formulario.branchId ?? ""}
+              onChange={(e) => cambiar("branchId", Number(e.target.value))}
+              disabled={guardando || cargando}
+              required
+            >
+              <option value="">Selecciona una sucursal</option>
+              {sucursales
+                .filter((sucursal) => sucursal.activa)
+                .map((sucursal) => (
+                  <option key={sucursal.id} value={sucursal.id}>
+                    {sucursal.nombre}
+                  </option>
+                ))}
+            </Input>
           </FormGroup>
         </ModalBody>
 

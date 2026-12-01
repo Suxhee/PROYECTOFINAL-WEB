@@ -1,6 +1,6 @@
 const {query,one,id,ok,fail,text,amount}=require('../services/sql');
 
-const employees=`SELECT e.id_empleado AS id,e.nombre,e.dui,e.correo,e.telefono,e.salario_mensual AS salarioMensual,CONVERT(varchar(10),e.fecha_ingreso ,23) as fechaIngreso,e.activo,LOWER(c.nombre_cargo) AS cargo FROM rrhh.empleado e JOIN rrhh.cargo_empleado c ON c.id_cargo=e.id_cargo WHERE EXISTS(SELECT 1 FROM rrhh.asignacion_sucursal a WHERE a.id_empleado=e.id_empleado AND a.id_sucursal=$branch AND a.activa=1 AND a.fecha_asignacion<=CAST(SYSDATETIME() AS DATE) AND (a.fecha_fin IS NULL OR a.fecha_fin>=CAST(SYSDATETIME() AS DATE)))`;
+const employees=`SELECT e.id_empleado AS id,e.nombre,e.dui,e.correo,e.telefono,e.salario_mensual AS salarioMensual,CONVERT(varchar(10),e.fecha_ingreso ,23) as fechaIngreso,e.activo,LOWER(c.nombre_cargo) AS cargo,asignada.id_sucursal AS branchId,asignada.nombre AS branchName FROM rrhh.empleado e JOIN rrhh.cargo_empleado c ON c.id_cargo=e.id_cargo OUTER APPLY (SELECT TOP 1 a.id_sucursal,s.nombre FROM rrhh.asignacion_sucursal a JOIN catalogo.sucursal s ON s.id_sucursal=a.id_sucursal WHERE a.id_empleado=e.id_empleado AND a.id_sucursal=$branch AND a.activa=1 AND a.fecha_asignacion<=CAST(SYSDATETIME() AS DATE) AND (a.fecha_fin IS NULL OR a.fecha_fin>=CAST(SYSDATETIME() AS DATE)) ORDER BY a.fecha_asignacion DESC,a.id_asignacion DESC) asignada WHERE asignada.id_sucursal IS NOT NULL`;
 
 const params=req=>({branch:req.user.branchId});
 
@@ -157,6 +157,7 @@ async function guardar(req,res,employee=null,baja=false){
   const bind={
     uid:req.user.id,
     branch:req.user.branchId,
+    destination: req.user.branchId,
     employee,
     nombre:null,
     dui:null,
@@ -166,6 +167,12 @@ async function guardar(req,res,employee=null,baja=false){
     ingreso:null,
     activo:0
   };
+
+  if (body.branchId !== undefined) {
+    bind.destination = id(body.branchId, 'Sucursal');
+  } else if (employee === null) {
+    bind.destination = req.user.branchId;
+  }
 
   if(!baja && !(employee!==null&&Object.keys(body).length===1&&body.activo===false)){
 
@@ -195,19 +202,38 @@ async function guardar(req,res,employee=null,baja=false){
     bind.activo=data.activo===false?0:1;
   }
 
-  const row=await one(
-    'EXEC rrhh.sp_api_guardar_empleado @uid=$uid,@branch=$branch,@employee=$employee,@nombre=$nombre,@dui=$dui,@correo=$correo,@cargo=$cargo,@salario=$salario,@ingreso=$ingreso,@activo=$activo',
-    bind
+  if (bind.nombre !== null) {
+    const duiDuplicado=await one(
+      'SELECT TOP 1 id_empleado FROM rrhh.empleado WHERE dui=$dui AND id_empleado<>$employee',
+      {dui:bind.dui,employee:employee??0}
+    );
+    if(duiDuplicado) fail(409,'Ya existe un empleado con ese DUI.');
+
+    const correoDuplicado=await one(
+      'SELECT TOP 1 id_empleado FROM rrhh.empleado WHERE LOWER(correo)=LOWER($correo) AND id_empleado<>$employee',
+      {correo:bind.correo,employee:employee??0}
+    );
+    if(correoDuplicado) fail(409,'Ya existe un empleado con ese correo.');
+  }
+
+  // Mantiene la firma antigua para registros nuevos y ediciones sin traslado.
+  // La sucursal destino solo requiere la firma ampliada al recolocar.
+  const requiereFirmaRecolocacion =
+    employee !== null &&
+    bind.destination !== req.user.branchId;
+
+  const sqlEmpleado = requiereFirmaRecolocacion
+    ? 'EXEC rrhh.sp_api_guardar_empleado @uid=$uid,@branch=$branch,@destination_branch=$destination,@employee=$employee,@nombre=$nombre,@dui=$dui,@correo=$correo,@cargo=$cargo,@salario=$salario,@ingreso=$ingreso,@activo=$activo'
+    : 'EXEC rrhh.sp_api_guardar_empleado @uid=$uid,@branch=$branch,@employee=$employee,@nombre=$nombre,@dui=$dui,@correo=$correo,@cargo=$cargo,@salario=$salario,@ingreso=$ingreso,@activo=$activo';
+
+  const row=await one(sqlEmpleado,bind);
+
+  const resultado=await one(
+    employees+' AND e.id_empleado=$id',
+    {branch:bind.destination,id:row.id_empleado}
   );
 
-  return ok(
-    res,
-    await one(
-      employees+' AND e.id_empleado=$id',
-      {...params(req),id:row.id_empleado}
-    ),
-    employee===null?201:200
-  );
+  return ok(res,resultado,employee===null?201:200);
 }
 
 const crearEmpleado=(req,res)=>guardar(req,res);

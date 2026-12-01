@@ -15,6 +15,7 @@ import {
   obtenerEmpleados,
 } from "../../api/rrhh";
 import EmpleadoForm from "./EmpleadoForm";
+import useSucursal from "../../hooks/useSucursal";
 
 // Normaliza el formato de respuesta de empleados.
 function extraerEmpleados(respuesta) {
@@ -25,6 +26,7 @@ function extraerEmpleados(respuesta) {
 }
 
 export default function Empleados() {
+  const { sucursalId } = useSucursal();
   const [empleados, setEmpleados] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
@@ -54,7 +56,7 @@ export default function Empleados() {
     } finally {
       setCargando(false);
     }
-  }, []);
+  }, [sucursalId]);
 
   useEffect(() => {
     cargarEmpleados();

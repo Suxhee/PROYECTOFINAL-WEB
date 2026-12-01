@@ -240,7 +240,7 @@ BEGIN
 
     EXEC seguridad.sp_asegurar_permiso
       @id_usuario = @id_usuario,
-      @roles_permitidos = 'ADMIN';
+      @roles_permitidos = 'ADMIN,RRHH';
 
     IF NOT EXISTS (
       SELECT 1
@@ -2313,16 +2313,20 @@ GO
 -- 6A. PROCEDIMIENTOS DE RRHH
 
 CREATE OR ALTER PROCEDURE rrhh.sp_api_guardar_empleado
- @uid INT,@branch INT,@employee INT=NULL,@nombre VARCHAR(150)=NULL,@dui VARCHAR(20)=NULL,@correo VARCHAR(100)=NULL,
+ @uid INT,@branch INT,@destination_branch INT=NULL,@employee INT=NULL,@nombre VARCHAR(150)=NULL,@dui VARCHAR(20)=NULL,@correo VARCHAR(100)=NULL,
  @cargo VARCHAR(20)=NULL,@salario DECIMAL(12,2)=NULL,@ingreso DATE=NULL,@activo BIT=1
 AS
 BEGIN
  SET NOCOUNT ON; SET XACT_ABORT ON;
- DECLARE @self INT,@cargoId INT;
+ DECLARE @self INT,@cargoId INT,@usuarioId INT,@activeAssignments INT,@sourceAssignmentId INT,@sourceAssignmentDate DATE;
  BEGIN TRY
- EXEC seguridad.sp_asegurar_permiso @id_usuario=@uid,@roles_permitidos='ADMIN,RRHH',@id_sucursal=@branch,@id_empleado=@self OUTPUT;
+ EXEC seguridad.sp_asegurar_permiso @id_usuario=@uid,@roles_permitidos='ADMIN,RRHH',@id_empleado=@self OUTPUT;
   IF @branch IS NULL OR NOT EXISTS(SELECT 1 FROM catalogo.sucursal WHERE id_sucursal=@branch AND activa=1)
     THROW 58105,'La sucursal no existe o esta inactiva.',1;
+  IF @destination_branch IS NULL
+    SET @destination_branch=@branch;
+  IF NOT EXISTS(SELECT 1 FROM catalogo.sucursal WHERE id_sucursal=@destination_branch AND activa=1)
+    THROW 58105,'La sucursal destino no existe o esta inactiva.',1;
   BEGIN TRAN;
   IF @employee IS NOT NULL AND NOT EXISTS(SELECT 1 FROM rrhh.asignacion_sucursal WITH(UPDLOCK,HOLDLOCK) WHERE id_empleado=@employee AND id_sucursal=@branch AND activa=1 AND fecha_asignacion<=CAST(SYSDATETIME() AS DATE) AND (fecha_fin IS NULL OR fecha_fin>=CAST(SYSDATETIME() AS DATE)))
     THROW 58100,'Empleado fuera de la sucursal.',1;
@@ -2336,6 +2340,10 @@ BEGIN
   BEGIN
     IF @nombre IS NULL OR @dui IS NULL OR @correo IS NULL OR @cargo IS NULL OR @salario IS NULL OR @salario<=0 OR @ingreso IS NULL OR @ingreso>CAST(SYSDATETIME() AS DATE)
       THROW 58103,'Datos del empleado incompletos.',1;
+    IF EXISTS(SELECT 1 FROM rrhh.empleado WHERE dui=@dui AND (@employee IS NULL OR id_empleado<>@employee))
+      THROW 58107,'Ya existe un empleado con ese DUI.',1;
+    IF EXISTS(SELECT 1 FROM rrhh.empleado WHERE LOWER(correo)=LOWER(@correo) AND (@employee IS NULL OR id_empleado<>@employee))
+      THROW 58108,'Ya existe un empleado con ese correo.',1;
     SELECT @cargoId=id_cargo FROM rrhh.cargo_empleado WITH(UPDLOCK,HOLDLOCK) WHERE LOWER(nombre_cargo)=LOWER(@cargo);
     IF @cargoId IS NULL
     BEGIN
@@ -2347,10 +2355,52 @@ BEGIN
     BEGIN
       INSERT rrhh.empleado(nombre,dui,correo,id_cargo,salario_mensual,fecha_ingreso,activo) VALUES(@nombre,@dui,@correo,@cargoId,@salario,@ingreso,1);
       SET @employee=CONVERT(INT,SCOPE_IDENTITY());
-      INSERT rrhh.asignacion_sucursal(fecha_asignacion,id_sucursal,id_empleado,activa) VALUES(@ingreso,@branch,@employee,1);
+      INSERT rrhh.asignacion_sucursal(fecha_asignacion,id_sucursal,id_empleado,activa) VALUES(@ingreso,@destination_branch,@employee,1);
     END
     ELSE
+    BEGIN
+      IF @destination_branch<>@branch
+      BEGIN
+        SELECT @activeAssignments=COUNT(*)
+        FROM rrhh.asignacion_sucursal WITH(UPDLOCK,HOLDLOCK)
+        WHERE id_empleado=@employee AND activa=1;
+
+        IF @activeAssignments<>1
+          THROW 58109,'El empleado no tiene una asignacion activa unica.',1;
+
+        SELECT @sourceAssignmentId=id_asignacion,@sourceAssignmentDate=fecha_asignacion
+        FROM rrhh.asignacion_sucursal WITH(UPDLOCK,HOLDLOCK)
+        WHERE id_empleado=@employee AND id_sucursal=@branch AND activa=1;
+
+        IF @sourceAssignmentId IS NULL
+          THROW 58100,'Empleado fuera de la sucursal.',1;
+
+        IF EXISTS(SELECT 1 FROM caja.turno_caja WITH(UPDLOCK,HOLDLOCK) WHERE id_empleado=@employee AND fecha_cierre IS NULL)
+          THROW 58106,'El empleado tiene un turno abierto y no puede ser recolocado.',1;
+
+        UPDATE rrhh.asignacion_sucursal
+        SET activa=0,
+            fecha_fin=CASE
+              WHEN CAST(SYSDATETIME() AS DATE)>@sourceAssignmentDate
+                THEN DATEADD(DAY,-1,CAST(SYSDATETIME() AS DATE))
+              ELSE @sourceAssignmentDate
+            END
+        WHERE id_asignacion=@sourceAssignmentId;
+
+        INSERT rrhh.asignacion_sucursal(fecha_asignacion,fecha_fin,id_sucursal,id_empleado,activa)
+        VALUES(CAST(SYSDATETIME() AS DATE),NULL,@destination_branch,@employee,1);
+
+        UPDATE seguridad.usuario
+        SET id_sucursal=@destination_branch
+        WHERE id_empleado=@employee AND activo=1;
+
+        SELECT @usuarioId=id_usuario FROM seguridad.usuario WHERE id_empleado=@employee AND activo=1;
+        IF @usuarioId IS NOT NULL
+          DELETE FROM seguridad.sesion WHERE id_usuario=@usuarioId;
+      END;
+
       UPDATE rrhh.empleado SET nombre=@nombre,dui=@dui,correo=@correo,id_cargo=@cargoId,salario_mensual=@salario,fecha_ingreso=@ingreso,activo=@activo WHERE id_empleado=@employee;
+    END;
   END;
   COMMIT;
   SELECT @employee AS id_empleado;
