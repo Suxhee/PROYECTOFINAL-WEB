@@ -28,6 +28,7 @@ const state = {
   payrollDeductions: [],
 };
 const counters = {};
+let purchaseDetailBulkCreateOptions;
 
 function matches(record, where = {}) {
   return Reflect.ownKeys(where).every(key => {
@@ -108,7 +109,10 @@ function model(records, primaryKey, tableName) {
       records.push(created);
       return created;
     },
-    async bulkCreate(values) {
+    async bulkCreate(values, options) {
+      if (tableName === 'purchaseDetail') {
+        purchaseDetailBulkCreateOptions = options;
+      }
       const created = [];
       for (const value of values) {
         created.push(await this.create(value));
@@ -164,6 +168,7 @@ const payrollService = require('../src/services/payrollOperations.service');
 function reset() {
   Object.values(state).forEach(rows => rows.splice(0, rows.length));
   Object.keys(counters).forEach(key => delete counters[key]);
+  purchaseDetailBulkCreateOptions = null;
 }
 
 test('ORM purchase receives base-unit stock and atomically creates the invoice and payment', async () => {
@@ -201,6 +206,7 @@ test('ORM purchase receives base-unit stock and atomically creates the invoice a
   assert.equal(state.stockMovements[0].cantidad, 10);
   assert.equal(state.invoices.length, 1);
   assert.equal(state.supplierPayments[0].monto, 22.6);
+  assert.equal(purchaseDetailBulkCreateOptions.returning, false);
 });
 
 test('ORM payroll applies the configured quincenal deductions and stores an auditable rule version', async () => {

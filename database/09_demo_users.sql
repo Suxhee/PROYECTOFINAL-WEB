@@ -2,7 +2,7 @@
 -- Los seis usuarios usan la contraseña demo 123. No ejecutar en producción.
 USE origenes_sv;
 GO
-
+select * from seguridad.usuario;
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 

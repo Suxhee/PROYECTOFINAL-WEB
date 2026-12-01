@@ -408,7 +408,7 @@ async function createPurchase(body = {}, user) {
         cantidad_paquete: item.quantityPackages,
         unidades_paquete: item.unitsPerPackage,
         costo_paquete: item.packageCost,
-      })), { transaction });
+      })), { transaction, returning: false });
 
       const stocks = await SucursalInsumo.findAll({
         where: {
