@@ -112,8 +112,20 @@ export function calcularCantidadRecomendada(insumo, detalle) {
     cantidadFaltante,
     paquetesRecomendados,
     cantidadRecomendada: paquetesRecomendados * unidadesPaquete,
+    paquetesIngresados: Number(detalle.cantidadPaquete),
+    unidadesPaquete,
+    cantidadAdquirida: proyeccion.cantidadAdquirida,
+    stockActual: proyeccion.stockActual,
+    stockMinimo: proyeccion.stockMinimo,
+    stockProyectado: proyeccion.stockProyectado,
     unidad: proyeccion.unidad,
   };
+}
+
+function formatearCantidad(cantidad) {
+  return Number(cantidad).toLocaleString("es-SV", {
+    maximumFractionDigits: 3,
+  });
 }
 
 export function generarSugerenciasCompra(insumos, detalles) {
@@ -130,12 +142,42 @@ export function generarSugerenciasCompra(insumos, detalles) {
       return;
     }
 
+    const compraSuficiente =
+      recomendacion.stockProyectado >= recomendacion.stockMinimo;
+    const diferenciaSobreMinimo = Math.max(
+      0,
+      recomendacion.stockProyectado - recomendacion.stockMinimo,
+    );
+    const faltanteDespuesDeCompra = Math.max(
+      0,
+      recomendacion.stockMinimo - recomendacion.stockProyectado,
+    );
+    const paquete = recomendacion.paquetesIngresados === 1 ? "paquete" : "paquetes";
+    const mensajePedido =
+      `Pedido ingresado: ${formatearCantidad(recomendacion.paquetesIngresados)} ${paquete} × `
+      + `${formatearCantidad(recomendacion.unidadesPaquete)} ${recomendacion.unidad} por paquete `
+      + `= ${formatearCantidad(recomendacion.cantidadAdquirida)} ${recomendacion.unidad}.`;
+    const mensajeResultado = compraSuficiente
+      ? diferenciaSobreMinimo > 0
+        ? `Con esta compra, el stock proyectado sería ${formatearCantidad(recomendacion.stockProyectado)} ${recomendacion.unidad}, `
+          + `${formatearCantidad(diferenciaSobreMinimo)} ${recomendacion.unidad} sobre el mínimo.`
+        : `Con esta compra, el stock proyectado alcanzaría justo el mínimo (${formatearCantidad(recomendacion.stockMinimo)} ${recomendacion.unidad}).`
+      : `Con esta compra, el stock proyectado sería ${formatearCantidad(recomendacion.stockProyectado)} ${recomendacion.unidad}; `
+        + `todavía faltarían ${formatearCantidad(faltanteDespuesDeCompra)} ${recomendacion.unidad}. `
+        + `Aumenta la cantidad a por lo menos ${formatearCantidad(recomendacion.paquetesRecomendados)} ${recomendacion.paquetesRecomendados === 1 ? "paquete" : "paquetes"} `
+        + `(${formatearCantidad(recomendacion.cantidadRecomendada)} ${recomendacion.unidad} en total) para llegar al mínimo.`;
+
     sugerencias.push({
       id: `sugerencia-${detalle.id}`,
       tipo: "CANTIDAD_RECOMENDADA",
       color: "info",
-      titulo: `Cantidad recomendada: ${insumo.nombre}`,
-      mensaje: `Faltan ${recomendacion.cantidadFaltante} ${recomendacion.unidad} para alcanzar el stock mínimo. Se recomienda adquirir al menos ${recomendacion.paquetesRecomendados} paquete(s), equivalentes a ${recomendacion.cantidadRecomendada} ${recomendacion.unidad}.`,
+      titulo: compraSuficiente
+        ? `La compra cubre el faltante: ${insumo.nombre}`
+        : `La compra todavía no alcanza el mínimo: ${insumo.nombre}`,
+      mensaje: `Stock actual: ${formatearCantidad(recomendacion.stockActual)} ${recomendacion.unidad}. `
+        + `Stock mínimo: ${formatearCantidad(recomendacion.stockMinimo)} ${recomendacion.unidad}; `
+        + `faltan ${formatearCantidad(recomendacion.cantidadFaltante)} ${recomendacion.unidad}. `
+        + `${mensajePedido} ${mensajeResultado}`,
     });
   });
 
