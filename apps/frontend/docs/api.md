@@ -31,6 +31,32 @@ En modo real, los errores HTTP no provocan una sustitución automática por dato
 
 Este documento constituye una guía de integración. La disponibilidad efectiva de los endpoints depende del estado del backend.
 
+## Paginación de listados
+
+Los listados de ventas, movimientos de inventario y los endpoints `GET`
+`/cash-register`, `/cash-register/active`, `/cash-register/history`,
+`/cash-register/movements` y `/cash-register/:id/activity` aceptan los
+parámetros `page` (desde 1) y `limit` (máximo 100). Si se omiten, el servidor
+usa la página 1 con 50 registros.
+
+La respuesta mantiene `data` como arreglo y agrega `pagination`:
+
+```json
+{
+  "success": true,
+  "data": [],
+  "pagination": {
+    "page": 1,
+    "limit": 50,
+    "total": 0,
+    "pages": 0
+  }
+}
+```
+
+Los servicios de Caja recuperan las páginas sucesivas para conservar los
+filtros, exportaciones y navegación local existentes.
+
 ## Autenticación
 
 El servicio `src/api/auth.js` permite iniciar sesión, consultar el perfil autenticado y cerrar la sesión local.
