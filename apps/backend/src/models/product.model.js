@@ -11,6 +11,8 @@ module.exports = (sequelize, DataTypes) => {
     },
     precio: { type: DataTypes.DECIMAL(10, 2), allowNull: false, validate: { min: 0 } }, //iva
     disponible: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+    categoria: { type: DataTypes.STRING(50), allowNull: true },
+    id_insumo_reventa: { type: DataTypes.INTEGER, allowNull: true },
   }, {
     tableName: 'producto',
     schema: 'catalogo',
@@ -20,6 +22,11 @@ module.exports = (sequelize, DataTypes) => {
       reventa: { where: { tipo_producto: 'REVENTA' } },
     },
   });
+
+  Producto.associate = (m) => {
+    Producto.belongsTo(m.Insumo, { foreignKey: 'id_insumo_reventa', as: 'insumoReventa' });
+    m.Insumo.hasMany(Producto, { foreignKey: 'id_insumo_reventa', as: 'productosReventa' });
+  };
 
   return { Producto };
 };

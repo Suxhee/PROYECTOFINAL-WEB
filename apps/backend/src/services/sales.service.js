@@ -1,293 +1,627 @@
-// Registro de ventas
-//Logica del negocio en si
-const { CURRENCY } = require('../utils/constants');
-const { calculateTotals } = require('../utils/taxCalculations');
-const { createServiceError } = require('./serviceError');
+const { createHash } = require('node:crypto');
+const { Op, QueryTypes, Transaction } = require('sequelize');
+const {
+  sequelize,
+  Pedido,
+  DetallePedido,
+  FacturaPedido,
+  PagoCaja,
+  TurnoCaja,
+  Caja,
+  Producto,
+  Receta,
+  DetalleReceta,
+  Insumo,
+  SucursalInsumo,
+  Movimiento,
+} = require('../models/index.model');
+const { id, text } = require('../utils/validation');
+const { parsePagination } = require('../utils/pagination');
+const { httpError } = require('../middlewares/errorHandler');
 
-const MAX_LINE_QUANTITY = 1000;
-const MIN_PUBLIC_MENU_SIZE = 12;
-const SALE_TYPES = new Set(['manufactured', 'packaged']);
+const IVA_RATE = 0.13;
+const MAX_ORDER_TOTAL_CENTS = 9999999999;
 
-function fail(message, statusCode = 400, code = 'SALES_REQUEST_FAILED') {
-  throw createServiceError(message, statusCode, code);
+function fail(status, message) {
+  throw httpError(status, message);
 }
 
-function positiveInteger(value, label) {
-  const number = Number(value);
-  if (!Number.isSafeInteger(number) || number <= 0) {
-    fail(`${label} debe ser un entero positivo.`);
+function cents(value, label) {
+  if (
+    value == null
+    || value === ''
+    || !Number.isFinite(Number(value))
+    || Number(value) < 0
+  ) {
+    fail(400, `${label} inválido.`);
   }
-  return number;
+  return Math.round(Number(value) * 100);
 }
 
-function requiredText(value, label) {
-  if (typeof value !== 'string' || value.trim().length === 0 || value.trim().length > 255) {
-    fail(`${label} es obligatorio y debe tener máximo 255 caracteres.`);
-  }
-  return value.trim();
-}
-
-function toCents(value, label) {
-  if (value == null || value === '') {
-    fail(`${label} no está configurado correctamente.`, 500, 'INVALID_PRODUCT_PRICE');
-  }
-  const amount = Number(value);
-  if (!Number.isFinite(amount) || amount < 0) {
-    fail(`${label} debe ser un monto no negativo.`);
-  }
-  return Math.round((amount + Number.EPSILON) * 100);
-  // Number.EPSILON se utiliza para evitar errores de redondeo en números de punto flotante. Al sumar un valor muy pequeño (EPSILON) antes de redondear, se asegura que los cálculos sean consistentes, especialmente cuando se trabaja con cantidades monetarias.
-  //https://developer-mozilla-org.translate.goog/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number/EPSILON?_x_tr_sl=en&_x_tr_tl=es&_x_tr_hl=es&_x_tr_pto=tc
-  //se esta por ver ya que el valor epsilon puede ser muy pequeno para calculos donde antes se hagan deducciones o adiciones como IVA, AFP o ISSS
-}
-
-function fromCents(value) {
+function dollars(value) {
   return Number((value / 100).toFixed(2));
 }
-//de centavos a dolares, redondeado a 2 decimales
 
-function validateRepository(repository) {
-  const requiredMethods = [
-    'transaction',
-    'getProductForSale',
-    'getInventoryForUpdate',
-    'createSale',
-    'createSaleLine',
-    'updateInventoryQuantity',
-    'createInventoryMovement',
-  ];
-  const missingMethods = requiredMethods.filter((method) => typeof repository?.[method] !== 'function');
-  if (missingMethods.length > 0) {
-    throw createServiceError(
-      `Sales repository is missing methods: ${missingMethods.join(', ')}.`,
-      503,
-      'SALES_REPOSITORY_NOT_CONFIGURED',
-    );
+function normalizeCustomer(documentType, customer) {
+  if (documentType !== 'CCF' && documentType !== 'FCF') {
+    fail(400, 'Tipo de comprobante inválido.');
   }
+  if (customer == null) {
+    if (documentType === 'CCF') fail(400, 'El crédito fiscal requiere datos del cliente.');
+    return null;
+  }
+  if (typeof customer !== 'object' || Array.isArray(customer)) {
+    fail(400, 'Los datos del cliente no son válidos.');
+  }
+
+  const clean = {
+    razonSocial: text(customer.razonSocial, 'Razón social', 120),
+  };
+  if (documentType === 'CCF') {
+    clean.nit = text(customer.nit, 'NIT', 20);
+    clean.nrc = text(customer.nrc, 'NRC', 20);
+    clean.giro = text(customer.giro, 'Giro', 100);
+    clean.direccion = text(customer.direccion, 'Dirección', 200);
+  }
+  const serialized = JSON.stringify(clean);
+  if (serialized.length > 1000) fail(400, 'Los datos del cliente exceden el límite permitido.');
+  return { clean, serialized };
 }
 
-function validateMenuRepository(repository) {
-  if (typeof repository?.getPublicMenuProducts !== 'function') {
-    throw createServiceError(
-      'Sales repository is missing getPublicMenuProducts.',
-      503,
-      'SALES_REPOSITORY_NOT_CONFIGURED',
-    );
+function normalizeSaleRequest(body, user) {
+  const paymentMethods = {
+    efectivo: 'EFECTIVO',
+    tarjeta: 'TARJETA',
+    digital: 'DIGITAL',
+  };
+  const paymentMethod = paymentMethods[body.metodoPago ?? body.paymentMethod];
+  if (!paymentMethod) fail(400, 'Método de pago inválido.');
+
+  const rawDocumentType = body.tipoComprobante ?? body.documentType;
+  const documentType = rawDocumentType === 'CF' ? 'FCF' : rawDocumentType;
+  const customer = normalizeCustomer(documentType, body.cliente ?? body.customer);
+  const turnId = id(body.turnoId ?? body.turnId, 'Turno');
+  const rawItems = body.items ?? body.productos;
+  if (!Array.isArray(rawItems) || rawItems.length === 0) {
+    fail(400, 'La venta debe incluir al menos un producto.');
   }
+  const items = rawItems.map(item => ({
+    productId: id(item?.productId ?? item?.productoId, 'Producto'),
+    quantity: id(item?.quantity ?? item?.cantidad, 'Cantidad'),
+  }));
+  const idempotencyKey = text(body.idempotencyKey, 'Clave de venta', 64);
+  const reference = paymentMethod === 'EFECTIVO'
+    ? null
+    : text(body.referencia ?? body.reference, 'Referencia', 100);
+  const receivedCents = paymentMethod === 'EFECTIVO'
+    ? cents(body.montoRecibido ?? body.amountReceived, 'Efectivo recibido')
+    : null;
+  if (paymentMethod === 'EFECTIVO' && receivedCents <= 0) {
+    fail(400, 'El efectivo recibido debe ser mayor que cero.');
+  }
+  const orderType = body.tipoPedido ?? 'LOCAL';
+  if (!['LOCAL', 'DOMICILIO', 'LLEVAR'].includes(orderType)) {
+    fail(400, 'Tipo de pedido inválido.');
+  }
+
+  const requestPayload = {
+    branchId: id(user.branchId, 'Sucursal'),
+    turnId,
+    orderType,
+    documentType,
+    customer: customer?.clean ?? null,
+    paymentMethod,
+    reference,
+    amountReceived: receivedCents == null ? null : dollars(receivedCents),
+    items,
+  };
+  return {
+    ...requestPayload,
+    userId: id(user.id, 'Usuario'),
+    employeeId: id(user.employeeId, 'Empleado'),
+    idempotencyKey,
+    customerJson: customer?.serialized ?? null,
+    receivedCents,
+    requestHash: createHash('sha256')
+      .update(Buffer.from(JSON.stringify(requestPayload), 'utf16le'))
+      .digest('hex')
+      .toUpperCase(),
+  };
 }
 
-
- //getPublicMenuProducts debe devolver productos activos con id, name,
- //price y saleType. El tipo debe ser manufactured o packaged.
- //En productos empaquetados, el repositorio también devuelve inventoryId,
- //que identifica su existencia por sucursal.
-
-async function getPublicMenu(filters = {}, repository) {
-  validateMenuRepository(repository);
-
-  const branchId = positiveInteger(filters.branchId, 'branchId');
-  const products = await repository.getPublicMenuProducts({ branchId });
-  if (!Array.isArray(products)) {
-    fail('El repositorio debe devolver una lista de productos.', 500 );
+function combineItems(items) {
+  const quantities = new Map();
+  for (const item of items) {
+    const quantity = (quantities.get(item.productId) ?? 0) + item.quantity;
+    if (quantity > 2147483647) fail(400, 'La cantidad total del producto excede el límite permitido.');
+    quantities.set(item.productId, quantity);
   }
+  return quantities;
+}
 
-  const activeProducts = products.filter((product) => product.active);
-  const menuProducts = activeProducts.map((product) => {
-    const price = Number(product.price);
-    if (
-      !Number.isSafeInteger(Number(product.id))
-      || Number(product.id) <= 0
-      || typeof product.name !== 'string'
-      || product.name.trim().length === 0
-      || product.price == null
-      || product.price === ''
-      || !Number.isFinite(price)
-      || price < 0
-    ) {
-      fail('El menú contiene un producto con datos inválidos.', 500);
-    }
-    if (!SALE_TYPES.has(product.saleType)) {
-      fail(`El producto ${product.id} tiene un tipo de venta no reconocido.`, 500);
-    }
-    return {
-      id: Number(product.id),
-      name: product.name,
-      price,
-      saleType: product.saleType,
-      currency: CURRENCY,
-    };
+async function lockOpenTurn(turnId, branchId, transaction) {
+  const turn = await TurnoCaja.findByPk(turnId, { transaction });
+  if (!turn) fail(409, 'El turno no está abierto en la sucursal de la venta.');
+  const box = await Caja.findOne({
+    attributes: ['id_caja', 'id_sucursal'],
+    where: { id_caja: turn.id_caja, id_sucursal: branchId },
+    transaction,
   });
-
-  const manufacturedCount = menuProducts.filter((product) => product.saleType === 'manufactured').length;
-  if (manufacturedCount < MIN_PUBLIC_MENU_SIZE) {
-    fail(
-      `El menú de la sucursal debe tener al menos ${MIN_PUBLIC_MENU_SIZE} productos elaborados activos; hay ${manufacturedCount}.`,
-      503
-    );
+  if (!box || turn.fecha_cierre != null) {
+    fail(409, 'El turno no está abierto en la sucursal de la venta.');
   }
 
-  return menuProducts;
+  const [locked] = await TurnoCaja.update({
+    monto_inicial: turn.monto_inicial,
+  }, {
+    where: { id_turno: turnId, id_caja: box.id_caja, fecha_cierre: null },
+    transaction,
+  });
+  if (locked !== 1) fail(409, 'El turno ya no está abierto.');
+  return turn;
 }
 
-async function registerSale(saleData = {}, repository) {
-  validateRepository(repository);
-
-  const branchId = positiveInteger(saleData.branchId, 'branchId');
-  const userId = positiveInteger(saleData.userId, 'userId');
-  const documentType = requiredText(saleData.documentType, 'documentType');
-  const paymentMethod = requiredText(saleData.paymentMethod, 'paymentMethod');
-  if (!Array.isArray(saleData.items) || saleData.items.length === 0) {
-    fail('La venta debe incluir al menos un producto.');
-  }
-
-  const quantitiesByProduct = new Map();
-  for (const item of saleData.items) {
-    const productId = positiveInteger(item?.productId, 'productId');
-    const quantity = positiveInteger(item?.quantity, 'quantity');
-    const accumulated = (quantitiesByProduct.get(productId) || 0) + quantity;
-    if (accumulated > MAX_LINE_QUANTITY) {
-      fail(`La cantidad del producto ${productId} excede el máximo permitido.`);
-    }
-    quantitiesByProduct.set(productId, accumulated);
-  }
-
-  return repository.transaction(async (transaction) => {
-    const lines = [];
-    const requirements = new Map();
-    let subtotalCents = 0;
-
-    for (const [productId, quantity] of quantitiesByProduct) {
-      const product = await repository.getProductForSale(productId, { transaction });
-      if (!product || !product.active) {
-        fail(`El producto ${productId} no existe o está inactivo.`, 404, 'PRODUCT_NOT_FOUND');
-      }
-
-      const unitPriceCents = toCents(product.price, `Precio del producto ${productId}`);
-      const lineSubtotalCents = unitPriceCents * quantity;
-      subtotalCents += lineSubtotalCents;
-      lines.push({
-        productId: product.id,
-        productName: product.name,
-        quantity,
-        unitPrice: fromCents(unitPriceCents),
-        subtotal: fromCents(lineSubtotalCents),
-      });
-
-      if (!SALE_TYPES.has(product.saleType)) {
-        fail(`El producto "${product.name}" no tiene un tipo de venta configurado.`, 409, 'INVALID_PRODUCT_SALE_TYPE');
-      }
-
-      if (product.saleType === 'packaged') {
-        // Packaged resale items deduct one finished unit per quantity sold.
-        const inventoryId = positiveInteger(product.inventoryId, `inventoryId del producto ${productId}`);
-        const previous = requirements.get(inventoryId) || { quantity: 0, saleType: 'packaged' };
-        previous.quantity += quantity;
-        requirements.set(inventoryId, previous);
-        continue;
-      }
-
-      if (!Array.isArray(product.recipe) || product.recipe.length === 0) {
-        fail(`El producto elaborado "${product.name}" no tiene receta configurada.`, 409, 'RECIPE_NOT_CONFIGURED');
-      }
-
-      for (const ingredient of product.recipe) {
-        const inventoryId = positiveInteger(ingredient.inventoryId, `inventoryId de receta ${product.name}`);
-        const requiredQuantity = Number(ingredient.quantity) * quantity;
-        if (!Number.isFinite(requiredQuantity) || requiredQuantity <= 0) {
-          fail(`La receta del producto "${product.name}" contiene una cantidad inválida.`, 409, 'INVALID_RECIPE');
-        }
-        const previous = requirements.get(inventoryId) || { quantity: 0, saleType: 'manufactured' };
-        if (previous.saleType !== 'manufactured') {
-          fail(`El inventario ${inventoryId} está asignado a tipos de producto incompatibles.`, 409, 'INVALID_INVENTORY_MAPPING');
-        }
-        requirements.set(
-          inventoryId,
-          {
-            quantity: Number((previous.quantity + requiredQuantity).toFixed(3)),
-            saleType: 'manufactured',
-          },
-        );
-      }
-    }
-
-    const inventoryChanges = [];
-    // Lock rows in a deterministic order to reduce deadlocks between concurrent sales.
-    for (const [inventoryId, requirement] of [...requirements].sort(([left], [right]) => left - right)) {
-      const { quantity: requiredQuantity, saleType } = requirement;
-      const inventory = await repository.getInventoryForUpdate(branchId, inventoryId, { transaction });
-      if (!inventory) {
-        fail(`No existe el insumo ${inventoryId} para la sucursal ${branchId}.`, 404, 'INVENTORY_NOT_FOUND');
-      }
-
-      const available = Number(inventory.quantity);
-      if (!Number.isFinite(available) || available < requiredQuantity) {
-        fail(
-          `Existencia insuficiente de "${inventory.ingredientName}". Disponible: ${inventory.quantity} ${inventory.unit}; requerido: ${requiredQuantity} ${inventory.unit}.`,
-          409,
-          'INSUFFICIENT_INVENTORY',
-        );
-      }
-      inventoryChanges.push({
-        inventory,
-        quantity: requiredQuantity,
-        saleType,
-        resultingQuantity: Number((available - requiredQuantity).toFixed(3)),
-      });
-    }
-
-    const totals = calculateTotals(fromCents(subtotalCents));
-    const sale = await repository.createSale({
-      branchId,
-      userId,
-      documentType,
-      paymentMethod,
-      customer: saleData.customer ?? null,
-      ...totals,
-      currency: CURRENCY,
-      status: 'completed',
-    }, { transaction });
-
-    for (const line of lines) {
-      await repository.createSaleLine(sale.id, line, { transaction });
-    }
-
-    for (const change of inventoryChanges) {
-      const before = Number(change.inventory.quantity);
-      await repository.updateInventoryQuantity(
-        branchId,
-        change.inventory.id,
-        change.resultingQuantity,
-        { transaction },
-      );
-      await repository.createInventoryMovement({
-        branchId,
-        inventoryId: change.inventory.id,
-        ingredientId: change.inventory.ingredientId,
-        type: change.saleType === 'packaged' ? 'PACKAGED_SALE' : 'SALE',
-        quantity: change.quantity,
-        unit: change.inventory.unit,
-        before,
-        after: change.resultingQuantity,
-        userId,
-        reason: change.saleType === 'packaged'
-          ? `Venta de producto empaquetado ${sale.id}`
-          : `Consumo de venta ${sale.id}`,
-        referenceId: sale.id,
-      }, { transaction });
-    }
-
-    return {
-      ...sale,
-      lines,
-      inventoryChanges: inventoryChanges.map(({ inventory, quantity, saleType }) => ({
-        inventoryId: inventory.id,
-        stockItemName: inventory.ingredientName ?? inventory.name,
-        quantity,
-        unit: inventory.unit,
-        saleType,
-      })),
-    };
+async function invoiceForIdempotency(key, transaction) {
+  return FacturaPedido.findOne({
+    where: { clave_idempotencia: key },
+    transaction,
   });
 }
 
-module.exports = { getPublicMenu, registerSale };
+async function getSaleResult(invoice, transaction) {
+  const order = await Pedido.findByPk(invoice.id_pedido, { transaction });
+  if (!order) fail(500, 'La factura registrada no tiene un pedido asociado.');
+  const [details, payment] = await Promise.all([
+    DetallePedido.findAll({
+      where: { id_pedido: order.id_pedido },
+      order: [['id_detalle', 'ASC']],
+      transaction,
+    }),
+    PagoCaja.findOne({
+      where: { id_factura_pedido: invoice.id_factura_pedido },
+      order: [['id_pago', 'DESC']],
+      transaction,
+    }),
+  ]);
+  if (!payment) fail(500, 'La factura registrada no tiene un pago asociado.');
+  const productIds = [...new Set(details.map(detail => Number(detail.id_producto)))];
+  const products = productIds.length === 0
+    ? []
+    : await Producto.findAll({
+      attributes: ['id_producto', 'nombre'],
+      where: { id_producto: { [Op.in]: productIds } },
+      transaction,
+    });
+  const names = new Map(products.map(product => [Number(product.id_producto), product.nombre]));
+
+  return {
+    id: Number(invoice.id_factura_pedido),
+    orderId: Number(order.id_pedido),
+    correlativo: invoice.correlativo,
+    fecha: order.fecha,
+    productos: details.map(detail => ({
+      productoId: Number(detail.id_producto),
+      nombre: names.get(Number(detail.id_producto)) ?? null,
+      cantidad: Number(detail.cantidad),
+      precio: Number(detail.precio_unitario),
+    })),
+    subtotal: Number(invoice.sub_total),
+    iva: Number(invoice.iva),
+    total: Number(invoice.total),
+    pago: {
+      tipoComprobante: invoice.tipo_documento === 'CCF' ? 'CCF' : 'CF',
+      metodoPago: String(payment.metodo_pago).toLowerCase(),
+      cliente: invoice.cliente_json ?? null,
+      montoRecibido: Number(payment.monto_recibido ?? payment.monto_total),
+      cambio: Number(payment.cambio ?? 0),
+      referencia: payment.referencia ?? null,
+    },
+  };
+}
+
+async function loadProducts(productIds, transaction) {
+  const products = await Producto.findAll({
+    where: { id_producto: { [Op.in]: productIds }, disponible: true },
+    transaction,
+  });
+  const byId = new Map(products.map(product => [Number(product.id_producto), product]));
+  return byId;
+}
+
+async function loadRecipes(productIds, transaction) {
+  const recipes = await Receta.findAll({
+    where: { id_producto: { [Op.in]: productIds }, receta_disponible: true },
+    order: [['id_producto', 'ASC'], ['id_receta', 'ASC']],
+    transaction,
+  });
+  if (recipes.length === 0) return new Map();
+  const recipeIds = recipes.map(recipe => Number(recipe.id_receta));
+  const details = await DetalleReceta.findAll({
+    where: { id_receta: { [Op.in]: recipeIds } },
+    transaction,
+  });
+  const byRecipeId = new Map();
+  for (const detail of details) {
+    const key = Number(detail.id_receta);
+    const rows = byRecipeId.get(key) ?? [];
+    rows.push({
+      inventoryId: Number(detail.id_insumo),
+      quantity: Number(detail.cantidad_insumo),
+    });
+    byRecipeId.set(key, rows);
+  }
+  const result = new Map();
+  for (const recipe of recipes) {
+    const productId = Number(recipe.id_producto);
+    const rows = result.get(productId) ?? [];
+    rows.push(...(byRecipeId.get(Number(recipe.id_receta)) ?? []));
+    result.set(productId, rows);
+  }
+  return result;
+}
+
+async function getInventoryRows(branchId, inventoryIds, transaction) {
+  if (inventoryIds.length === 0) return new Map();
+  const stocks = await SucursalInsumo.findAll({
+    where: {
+      id_sucursal: branchId,
+      id_insumo: { [Op.in]: inventoryIds },
+    },
+    transaction,
+  });
+  const ingredients = await Insumo.findAll({
+    attributes: ['id_insumo', 'nombre', 'unidad_medida'],
+    where: { id_insumo: { [Op.in]: inventoryIds } },
+    transaction,
+  });
+  const ingredientsById = new Map(ingredients.map(ingredient => [
+    Number(ingredient.id_insumo),
+    ingredient,
+  ]));
+  return new Map(stocks.map(stock => {
+    const ingredient = ingredientsById.get(Number(stock.id_insumo));
+    return [Number(stock.id_insumo), {
+      id: Number(stock.id_insumo),
+      branchId: Number(stock.id_sucursal),
+      ingredientId: Number(stock.id_insumo),
+      ingredientName: ingredient?.nombre ?? null,
+      quantity: stock.stock_actual,
+      unit: ingredient?.unidad_medida ?? null,
+    }];
+  }));
+}
+
+async function updateStock(branchId, inventory, quantity, orderId, userId, transaction) {
+  const resultingQuantity = Math.round((Number(inventory.quantity) - quantity) * 1000) / 1000;
+  const [updated] = await SucursalInsumo.update({
+    stock_actual: resultingQuantity,
+  }, {
+    where: {
+      id_sucursal: branchId,
+      id_insumo: inventory.id,
+      stock_actual: inventory.quantity,
+    },
+    transaction,
+  });
+  if (updated !== 1) {
+    fail(409, 'El inventario cambió durante la venta. Actualiza las existencias e inténtalo de nuevo.');
+  }
+  await Movimiento.create({
+    cantidad: -quantity,
+    motivo: 'VENTA',
+    referencia: `PEDIDO-${orderId}`,
+    fecha: new Date(),
+    id_sucursal: branchId,
+    id_insumo: inventory.id,
+    usuario_id: userId,
+  }, { transaction });
+}
+
+async function nextInvoiceNumber(transaction) {
+  // SQL Server sequences have no ORM operation; this fixed query has no user input.
+  const [row] = await sequelize.query(
+    'SELECT NEXT VALUE FOR ventas.sq_correlativo_factura AS sequence',
+    {
+      type: QueryTypes.SELECT,
+      transaction,
+    },
+  );
+  const sequence = Number(row?.sequence);
+  if (!Number.isSafeInteger(sequence) || sequence < 1 || sequence > 2147483647) {
+    fail(500, 'No se pudo obtener un correlativo de factura válido.');
+  }
+  return sequence;
+}
+
+async function registerSale(body = {}, user) {
+  const sale = normalizeSaleRequest(body, user);
+  const quantitiesByProduct = combineItems(sale.items);
+
+  try {
+    return await sequelize.transaction(
+      { isolationLevel: Transaction.ISOLATION_LEVELS.SERIALIZABLE },
+      async transaction => {
+        await lockOpenTurn(sale.turnId, sale.branchId, transaction);
+        const existingInvoice = await invoiceForIdempotency(sale.idempotencyKey, transaction);
+        if (existingInvoice) {
+          if (existingInvoice.solicitud_hash !== sale.requestHash) {
+            fail(409, 'La clave de idempotencia ya se usó con otra venta.');
+          }
+          return getSaleResult(existingInvoice, transaction);
+        }
+
+        const productIds = [...quantitiesByProduct.keys()];
+        const productsById = await loadProducts(productIds, transaction);
+        if (productsById.size !== productIds.length) {
+          fail(404, 'Hay productos inexistentes o no disponibles.');
+        }
+        const recipesByProduct = await loadRecipes(productIds, transaction);
+        const lines = [];
+        const requirements = new Map();
+        let totalCents = 0;
+
+        for (const [productId, quantity] of quantitiesByProduct) {
+          const product = productsById.get(productId);
+          const priceCents = cents(product.precio, `Precio del producto ${productId}`);
+          const lineTotal = priceCents * quantity;
+          if (!Number.isSafeInteger(lineTotal)) fail(400, 'El total de la venta excede el límite permitido.');
+          totalCents += lineTotal;
+          lines.push({
+            id_producto: productId,
+            cantidad: quantity,
+            precio_unitario: dollars(priceCents),
+            productName: product.nombre,
+          });
+
+          if (product.tipo_producto === 'REVENTA') {
+            if (product.id_insumo_reventa == null) {
+              fail(409, `El producto "${product.nombre}" no tiene insumo de inventario asociado.`);
+            }
+            const inventoryId = Number(product.id_insumo_reventa);
+            requirements.set(inventoryId, (requirements.get(inventoryId) ?? 0) + quantity);
+            continue;
+          }
+
+          if (product.tipo_producto !== 'ELABORADO') {
+            fail(409, `El producto "${product.nombre}" no tiene un tipo de venta configurado.`);
+          }
+          const recipe = recipesByProduct.get(productId);
+          if (!recipe?.length) {
+            fail(409, `El producto elaborado "${product.nombre}" no tiene receta configurada.`);
+          }
+          for (const item of recipe) {
+            const required = Number((item.quantity * quantity).toFixed(3));
+            requirements.set(
+              item.inventoryId,
+              Number(((requirements.get(item.inventoryId) ?? 0) + required).toFixed(3)),
+            );
+          }
+        }
+
+        if (totalCents <= 0 || totalCents > MAX_ORDER_TOTAL_CENTS) {
+          fail(409, 'El total de la venta debe ser mayor que cero y estar dentro del límite permitido.');
+        }
+        const stockById = await getInventoryRows(
+          sale.branchId,
+          [...requirements.keys()],
+          transaction,
+        );
+        for (const [inventoryId, required] of requirements) {
+          const inventory = stockById.get(inventoryId);
+          const available = Number(inventory?.quantity ?? 0);
+          if (!inventory || !Number.isFinite(available) || available < required) {
+            const name = inventory?.ingredientName ?? `insumo ${inventoryId}`;
+            const unit = inventory?.unit ? ` ${inventory.unit}` : '';
+            fail(409, `Existencia insuficiente de "${name}". Disponible: ${available}${unit}; requerido: ${required}${unit}.`);
+          }
+        }
+
+        const order = await Pedido.create({
+          tipo_pedido: sale.orderType,
+          estado: 'PENDIENTE',
+          total: 0,
+          id_empleado: sale.employeeId,
+          id_sucursal: sale.branchId,
+        }, { transaction });
+        await DetallePedido.bulkCreate(lines.map(line => ({
+          id_pedido: order.id_pedido,
+          id_producto: line.id_producto,
+          cantidad: line.cantidad,
+          precio_unitario: line.precio_unitario,
+        })), { transaction });
+
+        for (const [inventoryId, required] of [...requirements].sort(([left], [right]) => left - right)) {
+          const inventory = stockById.get(inventoryId);
+          await updateStock(sale.branchId, inventory, required, order.id_pedido, sale.userId, transaction);
+        }
+        await order.update({ estado: 'ENTREGADO' }, { transaction });
+
+        const subtotalCents = Math.round(totalCents / (1 + IVA_RATE));
+        const ivaCents = totalCents - subtotalCents;
+        const total = dollars(totalCents);
+        if (sale.receivedCents != null && sale.receivedCents < totalCents) {
+          fail(409, 'El efectivo recibido es inferior al total calculado.');
+        }
+        const receivedCents = sale.receivedCents ?? totalCents;
+        const changeCents = sale.receivedCents == null ? 0 : receivedCents - totalCents;
+        const sequence = await nextInvoiceNumber(transaction);
+        const correlativo = `${sale.documentType}-${String(sequence).padStart(10, '0')}`;
+        const invoice = await FacturaPedido.create({
+          fecha_emision: new Date(),
+          sub_total: dollars(subtotalCents),
+          iva: dollars(ivaCents),
+          pagada: false,
+          tipo_documento: sale.documentType,
+          correlativo,
+          cliente_json: sale.customer,
+          clave_idempotencia: sale.idempotencyKey,
+          solicitud_hash: sale.requestHash,
+          id_pedido: order.id_pedido,
+          usuario_id: sale.userId,
+        }, { transaction });
+        await PagoCaja.create({
+          metodo_pago: sale.paymentMethod,
+          monto_total: total,
+          id_turno: sale.turnId,
+          id_factura_pedido: invoice.id_factura_pedido,
+          referencia: sale.reference,
+          monto_recibido: dollars(receivedCents),
+          cambio: dollars(changeCents),
+        }, { transaction });
+
+        return getSaleResult(invoice, transaction);
+      },
+    );
+  } catch (error) {
+    const number = error.original?.number ?? error.parent?.number;
+    if (number !== 2601 && number !== 2627) throw error;
+
+    const existingInvoice = await invoiceForIdempotency(sale.idempotencyKey);
+    if (!existingInvoice) throw error;
+    if (existingInvoice.solicitud_hash !== sale.requestHash) {
+      fail(409, 'La clave de idempotencia ya se usó con otra venta.');
+    }
+    return getSaleResult(existingInvoice);
+  }
+}
+
+function mapSale(order, invoice) {
+  return {
+    id: Number(order.id_pedido),
+    date: order.fecha,
+    total: Number(order.total),
+    status: order.estado,
+    branchId: Number(order.id_sucursal),
+    invoiceId: invoice ? Number(invoice.id_factura_pedido) : null,
+    correlativo: invoice?.correlativo ?? null,
+    subtotal: invoice ? Number(invoice.sub_total) : null,
+    iva: invoice ? Number(invoice.iva) : null,
+    invoiceTotal: invoice ? Number(invoice.total) : null,
+    documentType: invoice?.tipo_documento ?? null,
+    paid: invoice ? Boolean(invoice.pagada) : null,
+  };
+}
+
+async function listSales(branchId, query = {}) {
+  const branch = id(branchId, 'Sucursal');
+  const pagination = parsePagination(query);
+  const result = await Pedido.findAndCountAll({
+    where: { id_sucursal: branch },
+    order: [['fecha', 'DESC'], ['id_pedido', 'DESC']],
+    limit: pagination.limit,
+    offset: pagination.offset,
+  });
+  const orderIds = result.rows.map(order => Number(order.id_pedido));
+  const invoices = orderIds.length === 0
+    ? []
+    : await FacturaPedido.findAll({
+      where: { id_pedido: { [Op.in]: orderIds } },
+    });
+  const invoicesByOrder = new Map(invoices.map(invoice => [Number(invoice.id_pedido), invoice]));
+  return {
+    data: result.rows.map(order => mapSale(order, invoicesByOrder.get(Number(order.id_pedido)))),
+    total: Number(result.count),
+    pagination,
+  };
+}
+
+async function getSale(saleId, branchId) {
+  const orderKey = id(saleId, 'Venta');
+  const branch = id(branchId, 'Sucursal');
+  const order = await Pedido.findOne({
+    where: { id_pedido: orderKey, id_sucursal: branch },
+  });
+  if (!order) fail(404, 'Venta no encontrada.');
+  const invoice = await FacturaPedido.findOne({ where: { id_pedido: orderKey } });
+  const details = await DetallePedido.findAll({
+    where: { id_pedido: orderKey },
+    order: [['id_detalle', 'ASC']],
+  });
+  const products = details.length === 0
+    ? []
+    : await Producto.findAll({
+      attributes: ['id_producto', 'nombre'],
+      where: { id_producto: { [Op.in]: [...new Set(details.map(item => Number(item.id_producto)))] } },
+    });
+  const names = new Map(products.map(product => [Number(product.id_producto), product.nombre]));
+  return {
+    ...mapSale(order, invoice),
+    items: details.map(detail => ({
+      productId: Number(detail.id_producto),
+      name: names.get(Number(detail.id_producto)) ?? null,
+      quantity: Number(detail.cantidad),
+      unitPrice: Number(detail.precio_unitario),
+    })),
+  };
+}
+
+async function dailySummary(branchId) {
+  const branch = id(branchId, 'Sucursal');
+  const dateParts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/El_Salvador',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const part = type => dateParts.find(item => item.type === type).value;
+  const today = `${part('year')}-${part('month')}-${part('day')}`;
+  const invoices = await FacturaPedido.findAll({
+    attributes: ['id_pedido', 'total'],
+    where: { fecha_emision: today, pagada: true },
+  });
+  const invoiceByOrder = new Map(invoices.map(invoice => [Number(invoice.id_pedido), invoice]));
+  const ids = [...invoiceByOrder.keys()];
+  if (ids.length === 0) return { count: 0, total: 0 };
+  const orders = await Pedido.findAll({
+    attributes: ['id_pedido'],
+    where: { id_pedido: { [Op.in]: ids }, id_sucursal: branch },
+  });
+  const scopedInvoices = orders.map(order => invoiceByOrder.get(Number(order.id_pedido)));
+  return {
+    count: scopedInvoices.length,
+    total: Number(scopedInvoices.reduce((sum, invoice) => sum + Number(invoice.total), 0).toFixed(2)),
+  };
+}
+
+async function cancelSale(saleId, branchId) {
+  const key = id(saleId, 'Venta');
+  const branch = id(branchId, 'Sucursal');
+  return sequelize.transaction(
+    { isolationLevel: Transaction.ISOLATION_LEVELS.SERIALIZABLE },
+    async transaction => {
+      const order = await Pedido.findOne({
+        where: { id_pedido: key, id_sucursal: branch },
+        transaction,
+      });
+      if (!order) fail(404, 'Venta no encontrada.');
+      if (order.estado !== 'PENDIENTE') {
+        fail(409, 'Solo se pueden anular pedidos pendientes sin factura.');
+      }
+      const invoice = await FacturaPedido.findOne({
+        attributes: ['id_factura_pedido'],
+        where: { id_pedido: key },
+        transaction,
+      });
+      if (invoice) fail(409, 'Solo se pueden anular pedidos pendientes sin factura.');
+
+      const [updated] = await Pedido.update({ estado: 'CANCELADO' }, {
+        where: {
+          id_pedido: key,
+          id_sucursal: branch,
+          estado: 'PENDIENTE',
+        },
+        transaction,
+      });
+      if (updated !== 1) fail(409, 'El pedido ya no se puede anular.');
+      return { id: key, status: 'CANCELADO' };
+    },
+  );
+}
+
+module.exports = {
+  registerSale,
+  listSales,
+  getSale,
+  dailySummary,
+  cancelSale,
+};

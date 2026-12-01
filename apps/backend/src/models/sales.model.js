@@ -120,10 +120,27 @@ module.exports = (sequelize, DataTypes) => {
     fecha_pago: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
     metodo_pago: { type: DataTypes.STRING(15), allowNull: false, validate: { isIn: [METODOS_PAGO_CAJA] } },
     monto_total: { type: DataTypes.DECIMAL(14, 2), allowNull: false, validate: { min: 0.01 } },
+    referencia: { type: DataTypes.STRING(100), allowNull: true },
+    monto_recibido: { type: DataTypes.DECIMAL(14, 2), allowNull: true },
+    cambio: { type: DataTypes.DECIMAL(14, 2), allowNull: true },
     id_turno: { type: DataTypes.INTEGER, allowNull: false },
     id_factura_pedido: { type: DataTypes.INTEGER, allowNull: false },
   }, {
     tableName: 'pago_caja',
+    schema: 'caja',
+  });
+
+  // MovimientoEfectivo
+  const MovimientoEfectivo = sequelize.define('MovimientoEfectivo', {
+    id_movimiento: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+    fecha: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
+    tipo: { type: DataTypes.STRING(7), allowNull: false, validate: { isIn: [['ingreso', 'retiro']] } },
+    monto: { type: DataTypes.DECIMAL(14, 2), allowNull: false, validate: { min: 0.01 } },
+    concepto: { type: DataTypes.STRING(500), allowNull: false },
+    id_turno: { type: DataTypes.INTEGER, allowNull: false },
+    id_empleado: { type: DataTypes.INTEGER, allowNull: false },
+  }, {
+    tableName: 'movimiento_efectivo',
     schema: 'caja',
   });
 
@@ -186,6 +203,14 @@ module.exports = (sequelize, DataTypes) => {
     FacturaPedido.hasMany(PagoCaja, { foreignKey: 'id_factura_pedido', as: 'pagos' });
   };
 
+  MovimientoEfectivo.associate = (m) => {
+    MovimientoEfectivo.belongsTo(TurnoCaja, { foreignKey: 'id_turno', as: 'turno' });
+    TurnoCaja.hasMany(MovimientoEfectivo, { foreignKey: 'id_turno', as: 'movimientosEfectivo' });
+
+    MovimientoEfectivo.belongsTo(m.Empleado, { foreignKey: 'id_empleado', as: 'empleado' });
+    m.Empleado.hasMany(MovimientoEfectivo, { foreignKey: 'id_empleado', as: 'movimientosEfectivo' });
+  };
+
   CuadreParcial.associate = (m) => {
     CuadreParcial.belongsTo(TurnoCaja, { foreignKey: 'id_turno', as: 'turno' });
     TurnoCaja.hasMany(CuadreParcial, { foreignKey: 'id_turno', as: 'cuadresParciales' });
@@ -194,5 +219,14 @@ module.exports = (sequelize, DataTypes) => {
     m.Usuario.hasMany(CuadreParcial, { foreignKey: 'usuario_id', as: 'cuadresRegistrados' });
   };
 
-  return { Pedido, DetallePedido, FacturaPedido, Caja, TurnoCaja, PagoCaja, CuadreParcial };
+  return {
+    Pedido,
+    DetallePedido,
+    FacturaPedido,
+    Caja,
+    TurnoCaja,
+    PagoCaja,
+    MovimientoEfectivo,
+    CuadreParcial,
+  };
 };
