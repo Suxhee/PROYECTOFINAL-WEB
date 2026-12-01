@@ -1,6 +1,6 @@
 const bcrypt = require('bcryptjs');
 const env = require('../config/env');
-const { sequelize, Usuario, Empleado, Sucursal } = require('../models/index.model');
+const { sequelize, Usuario, Sesion, Empleado, Sucursal } = require('../models/index.model');
 const { httpError } = require('../middlewares/errorHandler');
 const { id, text } = require('../utils/validation');
 const {
@@ -105,6 +105,51 @@ async function register(body = {}, requester) {
   });
 }
 
+async function provisionEmployeeAccount(
+  { employeeId: rawEmployeeId, email: rawEmail, branchId: rawBranchId, role: rawRole, password },
+  requester,
+  transaction,
+) {
+  const employeeId = id(rawEmployeeId, 'Empleado');
+  const branchId = id(rawBranchId, 'Sucursal');
+  const email = text(rawEmail, 'Correo', 150).toLowerCase();
+  validateEmail(email);
+  const role = String(rawRole ?? '').trim().toUpperCase();
+
+  validatePassword(password);
+  if (!VALID_ROLES.includes(role)) throw httpError(400, 'El rol solicitado no es válido.');
+  if (!requester || !['admin', 'rrhh'].includes(requester.role)) {
+    throw httpError(403, 'No tienes permiso para crear una cuenta de empleado.');
+  }
+  if (requester.role === 'rrhh' && role === 'ADMIN') {
+    throw httpError(403, 'RRHH no puede crear cuentas de administrador.');
+  }
+
+  const duplicateEmail = await Usuario.unscoped().findOne({
+    attributes: ['id_usuario'],
+    where: { correo: email },
+    transaction,
+  });
+  if (duplicateEmail) throw httpError(409, 'Ya existe una cuenta con ese correo.');
+
+  const duplicateEmployee = await Usuario.unscoped().findOne({
+    attributes: ['id_usuario'],
+    where: { id_empleado: employeeId },
+    transaction,
+  });
+  if (duplicateEmployee) throw httpError(409, 'El empleado ya tiene una cuenta.');
+
+  return Usuario.create({
+    correo: email,
+    password_hash: await bcrypt.hash(password, 12),
+    rol: role,
+    activo: true,
+    debe_cambiar_password: true,
+    id_sucursal: branchId,
+    id_empleado: employeeId,
+  }, { transaction });
+}
+
 async function login(body = {}) {
   const email = text(body.email, 'Correo', 150).toLowerCase();
   const password = body.password;
@@ -143,8 +188,84 @@ async function logout(token) {
   await closeSession(hash(token));
 }
 
+async function changePassword(body = {}, currentUser) {
+  const currentPassword = body.currentPassword;
+  const newPassword = body.newPassword;
+  validatePassword(currentPassword, { allowShort: true });
+  validatePassword(newPassword);
+
+  await sequelize.transaction(async transaction => {
+    const account = await Usuario.unscoped().findByPk(currentUser.id, { transaction });
+    if (!account || !account.activo) throw httpError(401, 'La sesión ya no está vigente.');
+    if (!await bcrypt.compare(currentPassword, account.password_hash)) {
+      throw httpError(401, 'La contraseña actual es incorrecta.');
+    }
+    if (await bcrypt.compare(newPassword, account.password_hash)) {
+      throw httpError(400, 'La nueva contraseña debe ser diferente a la actual.');
+    }
+
+    const [updated] = await Usuario.update({
+      password_hash: await bcrypt.hash(newPassword, 12),
+      debe_cambiar_password: false,
+    }, {
+      where: {
+        id_usuario: currentUser.id,
+        password_hash: account.password_hash,
+        activo: true,
+      },
+      transaction,
+    });
+    if (updated !== 1) throw httpError(409, 'La cuenta cambió durante la operación. Inténtalo nuevamente.');
+    await Sesion.destroy({
+      where: { id_usuario: currentUser.id },
+      transaction,
+    });
+  });
+}
+
+async function resetEmployeePassword(rawEmployeeId, body = {}, requester) {
+  if (!requester || requester.role !== 'admin') {
+    throw httpError(403, 'Solo un administrador puede restablecer contraseñas.');
+  }
+  const employeeId = id(rawEmployeeId, 'Empleado');
+  const password = body.temporaryPassword;
+  validatePassword(password);
+
+  await sequelize.transaction(async transaction => {
+    const employee = await Empleado.findByPk(employeeId, { transaction });
+    if (!employee || !employee.activo) {
+      throw httpError(404, 'Empleado no encontrado o inactivo.');
+    }
+    const account = await Usuario.unscoped().findOne({
+      where: { id_empleado: employeeId },
+      transaction,
+    });
+    if (!account || !account.activo) throw httpError(404, 'No existe una cuenta activa para este empleado.');
+    if (String(account.rol).toUpperCase() === 'ADMIN') {
+      throw httpError(403, 'No se puede restablecer la contraseña de una cuenta administrador.');
+    }
+
+    const [updated] = await Usuario.update({
+      password_hash: await bcrypt.hash(password, 12),
+      debe_cambiar_password: true,
+    }, {
+      where: {
+        id_usuario: account.id_usuario,
+        rol: account.rol,
+        activo: true,
+      },
+      transaction,
+    });
+    if (updated !== 1) throw httpError(409, 'La cuenta cambió durante la operación. Inténtalo nuevamente.');
+    await Sesion.destroy({
+      where: { id_usuario: account.id_usuario },
+      transaction,
+    });
+  });
+}
+
 async function switchBranch(body = {}, currentUser, currentToken) {
-  if (!currentUser.canSwitchBranch) {
+  if (currentUser.role !== 'admin' || !currentUser.canSwitchBranch) {
     throw httpError(403, 'No tienes permiso para cambiar de sucursal.');
   }
 
@@ -171,4 +292,12 @@ async function switchBranch(body = {}, currentUser, currentToken) {
   return { user, token };
 }
 
-module.exports = { register, login, logout, switchBranch };
+module.exports = {
+  register,
+  provisionEmployeeAccount,
+  login,
+  logout,
+  changePassword,
+  resetEmployeePassword,
+  switchBranch,
+};

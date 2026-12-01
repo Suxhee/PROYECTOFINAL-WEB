@@ -428,7 +428,7 @@ async function registerSale(body = {}, user) {
           id_producto: line.id_producto,
           cantidad: line.cantidad,
           precio_unitario: line.precio_unitario,
-        })), { transaction });
+        })), { transaction, returning: false });
 
         for (const [inventoryId, required] of [...requirements].sort(([left], [right]) => left - right)) {
           const inventory = stockById.get(inventoryId);

@@ -445,6 +445,7 @@ CREATE TABLE usuario
   password_hash VARCHAR(255) NOT NULL,
   rol VARCHAR(20) NOT NULL,
   activo BIT NOT NULL CONSTRAINT df_usuario_activo DEFAULT 1,
+  debe_cambiar_password BIT NOT NULL CONSTRAINT df_usuario_debe_cambiar_password DEFAULT 0,
   id_sucursal INT NOT NULL,
   id_empleado INT NOT NULL,
   CONSTRAINT pk_usuario PRIMARY KEY (id_usuario),

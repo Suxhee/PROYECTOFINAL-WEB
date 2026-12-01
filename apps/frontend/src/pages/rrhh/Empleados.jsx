@@ -13,9 +13,12 @@ import {
   crearEmpleado,
   darBajaEmpleado,
   obtenerEmpleados,
+  restablecerContrasenaEmpleado,
 } from "../../api/rrhh";
 import EmpleadoForm from "./EmpleadoForm";
+import { modoDemostracion } from "../../api/mode";
 import useSucursal from "../../hooks/useSucursal";
+import { longitudContrasenaValida } from "../../utils/validaciones";
 
 // Normaliza el formato de respuesta de empleados.
 function extraerEmpleados(respuesta) {
@@ -26,7 +29,7 @@ function extraerEmpleados(respuesta) {
 }
 
 export default function Empleados() {
-  const { sucursalId } = useSucursal();
+  const { sucursalId, usuario } = useSucursal();
   const [empleados, setEmpleados] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
@@ -39,6 +42,11 @@ export default function Empleados() {
   const [empleadoEditar, setEmpleadoEditar] = useState(null);
   const [baja, setBaja] = useState(null);
   const [ficha, setFicha] = useState(null);
+  const [resetTarget, setResetTarget] = useState(null);
+  const [temporaryPassword, setTemporaryPassword] = useState("");
+  const [confirmTemporaryPassword, setConfirmTemporaryPassword] = useState("");
+  const [resetError, setResetError] = useState("");
+  const [resettingPassword, setResettingPassword] = useState(false);
   const [orden, setOrden] = useState({ campo: "nombre", asc: true });
   const [pagina, setPagina] = useState(1);
   const porPagina = 10;
@@ -93,6 +101,15 @@ export default function Empleados() {
     setOrden(prev => ({ campo, asc: prev.campo === campo ? !prev.asc : true }));
     setPagina(1);
   }
+
+  function cerrarModalReset() {
+    if (resettingPassword) return;
+    setResetTarget(null);
+    setTemporaryPassword("");
+    setConfirmTemporaryPassword("");
+    setResetError("");
+  }
+
   function encabezado(campo, titulo, clase = "") {
     return <th scope="col" className={clase} aria-sort={orden.campo === campo ? (orden.asc ? "ascending" : "descending") : "none"}><button type="button" className="rrhh-sort" onClick={() => ordenar(campo)}>{titulo}<span aria-hidden="true">{orden.campo === campo ? (orden.asc ? "↑" : "↓") : "↕"}</span></button></th>;
   }
@@ -124,7 +141,9 @@ export default function Empleados() {
         setMensaje("Empleado actualizado.");
       } else {
         await crearEmpleado(datos);
-        setMensaje("Empleado registrado.");
+        setMensaje(modoDemostracion
+          ? "Empleado registrado."
+          : "Empleado registrado con acceso al sistema. Entrega la contraseña temporal de forma segura.");
       }
 
       setModalAbierto(false);
@@ -134,6 +153,31 @@ export default function Empleados() {
       setError(err.message || "No se pudo guardar el empleado.");
     } finally {
       setGuardando(false);
+    }
+  }
+
+  async function restablecerContrasena() {
+    if (!longitudContrasenaValida(temporaryPassword)) {
+      setResetError("La contraseña temporal debe tener entre 12 y 72 bytes.");
+      return;
+    }
+    if (temporaryPassword !== confirmTemporaryPassword) {
+      setResetError("La contraseña temporal y su confirmación no coinciden.");
+      return;
+    }
+
+    setResettingPassword(true);
+    setResetError("");
+    try {
+      await restablecerContrasenaEmpleado(resetTarget.id, temporaryPassword);
+      setResetTarget(null);
+      setTemporaryPassword("");
+      setConfirmTemporaryPassword("");
+      setMensaje("Contraseña temporal asignada. El empleado deberá cambiarla al iniciar sesión.");
+    } catch (requestError) {
+      setResetError(requestError.message || "No se pudo restablecer la contraseña.");
+    } finally {
+      setResettingPassword(false);
     }
   }
 
@@ -271,8 +315,78 @@ export default function Empleados() {
           {ficha?.activo !== false && <Button color="danger" outline disabled={guardando} className="rrhh-record-deactivate" onClick={() => { setBaja(ficha); setFicha(null); }}>Dar de baja</Button>}
           <div className="rrhh-record-footer-main">
             <Button color="secondary" outline onClick={() => setFicha(null)}>Cerrar</Button>
+            {!modoDemostracion &&
+              usuario?.role === "admin" &&
+              ficha?.activo !== false &&
+              Number(ficha?.id) !== Number(usuario?.employeeId) && (
+                <Button
+                  color="warning"
+                  outline
+                  disabled={guardando || resettingPassword}
+                  onClick={() => {
+                    setResetTarget(ficha);
+                    setTemporaryPassword("");
+                    setConfirmTemporaryPassword("");
+                    setResetError("");
+                    setFicha(null);
+                  }}
+                >
+                  Restablecer contraseña
+                </Button>
+              )}
             <Button color="primary" disabled={guardando} onClick={() => { abrirEdicion(ficha); setFicha(null); }}>Editar información</Button>
           </div>
+        </ModalFooter>
+      </Modal>
+
+      <Modal
+        className="rrhh-modal"
+        isOpen={Boolean(resetTarget)}
+        toggle={cerrarModalReset}
+      >
+        <ModalHeader toggle={cerrarModalReset}>
+          Restablecer contraseña
+        </ModalHeader>
+        <ModalBody>
+          {resetError && <Alert color="danger">{resetError}</Alert>}
+          <p>
+            Define una contraseña temporal para {resetTarget?.nombre}. Se cerrarán sus sesiones
+            y deberá cambiarla al volver a iniciar sesión.
+          </p>
+          <Input
+            aria-label="Contraseña temporal"
+            type="password"
+            autoComplete="new-password"
+            maxLength={72}
+            value={temporaryPassword}
+            onChange={event => setTemporaryPassword(event.target.value)}
+          />
+          <Input
+            className="mt-3"
+            aria-label="Confirmar contraseña temporal"
+            type="password"
+            autoComplete="new-password"
+            maxLength={72}
+            value={confirmTemporaryPassword}
+            onChange={event => setConfirmTemporaryPassword(event.target.value)}
+          />
+        </ModalBody>
+        <ModalFooter>
+          <Button
+            color="secondary"
+            outline
+            disabled={resettingPassword}
+            onClick={cerrarModalReset}
+          >
+            Cancelar
+          </Button>
+          <Button
+            color="warning"
+            disabled={resettingPassword}
+            onClick={restablecerContrasena}
+          >
+            {resettingPassword ? "Actualizando..." : "Asignar contraseña temporal"}
+          </Button>
         </ModalFooter>
       </Modal>
 
@@ -288,6 +402,7 @@ export default function Empleados() {
         onCancelar={() => { if (!guardando) { setModalAbierto(false); setError(""); } }}
         errorServidor={error}
         guardando={guardando}
+        esAdmin={usuario?.role === "admin"}
       />
     </div>
   );

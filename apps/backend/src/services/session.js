@@ -39,7 +39,7 @@ async function loadPrincipal(uid, branchId, { transaction } = {}) {
   ) return null;
 
   const role = String(user.rol).toLowerCase();
-  const canSwitchBranch = ['admin', 'rrhh'].includes(role);
+  const canSwitchBranch = role === 'admin';
   if (!canSwitchBranch && Number(user.id_sucursal) !== Number(branchId)) return null;
 
   return {
@@ -49,6 +49,7 @@ async function loadPrincipal(uid, branchId, { transaction } = {}) {
     email: user.correo,
     role,
     rol: role.toUpperCase(),
+    mustChangePassword: Boolean(user.debe_cambiar_password),
     employeeId: Number(user.id_empleado),
     id_sucursal: Number(user.id_sucursal),
     assignedBranchId: Number(user.id_sucursal),

@@ -1,9 +1,9 @@
 const router = require('express').Router(); // Router agrupa las rutas de este recurso
 const controlador = require('../controllers/recipes.controller');  // Funciones que atienden cada ruta.
-const { auth: authenticate } = require('../middlewares/auth');
+const { auth: authenticate, requirePasswordChangeComplete } = require('../middlewares/auth');
 const { roles: authorize } = require('../middlewares/roles');
 
-router.use(authenticate); // Todas las rutas de este archivo requieren haber iniciado sesion.
+router.use(authenticate, requirePasswordChangeComplete); // Todas las rutas requieren una sesión con contraseña actualizada.
 
 // --- Productos / menu ---
 router.get('/products', controlador.listarProductos); // ver menu (cualquier usuario con sesion)

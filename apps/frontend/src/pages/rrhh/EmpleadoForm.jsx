@@ -15,7 +15,11 @@ import {
 } from "reactstrap";
 
 import { modoDemostracion } from "../../api/mode.js";
-import { esDuiValido, esNumeroPositivo } from "../../utils/validaciones";
+import {
+  esDuiValido,
+  esNumeroPositivo,
+  longitudContrasenaValida,
+} from "../../utils/validaciones";
 import useSucursal from "../../hooks/useSucursal.js";
 
 function hoyLocal() {
@@ -32,6 +36,9 @@ const formularioVacio = {
   salarioMensual: "",
   fechaIngreso: "",
   branchId: null,
+  accessRole: "",
+  temporaryPassword: "",
+  confirmTemporaryPassword: "",
 };
 
 export default function EmpleadoForm({
@@ -41,6 +48,7 @@ export default function EmpleadoForm({
   onCancelar,
   guardando,
   errorServidor,
+  esAdmin = false,
 }) {
   const {
     sucursalId,
@@ -62,6 +70,9 @@ export default function EmpleadoForm({
         salarioMensual: empleado.salarioMensual ?? "",
         fechaIngreso: empleado.fechaIngreso?.slice(0, 10) ?? "",
         branchId: empleado.branchId ?? sucursalId,
+        accessRole: "",
+        temporaryPassword: "",
+        confirmTemporaryPassword: "",
       });
     } else {
       setFormulario({
@@ -125,6 +136,21 @@ export default function EmpleadoForm({
       return;
     }
 
+    if (!empleado && !modoDemostracion) {
+      if (!formulario.accessRole) {
+        setError("Selecciona el rol de acceso.");
+        return;
+      }
+      if (!longitudContrasenaValida(formulario.temporaryPassword)) {
+        setError("La contraseña temporal debe tener entre 12 y 72 bytes.");
+        return;
+      }
+      if (formulario.temporaryPassword !== formulario.confirmTemporaryPassword) {
+        setError("La contraseña temporal y su confirmación no coinciden.");
+        return;
+      }
+    }
+
     const hoy = hoyLocal();
     if (formulario.fechaIngreso > hoy) {
       setError("La fecha de ingreso no puede ser futura.");
@@ -140,6 +166,10 @@ export default function EmpleadoForm({
       fechaIngreso: formulario.fechaIngreso,
       activo: empleado?.activo ?? true,
       branchId: Number(formulario.branchId),
+      ...(!empleado && !modoDemostracion && {
+        accessRole: formulario.accessRole,
+        temporaryPassword: formulario.temporaryPassword,
+      }),
     });
   }
 
@@ -237,6 +267,56 @@ export default function EmpleadoForm({
                 ))}
             </Input>
           </FormGroup>
+
+          {!empleado && !modoDemostracion && (
+            <>
+              <hr />
+              <h5>Acceso al sistema</h5>
+              <p>La cuenta se creará con esta sucursal y deberá cambiar la contraseña temporal al iniciar sesión.</p>
+              <FormGroup>
+                <Label for="rolAccesoEmpleado">Rol de acceso</Label>
+                <Input
+                  id="rolAccesoEmpleado"
+                  type="select"
+                  value={formulario.accessRole}
+                  onChange={event => cambiar("accessRole", event.target.value)}
+                  required
+                >
+                  <option value="">Selecciona un rol</option>
+                  <option value="GERENTE">Gerente</option>
+                  <option value="CAJERO">Cajero</option>
+                  <option value="BODEGA">Bodega</option>
+                  <option value="COMPRAS">Compras</option>
+                  <option value="RRHH">RRHH</option>
+                  {esAdmin && <option value="ADMIN">Administrador</option>}
+                </Input>
+              </FormGroup>
+              <FormGroup>
+                <Label for="contrasenaTemporalEmpleado">Contraseña temporal</Label>
+                <Input
+                  id="contrasenaTemporalEmpleado"
+                  type="password"
+                  autoComplete="new-password"
+                  maxLength={72}
+                  value={formulario.temporaryPassword}
+                  onChange={event => cambiar("temporaryPassword", event.target.value)}
+                  required
+                />
+              </FormGroup>
+              <FormGroup>
+                <Label for="confirmarContrasenaTemporalEmpleado">Confirmar contraseña temporal</Label>
+                <Input
+                  id="confirmarContrasenaTemporalEmpleado"
+                  type="password"
+                  autoComplete="new-password"
+                  maxLength={72}
+                  value={formulario.confirmTemporaryPassword}
+                  onChange={event => cambiar("confirmTemporaryPassword", event.target.value)}
+                  required
+                />
+              </FormGroup>
+            </>
+          )}
         </ModalBody>
 
         <ModalFooter>

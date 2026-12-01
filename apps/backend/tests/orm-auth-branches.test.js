@@ -41,6 +41,11 @@ const Usuario = {
     users.push(created);
     return created;
   },
+  async update(values, { where }) {
+    const selected = users.filter(user => matches(user, where));
+    selected.forEach(user => Object.assign(user, values));
+    return [selected.length];
+  },
 };
 
 const Sesion = {
@@ -87,7 +92,10 @@ require.cache[require.resolve('../src/models/index.model')] = {
 const authService = require('../src/services/auth.service');
 const branchesService = require('../src/services/branches.service');
 const { hasActiveSession, hash } = require('../src/services/session');
-const { auth: authenticate } = require('../src/middlewares/auth');
+const {
+  auth: authenticate,
+  requirePasswordChangeComplete,
+} = require('../src/middlewares/auth');
 
 test('ORM login creates a hashed session and returns the selected-branch principal', async () => {
   users.length = 0;
@@ -151,6 +159,125 @@ test('ORM registration rejects invalid passwords before writing and stores only 
   assert.equal(await hasActiveSession(result.token, users[1].id_usuario), true);
 });
 
+test('hiring creates a hashed temporary login and prevents RRHH from assigning ADMIN', async () => {
+  users.length = 0;
+  const password = 'Temporary-password-2026!';
+
+  const account = await authService.provisionEmployeeAccount({
+    employeeId: 9,
+    email: 'new@example.test',
+    branchId: 2,
+    role: 'CAJERO',
+    password,
+  }, { role: 'rrhh' }, { id: 'test-transaction' });
+
+  assert.equal(account.debe_cambiar_password, true);
+  assert.notEqual(account.password_hash, password);
+  assert.equal(await bcrypt.compare(password, account.password_hash), true);
+  await assert.rejects(
+    authService.provisionEmployeeAccount({
+      employeeId: 9,
+      email: 'admin-hire@example.test',
+      branchId: 2,
+      role: 'ADMIN',
+      password,
+    }, { role: 'rrhh' }, { id: 'test-transaction' }),
+    error => error.statusCode === 403,
+  );
+});
+
+test('password change verifies the current password and revokes every active session', async () => {
+  users.length = 0;
+  sessions.length = 0;
+  const currentPassword = 'Current-password-2026!';
+  const newPassword = 'New-password-2026!';
+  users.push({
+    id_usuario: 5,
+    correo: 'cajero@example.test',
+    password_hash: await bcrypt.hash(currentPassword, 4),
+    rol: 'CAJERO',
+    activo: true,
+    debe_cambiar_password: false,
+    id_sucursal: 2,
+    id_empleado: 8,
+  });
+  sessions.push(
+    { token_hash: hash('session-a'), id_usuario: 5 },
+    { token_hash: hash('session-b'), id_usuario: 5 },
+    { token_hash: hash('other-user'), id_usuario: 6 },
+  );
+
+  await assert.rejects(
+    authService.changePassword({ currentPassword: 'wrong-password', newPassword }, { id: 5 }),
+    error => error.statusCode === 401,
+  );
+  await authService.changePassword({ currentPassword, newPassword }, { id: 5 });
+
+  assert.equal(await bcrypt.compare(newPassword, users[0].password_hash), true);
+  assert.equal(users[0].debe_cambiar_password, false);
+  assert.deepEqual(sessions.map(session => session.id_usuario), [6]);
+});
+
+test('admin password reset is limited to non-admin accounts and requires first-login change', async () => {
+  users.length = 0;
+  sessions.length = 0;
+  const temporaryPassword = 'Reset-password-2026!';
+  users.push(
+    {
+      id_usuario: 5,
+      correo: 'cajero@example.test',
+      password_hash: await bcrypt.hash('Old-password-2026!', 4),
+      rol: 'CAJERO',
+      activo: true,
+      debe_cambiar_password: false,
+      id_sucursal: 2,
+      id_empleado: 8,
+    },
+    {
+      id_usuario: 6,
+      correo: 'admin@example.test',
+      password_hash: 'unused',
+      rol: 'ADMIN',
+      activo: true,
+      debe_cambiar_password: false,
+      id_sucursal: 1,
+      id_empleado: 9,
+    },
+  );
+  sessions.push({ token_hash: hash('old-session'), id_usuario: 5 });
+
+  await authService.resetEmployeePassword(8, { temporaryPassword }, { role: 'admin' });
+  assert.equal(users[0].debe_cambiar_password, true);
+  assert.equal(await bcrypt.compare(temporaryPassword, users[0].password_hash), true);
+  assert.equal(sessions.length, 0);
+
+  const login = await authService.login({ email: users[0].correo, password: temporaryPassword });
+  assert.equal(login.user.mustChangePassword, true);
+  assert.equal(sessions.length, 1);
+
+  await assert.rejects(
+    authService.resetEmployeePassword(9, { temporaryPassword }, { role: 'admin' }),
+    error => error.statusCode === 403,
+  );
+});
+
+test('temporary-password sessions cannot access protected modules before changing the password', () => {
+  const response = {
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; },
+  };
+  let nextCalled = false;
+  requirePasswordChangeComplete(
+    { user: { mustChangePassword: true } },
+    response,
+    () => { nextCalled = true; },
+  );
+
+  assert.equal(response.statusCode, 403);
+  assert.equal(response.body.code, 'PASSWORD_CHANGE_REQUIRED');
+  assert.equal(nextCalled, false);
+});
+
 test('ORM branch switch rotates the active token in the same transaction', async () => {
   users.length = 0;
   sessions.length = 0;
@@ -164,6 +291,7 @@ test('ORM branch switch rotates the active token in the same transaction', async
     id_empleado: 8,
   });
   const currentUser = await require('../src/services/session').loadPrincipal(5, 1);
+  assert.equal(currentUser.canSwitchBranch, true);
   const currentToken = 'current-token';
   sessions.push({
     id_sesion: 1,
@@ -177,6 +305,28 @@ test('ORM branch switch rotates the active token in the same transaction', async
   assert.equal(result.user.branchId, 2);
   assert.equal(await hasActiveSession(currentToken, 5), false);
   assert.equal(await hasActiveSession(result.token, 5), true);
+});
+
+test('only ADMIN can switch branches while RRHH can still list them', async () => {
+  users.length = 0;
+  users.push({
+    id_usuario: 6,
+    correo: 'rrhh@example.test',
+    rol: 'RRHH',
+    activo: true,
+    id_sucursal: 1,
+    id_empleado: 8,
+  });
+
+  const currentUser = await require('../src/services/session').loadPrincipal(6, 1);
+  assert.equal(currentUser.canSwitchBranch, false);
+  await assert.rejects(
+    authService.switchBranch({ branchId: 2 }, currentUser, 'rrhh-token'),
+    error => error.statusCode === 403,
+  );
+
+  const branchesForRrhh = await branchesService.list(currentUser);
+  assert.deepEqual(branchesForRrhh.map(branch => branch.id), [1, 2]);
 });
 
 test('branch ORM queries scope regular users and hide branches outside their assignment', async () => {

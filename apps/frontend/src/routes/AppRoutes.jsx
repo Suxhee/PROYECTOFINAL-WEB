@@ -8,6 +8,7 @@ import Caja from '../pages/caja/Caja.jsx';
 import RRHH from '../pages/rrhh/RRHH.jsx';
 import NotFound from '../pages/NotFound.jsx';
 import Login from '../pages/auth/Login.jsx';
+import CambiarContrasena from '../pages/auth/CambiarContrasena.jsx';
 import ProtectedRoute from './ProtectedRoute.jsx';
 
 export default function AppRoutes() {
@@ -19,6 +20,8 @@ export default function AppRoutes() {
 
             {/* rutas protegidas por sesion y rol */}
             <Route element={<ProtectedRoute />}>
+
+                <Route path="/cambiar-password" element={<CambiarContrasena />} />
 
                 <Route element={<Layout />}>
 

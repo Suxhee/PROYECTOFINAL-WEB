@@ -17,10 +17,22 @@ const cerrarSesion = async (req, res) => {
 const cambiarSucursal = async (req, res) =>
   success(res, await authService.switchBranch(req.body, req.user, req.token));
 
+const cambiarPassword = async (req, res) => {
+  await authService.changePassword(req.body, req.user);
+  return success(res, null);
+};
+
+const restablecerPasswordEmpleado = async (req, res) => {
+  await authService.resetEmployeePassword(req.params.employeeId, req.body, req.user);
+  return success(res, null);
+};
+
 module.exports = {
   registrar,
   iniciarSesion,
   perfil,
   cerrarSesion,
   cambiarSucursal,
+  cambiarPassword,
+  restablecerPasswordEmpleado,
 };

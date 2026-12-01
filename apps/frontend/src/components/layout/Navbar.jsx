@@ -429,6 +429,12 @@ export default function Navbar() {
 
                   <DropdownItem divider />
 
+                  <DropdownItem onClick={() => navigate('/cambiar-password')}>
+                    Cambiar contraseña
+                  </DropdownItem>
+
+                  <DropdownItem divider />
+
                   {/* cierre de sesion */}
                   <DropdownItem
                     className="origenes-cerrar-sesion"

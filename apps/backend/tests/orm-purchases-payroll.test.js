@@ -9,6 +9,7 @@ const { Op } = require('sequelize');
 
 const state = {
   branches: [],
+  users: [],
   suppliers: [],
   purchases: [],
   purchaseDetails: [],
@@ -30,7 +31,9 @@ const counters = {};
 
 function matches(record, where = {}) {
   return Reflect.ownKeys(where).every(key => {
-    if (key === Op.and) return where[key].every(condition => matches(record, condition));
+    if (key === Op.and) return where[key].every(condition => Array.isArray(condition)
+      ? String(record.correo ?? '').toLowerCase() === condition.at(-1)
+      : matches(record, condition));
     if (key === Op.or) return where[key].some(condition => matches(record, condition));
     const expected = where[key];
     if (expected && typeof expected === 'object' && !(expected instanceof Date)) {
@@ -143,7 +146,7 @@ const models = {
   Empleado: model(state.employees, 'id_empleado', 'employee'),
   CargoEmpleado: model(state.jobs, 'id_cargo', 'job'),
   AsignacionSucursal: model(state.assignments, 'id_asignacion', 'assignment'),
-  Usuario: model([], 'id_usuario', 'user'),
+  Usuario: model(state.users, 'id_usuario', 'user'),
   Sesion: { destroy: async () => 0 },
   TurnoCaja: model([], 'id_turno', 'turn'),
   PeriodoPago: model(state.periods, 'id_periodo', 'period'),
@@ -152,6 +155,7 @@ const models = {
   DetallePlanilla: model(state.payrollDetails, 'id_detalle_planilla', 'payrollDetail'),
   DetalleDeduccion: model(state.payrollDeductions, 'id_deduccion', 'payrollDeduction'),
 };
+models.Usuario.unscoped = () => models.Usuario;
 require.cache[require.resolve('../src/models/index.model')] = { exports: models };
 
 const purchasesService = require('../src/services/purchases.service');
@@ -267,4 +271,29 @@ test('payroll rejects a partially assigned quincena before creating a planilla',
     error => error.statusCode === 422,
   );
   assert.equal(state.payrolls.length, 0);
+});
+
+test('hiring creates the employee, branch assignment and forced-change login atomically', async () => {
+  reset();
+  state.branches.push(instance({ id_sucursal: 3, activa: true, nombre: 'Centro' }));
+
+  const result = await payrollService.saveEmployee({
+    nombre: 'Nueva persona',
+    dui: '12345678-9',
+    correo: 'nueva@example.test',
+    cargo: 'barista',
+    salarioMensual: 900,
+    fechaIngreso: '2020-01-01',
+    branchId: 3,
+    accessRole: 'CAJERO',
+    temporaryPassword: 'Temporary-password-2026!',
+  }, { branchId: 3, employeeId: 99, role: 'rrhh' });
+
+  assert.equal(result.nombre, 'Nueva persona');
+  assert.equal(state.employees.length, 1);
+  assert.equal(state.assignments.length, 1);
+  assert.equal(state.users.length, 1);
+  assert.equal(state.users[0].correo, 'nueva@example.test');
+  assert.equal(state.users[0].rol, 'CAJERO');
+  assert.equal(state.users[0].debe_cambiar_password, true);
 });

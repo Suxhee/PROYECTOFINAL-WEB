@@ -40,13 +40,21 @@ en una base existente con la secuencia faltante, ejecuta solo ese script.
 `01_tables.sql` usa el nombre fijo
 `origenes_sv` y solo crea la base si todavía no existe.
 
+En bases existentes, aplica también `database/migrations/13_password_onboarding.sql`
+antes de desplegar el flujo de cuentas de empleado y cambio obligatorio de
+contraseña temporal. Las cuentas nuevas/restablecidas quedan bloqueadas en los
+módulos hasta que el empleado actualice su contraseña.
+
 Para crear cuentas locales de prueba, ejecuta `database/09_demo_users.sql`
 después de instalar el esquema. Crea un usuario para cada rol y sus registros
 de empleado/sucursal necesarios. Las cuentas usan la contraseña `123` y el
 script restablece esa contraseña para esas seis cuentas al volver a ejecutarse.
 Es solo para desarrollo local; no lo ejecutes en producción. Si también quieres
 cargar el catálogo de demostración, ejecuta `database/08_data.sql` después del
-09.
+09. Ese script también crea, si aún no existen, tres sucursales de muestra:
+Multiplaza, Metrocentro y Galerías. A cada una le agrega dos cajas y el
+inventario inicial de demostración: 5000 g de café, 20000 ml de leche y 30
+galletas; al volver a ejecutarlo no reinicia las existencias existentes.
 
 ## Instalar y ejecutar
 

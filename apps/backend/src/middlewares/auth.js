@@ -20,4 +20,16 @@ async function auth(req,res,next){
     req.user=user;req.token=match[1];return next();
   } catch(error){return next(error);}
 }
-module.exports={auth};
+
+function requirePasswordChangeComplete(req, res, next) {
+  if (req.user?.mustChangePassword) {
+    return res.status(403).json({
+      success: false,
+      message: 'Debes cambiar tu contraseña antes de continuar.',
+      code: 'PASSWORD_CHANGE_REQUIRED',
+    });
+  }
+  return next();
+}
+
+module.exports = { auth, requirePasswordChangeComplete };

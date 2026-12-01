@@ -31,6 +31,7 @@ let nextTurnId = 1;
 let nextCashMovementId = 1;
 let nextInventoryMovementId = 1;
 let nextInvoiceSequence = 1;
+let detailBulkCreateOptions;
 
 function matches(record, where = {}) {
   return Reflect.ownKeys(where).every(key => {
@@ -117,6 +118,11 @@ const sequelize = {
 
 const Pedido = model(state.orders, 'id_pedido', () => nextOrderId++);
 const DetallePedido = model(state.details, 'id_detalle', () => nextDetailId++);
+const bulkCreateDetails = DetallePedido.bulkCreate;
+DetallePedido.bulkCreate = async (values, options) => {
+  detailBulkCreateOptions = options;
+  return bulkCreateDetails(values, options);
+};
 const FacturaPedido = model(state.invoices, 'id_factura_pedido', () => nextInvoiceId++);
 FacturaPedido.create = async values => {
   const invoice = row({
@@ -177,6 +183,7 @@ function reset() {
   nextCashMovementId = 1;
   nextInventoryMovementId = 1;
   nextInvoiceSequence = 1;
+  detailBulkCreateOptions = null;
 }
 
 const user = { id: 5, employeeId: 8, branchId: 3, role: 'cajero' };
@@ -252,6 +259,7 @@ test('ORM sale registers order, stock use, invoice, payment and idempotent repla
   assert.equal(state.payments.length, 1);
   assert.equal(Number(state.stocks[0].stock_actual), 8);
   assert.equal(state.inventoryMovements[0].cantidad, -2);
+  assert.equal(detailBulkCreateOptions.returning, false);
 });
 
 test('sale idempotency rejects reuse of a key with a different request', async () => {

@@ -36,9 +36,10 @@ function obtenerDatosSesion() {
         usuario?.branchId ?? sucursalAsignadaId
     );
 
-    // comprueba los permisos enviados por el backend
+    const role = String(usuario?.role ?? '').toLowerCase();
+    const puedeConsultarSucursales = ['admin', 'rrhh'].includes(role);
     const puedeCambiarSucursal =
-        usuario?.canSwitchBranch === true &&
+        role === 'admin' &&
         normalizarId(usuario?.assignedBranchId) !== null &&
         normalizarId(usuario?.branchId) !== null;
 
@@ -47,6 +48,7 @@ function obtenerDatosSesion() {
         sucursalAsignadaId,
         sucursalId,
         nombreSucursal: usuario?.branchName ?? '',
+        puedeConsultarSucursales,
         puedeCambiarSucursal
     };
 }
@@ -146,12 +148,12 @@ async function cargarSucursales() {
         return false;
     }
 
-    // comprueba si el usuario puede utilizar el selector
-    if (!estado.puedeCambiarSucursal) {
+    // La consulta de opciones también se usa al asignar empleados a una sucursal.
+    if (!estado.puedeConsultarSucursales) {
 
         actualizarEstado({
             sucursales: [],
-            error: 'No tienes permiso para cambiar de sucursal.'
+            error: 'No tienes permiso para consultar sucursales.'
         });
 
         return false;

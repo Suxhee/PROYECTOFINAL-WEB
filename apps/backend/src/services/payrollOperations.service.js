@@ -16,6 +16,7 @@ const {
 } = require('../models/index.model');
 const { id, text, amount } = require('../utils/validation');
 const { httpError } = require('../middlewares/errorHandler');
+const authService = require('./auth.service');
 
 function fail(status, message) {
   throw httpError(status, message);
@@ -232,6 +233,13 @@ async function saveEmployee(body = {}, user, rawEmployeeId) {
           id_empleado: created.id_empleado,
           activa: true,
         }, { transaction });
+        await authService.provisionEmployeeAccount({
+          employeeId: created.id_empleado,
+          email: values.correo,
+          branchId: destinationId,
+          role: body.accessRole,
+          password: body.temporaryPassword,
+        }, user, transaction);
         return Number(created.id_empleado);
       }
 
