@@ -74,32 +74,76 @@ function normalizeSaleRequest(body, user) {
     tarjeta: 'TARJETA',
     digital: 'DIGITAL',
   };
-  const paymentMethod = paymentMethods[body.metodoPago ?? body.paymentMethod];
-  if (!paymentMethod) fail(400, 'Método de pago inválido.');
 
-  const rawDocumentType = body.tipoComprobante ?? body.documentType;
-  const documentType = rawDocumentType === 'CF' ? 'FCF' : rawDocumentType;
-  const customer = normalizeCustomer(documentType, body.cliente ?? body.customer);
-  const turnId = id(body.turnoId ?? body.turnId, 'Turno');
+  const paymentMethod =
+    paymentMethods[body.metodoPago ?? body.paymentMethod];
+
+  if (!paymentMethod) {
+    fail(400, 'Método de pago inválido.');
+  }
+
+  const rawDocumentType =
+    body.tipoComprobante ?? body.documentType;
+
+  const documentType =
+    rawDocumentType === 'CF' ? 'FCF' : rawDocumentType;
+
+  const customer = normalizeCustomer(
+    documentType,
+    body.cliente ?? body.customer
+  );
+
+  const turnId = id(
+    body.turnoId ?? body.turnId,
+    'Turno'
+  );
+
   const rawItems = body.items ?? body.productos;
+
   if (!Array.isArray(rawItems) || rawItems.length === 0) {
     fail(400, 'La venta debe incluir al menos un producto.');
   }
+
   const items = rawItems.map(item => ({
-    productId: id(item?.productId ?? item?.productoId, 'Producto'),
-    quantity: id(item?.quantity ?? item?.cantidad, 'Cantidad'),
+    productId: id(
+      item?.productId ?? item?.productoId,
+      'Producto'
+    ),
+    quantity: id(
+      item?.quantity ?? item?.cantidad,
+      'Cantidad'
+    ),
   }));
-  const idempotencyKey = text(body.idempotencyKey, 'Clave de venta', 64);
-  const reference = paymentMethod === 'EFECTIVO'
-    ? null
-    : text(body.referencia ?? body.reference, 'Referencia', 100);
-  const receivedCents = paymentMethod === 'EFECTIVO'
-    ? cents(body.montoRecibido ?? body.amountReceived, 'Efectivo recibido')
-    : null;
+
+  const idempotencyKey = text(
+    body.idempotencyKey,
+    'Clave de venta',
+    64
+  );
+
+  const reference =
+    paymentMethod === 'EFECTIVO'
+      ? null
+      : text(
+          body.referencia ?? body.reference,
+          'Referencia',
+          100
+        );
+
+  const receivedCents =
+    paymentMethod === 'EFECTIVO'
+      ? cents(
+          body.montoRecibido ?? body.amountReceived,
+          'Efectivo recibido'
+        )
+      : null;
+
   if (paymentMethod === 'EFECTIVO' && receivedCents <= 0) {
     fail(400, 'El efectivo recibido debe ser mayor que cero.');
   }
+
   const orderType = body.tipoPedido ?? 'LOCAL';
+
   if (!['LOCAL', 'DOMICILIO', 'LLEVAR'].includes(orderType)) {
     fail(400, 'Tipo de pedido inválido.');
   }
@@ -112,18 +156,31 @@ function normalizeSaleRequest(body, user) {
     customer: customer?.clean ?? null,
     paymentMethod,
     reference,
-    amountReceived: receivedCents == null ? null : dollars(receivedCents),
+    amountReceived:
+      receivedCents == null
+        ? null
+        : dollars(receivedCents),
     items,
   };
+
   return {
     ...requestPayload,
     userId: id(user.id, 'Usuario'),
     employeeId: id(user.employeeId, 'Empleado'),
+
+    // Obtener el rol del usuario autenticado.
+    role: String(user.role).toLowerCase(),
+
     idempotencyKey,
     customerJson: customer?.serialized ?? null,
     receivedCents,
     requestHash: createHash('sha256')
-      .update(Buffer.from(JSON.stringify(requestPayload), 'utf16le'))
+      .update(
+        Buffer.from(
+          JSON.stringify(requestPayload),
+          'utf16le'
+        )
+      )
       .digest('hex')
       .toUpperCase(),
   };
@@ -139,25 +196,82 @@ function combineItems(items) {
   return quantities;
 }
 
-async function lockOpenTurn(turnId, branchId, transaction) {
-  const turn = await TurnoCaja.findByPk(turnId, { transaction });
-  if (!turn) fail(409, 'El turno no está abierto en la sucursal de la venta.');
-  const box = await Caja.findOne({
-    attributes: ['id_caja', 'id_sucursal'],
-    where: { id_caja: turn.id_caja, id_sucursal: branchId },
-    transaction,
-  });
-  if (!box || turn.fecha_cierre != null) {
-    fail(409, 'El turno no está abierto en la sucursal de la venta.');
+async function lockOpenTurn(
+  turnId,
+  branchId,
+  employeeId,
+  role,
+  transaction
+) {
+  // Verificar que el usuario tenga permiso para vender.
+  if (!['admin', 'gerente', 'cajero'].includes(role)) {
+    fail(403, 'No tienes permiso para realizar ventas.');
   }
 
-  const [locked] = await TurnoCaja.update({
-    monto_inicial: turn.monto_inicial,
-  }, {
-    where: { id_turno: turnId, id_caja: box.id_caja, fecha_cierre: null },
+  // Buscar el turno seleccionado.
+  const turn = await TurnoCaja.findByPk(turnId, {
     transaction,
   });
-  if (locked !== 1) fail(409, 'El turno ya no está abierto.');
+
+  if (!turn) {
+    fail(
+      409,
+      'El turno no está abierto en la sucursal de la venta.'
+    );
+  }
+
+  // Comprobar que la caja pertenezca a la sucursal
+  // seleccionada y que esté habilitada.
+  const box = await Caja.findOne({
+    attributes: [
+      'id_caja',
+      'id_sucursal',
+      'abierta',
+    ],
+    where: {
+      id_caja: turn.id_caja,
+      id_sucursal: branchId,
+      abierta: true,
+    },
+    transaction,
+  });
+
+  if (!box || turn.fecha_cierre != null) {
+    fail(
+      409,
+      'El turno no está abierto en la sucursal de la venta.'
+    );
+  }
+
+  // Solo el administrador puede vender
+  // utilizando el turno de otro empleado.
+  if (
+    role !== 'admin' &&
+    Number(turn.id_empleado) !== employeeId
+  ) {
+    fail(403, 'No tienes permiso para vender en este turno.');
+  }
+
+  // Bloquear temporalmente el turno durante la venta
+  // para evitar conflictos con el cierre de caja.
+  const [locked] = await TurnoCaja.update(
+    {
+      monto_inicial: turn.monto_inicial,
+    },
+    {
+      where: {
+        id_turno: turnId,
+        id_caja: box.id_caja,
+        fecha_cierre: null,
+      },
+      transaction,
+    }
+  );
+
+  if (locked !== 1) {
+    fail(409, 'El turno ya no está abierto.');
+  }
+
   return turn;
 }
 
@@ -341,11 +455,19 @@ async function registerSale(body = {}, user) {
     return await sequelize.transaction(
       { isolationLevel: Transaction.ISOLATION_LEVELS.SERIALIZABLE },
       async transaction => {
-        await lockOpenTurn(sale.turnId, sale.branchId, transaction);
+        await lockOpenTurn(
+          sale.turnId,
+          sale.branchId,
+          sale.employeeId,
+          sale.role,
+          transaction
+        );
         const existingInvoice = await invoiceForIdempotency(sale.idempotencyKey, transaction);
         if (existingInvoice) {
-          if (existingInvoice.solicitud_hash !== sale.requestHash) {
-            fail(409, 'La clave de idempotencia ya se usó con otra venta.');
+        if (
+          Number(existingInvoice.usuario_id) !== sale.userId ||
+          existingInvoice.solicitud_hash !== sale.requestHash
+          ) {            fail(409, 'La clave de idempotencia ya se usó con otra venta.');
           }
           return getSaleResult(existingInvoice, transaction);
         }
@@ -474,17 +596,52 @@ async function registerSale(body = {}, user) {
     );
   } catch (error) {
     const number = error.original?.number ?? error.parent?.number;
-    if (number !== 2601 && number !== 2627) throw error;
 
-    const existingInvoice = await invoiceForIdempotency(sale.idempotencyKey);
-    if (!existingInvoice) throw error;
-    if (existingInvoice.solicitud_hash !== sale.requestHash) {
-      fail(409, 'La clave de idempotencia ya se usó con otra venta.');
+    if (number !== 2601 && number !== 2627) {
+      throw error;
     }
-    return getSaleResult(existingInvoice);
+
+    return sequelize.transaction(
+      {
+        isolationLevel: Transaction.ISOLATION_LEVELS.SERIALIZABLE,
+      },
+      async transaction => {
+        // Verificar nuevamente los permisos sobre el turno.
+        await lockOpenTurn(
+          sale.turnId,
+          sale.branchId,
+          sale.employeeId,
+          sale.role,
+          transaction
+        );
+
+        const existingInvoice = await invoiceForIdempotency(
+          sale.idempotencyKey,
+          transaction
+        );
+
+        if (!existingInvoice) {
+          throw error;
+        }
+
+        if (
+          Number(existingInvoice.usuario_id) !== sale.userId ||
+          existingInvoice.solicitud_hash !== sale.requestHash
+        ) {
+          fail(
+            409,
+            'La clave de idempotencia ya se usó con otra venta.'
+          );
+        }
+
+        return getSaleResult(
+          existingInvoice,
+          transaction
+        );
+      }
+    );
   }
 }
-
 function mapSale(order, invoice) {
   return {
     id: Number(order.id_pedido),

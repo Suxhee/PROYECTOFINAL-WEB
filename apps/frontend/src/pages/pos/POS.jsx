@@ -1,8 +1,15 @@
 import { useState, useRef, useEffect } from 'react';
 import { Alert } from 'reactstrap';
 
-import useCajaEstado from '../../hooks/useCajaEstado.js';
-import useSucursal from '../../hooks/useSucursal.js';
+import useCajaEstado, {
+  obtenerTurnosVenta
+} from '../../hooks/useCajaEstado.js';
+
+import {
+  obtenerToken,
+  obtenerSesion
+} from '../../api/session.js';import useSucursal from '../../hooks/useSucursal.js';
+
 import {
   registrarVentaCajaSimulada,
   obtenerEstadoCaja
@@ -51,13 +58,14 @@ export default function POS() {
 
   // consultar el estado compartido de caja
   const {
-  caja,
-  abierta,
+  turnoVenta: caja,
+  turnosVenta,
   cargando,
   error,
   refrescar
   } = useCajaEstado();
 
+const abierta = Boolean(caja);
   // guardar el turno en el que se inicia el cobro
   const turnoCobro = useRef(null);
   const claveVenta = useRef(null);
@@ -106,6 +114,26 @@ export default function POS() {
 
   // controlar el numero de venta de prueba
   const [correlativo, setCorrelativo] = useState(1);
+
+  // Cancela el formulario si cambia el turno durante el cobro.
+  useEffect(() => {
+    if (!modalPago || bloqueoVenta.current) return;
+
+    if (
+      turnoCobro.current != null &&
+      turnoCobro.current !== caja?.id
+    ) {
+      setModalPago(false);
+
+      turnoCobro.current = null;
+      claveVenta.current = null;
+
+      setMensaje(
+        'Cambiaste de caja. Vuelve a iniciar el cobro.'
+      );
+    }
+  }, [caja?.id, modalPago]);
+
   // limpiar los datos del POS cuando cambia la sesion o sucursal
 
   useEffect(() => {
@@ -264,8 +292,8 @@ export default function POS() {
   };
 
   // comprueba si el usuario puede realizar ventas en la sucursal
+ // Comprueba los permisos para vender en la sucursal.
   const validarSucursalVenta = () => {
-
   if (!usuario) {
     return 'Debes iniciar sesión para realizar ventas.';
   }
@@ -278,13 +306,19 @@ export default function POS() {
     return 'No tienes una sucursal asignada.';
   }
 
-  if (consultandoOtraSucursal) {
+  const rol = String(usuario.role ?? '').toLowerCase();
+
+  if (!['admin', 'gerente', 'cajero'].includes(rol)) {
+    return 'No tienes permiso para realizar ventas.';
+  }
+
+  // Solo el administrador puede vender en otras sucursales.
+  if (consultandoOtraSucursal && rol !== 'admin') {
     return 'Solo puedes realizar ventas en tu sucursal asignada.';
   }
 
   return '';
   };
-
   // comprobar que el inventario este disponible
   const validarInventario = () => {
 
@@ -455,8 +489,8 @@ export default function POS() {
   };
 
   // comprobar el estado actual de caja
+  // Comprueba que exista un turno disponible para vender.
   const validarTurno = () => {
-
   if (cargando) {
     return 'Consultando el estado de caja.';
   }
@@ -465,14 +499,20 @@ export default function POS() {
     return error;
   }
 
-  if (abierta !== true || caja?.id == null) {
-    return 'Debes tener una caja abierta para realizar ventas.';
+  if (!turnosVenta?.length) {
+    return 'No hay turnos abiertos disponibles en esta sucursal.';
+  }
+
+  if (!caja && turnosVenta.length > 1) {
+    return 'Selecciona una caja desde la barra de navegación.';
+  }
+
+  if (!abierta || caja?.id == null) {
+    return 'Debes seleccionar un turno abierto para realizar ventas.';
   }
 
   return '';
-
   };
-
   
   // validar el pedido antes de iniciar el cobro
   const iniciarCobro = () => {
@@ -613,17 +653,40 @@ export default function POS() {
     let inventarioDescontado = false;
     try {
 
+      // Guardar la sesión con la que se inició la confirmación.
+      const tokenVenta = obtenerToken();
+      const sucursalVenta = Number(sucursalId);
+
+      // Consultar los turnos directamente desde el servidor.
       const respuestaEstado = await obtenerEstadoCaja();
       const estadoActual = respuestaEstado?.data ?? respuestaEstado;
+      const turnosActuales = obtenerTurnosVenta(estadoActual);
 
-      // comprobar que la caja siga abierta
-      if (!estadoActual.abierta) {
-      throw new Error('La caja se encuentra cerrada.');
+      // Comprobar que el turno seleccionado siga disponible.
+      const turnoVigente = turnosActuales.find(
+        turno => turno.id === Number(venta.cajaId)
+      );
+
+      if (!turnoVigente) {
+        throw new Error(
+          'El turno seleccionado ya no está disponible. Vuelve a iniciar el cobro.'
+        );
       }
 
-      // comprobar que el turno siga siendo el mismo
-      if (estadoActual.caja?.id !== venta.cajaId) {
-      throw new Error('El turno cambió. Vuelve a iniciar el cobro.');
+      // Evitar registrar el pedido si cambió la sesión o sucursal.
+      const sesionActual = obtenerSesion()?.user;
+
+      if (
+        tokenVenta !== obtenerToken() ||
+        sucursalVenta !== Number(
+          sesionActual?.branchId ??
+          sesionActual?.assignedBranchId ??
+          sesionActual?.id_sucursal
+        )
+      ) {
+        throw new Error(
+          'La sesión o sucursal cambió durante el cobro.'
+        );
       }
 
       if (!modoDemostracion) {
