@@ -51,8 +51,8 @@ async function guardarInsumo(req, res, updating = false) {
     : null;
   if (updating && !existing) fail(404, 'Insumo no encontrado.');
 
-  const name = text(body.name ?? existing?.name, 'Nombre', 100);
-  const unit = text(body.unit ?? existing?.unit, 'Unidad', 10);
+  const name = text(body.name ?? existing?.name, 'Nombre', 150);
+  const unit = text(body.unit ?? existing?.unit, 'Unidad', 30);
   const cost = amount(body.cost ?? body.unitCost ?? existing?.unitCost ?? 0, 'Costo');
   const minimum = stock(
     body.minStock ?? body.minimumQuantity ?? existing?.minimumQuantity ?? 0,
