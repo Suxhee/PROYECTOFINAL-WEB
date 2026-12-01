@@ -377,39 +377,11 @@ también deben verificarse con el backend definitivo.
 Si los contratos cambian, la adaptación deberá realizarse
 principalmente en el servicio, sin reescribir la interfaz.
 
-## 13. Pruebas automatizadas
-
-En la fase 7 se ejecutaron doce pruebas automatizadas sobre el
-almacenamiento simulado y la emisión de notificaciones.
-
-| Prueba | Resultado |
+## 13. Pruebas automatizadas y compilación
+| Archivo | Alcance |
 |---|---|
-| Entrada de compra | Exitosa |
-| Compra duplicada | Exitosa |
-| Descuento de empacados | Exitosa |
-| Venta duplicada | Exitosa |
-| Venta mixta | Exitosa |
-| Venta fallida sin cambios persistidos | Exitosa |
-| Stock insuficiente | Exitosa |
-| Cantidades enteras | Exitosa |
-| Productos activos | Exitosa |
-| Condición de alerta de stock mínimo | Exitosa |
-| Validación de sucursal | Exitosa |
-| Emisión de notificaciones | Exitosa |
-
-También se verificó la compilación del frontend mediante:
-
-    npm run build
-
-Resultado: compilación exitosa con 281 módulos procesados.
-
-### Pruebas permanentes de la fase 9
-
-| Archivo | Cantidad | Alcance |
-|---|---:|---|
-| tests/inventario.test.js | 27 | CRUD simulado, recetas, movimientos, condiciones de alertas y notificaciones. |
-| tests/inventario-api.test.js | 16 | Métodos HTTP, rutas, adaptación de datos, errores y ausencia de peticiones duplicadas de movimientos. |
-| Total | 43 | Pendientes de ejecución al preparar esta actualización. |
+| tests/inventario.test.js | CRUD simulado, recetas, movimientos, condiciones de alertas y notificaciones. |
+| tests/inventario-api.test.js | Métodos HTTP, rutas, adaptación de datos, errores y prevención de peticiones duplicadas de movimientos. |
 
 Desde la raíz del repositorio, ejecutar:
 
@@ -426,9 +398,6 @@ Las pruebas de alertas comprueban condiciones numéricas, no el hook
 de React. Las pruebas HTTP verifican los contratos previstos, no
 la comunicación con un servidor real. No incluyen pruebas visuales
 de formularios ni integración completa con compras y POS.
-
-La compilación mencionada anteriormente corresponde a la fase 7;
-la compilación final de la fase 9 está pendiente.
 
 ## 14. Consideraciones y limitaciones
 
@@ -456,39 +425,3 @@ inventario, compras, ventas y los componentes compartidos.
 La implementación de las transacciones reales, el control
 de concurrencia y la persistencia definitiva corresponden
 al backend.
-
-## 16. Resultados de la validación final
-
-Fecha de validación: 28 de noviembre de 2026.
-
-### Pruebas automatizadas
-
-| Grupo de pruebas | Total | Aprobadas | Fallidas |
-|---|---:|---:|---:|
-| Inventario y lógica simulada | 27 | 27 | 0 |
-| Servicios HTTP simulados | 16 | 16 | 0 |
-| Total | 43 | 43 | 0 |
-
-Tiempo de ejecución: 418.7096 ms.
-
-Resultado: todas las pruebas automatizadas fueron exitosas.
-
-### Compilación de producción
-
-- Herramienta: Vite 6.4.6.
-- Módulos procesados: 281.
-- Tiempo de compilación: 4.94 segundos.
-- Resultado: compilación exitosa.
-
-### Alcance de la validación
-
-Se verificó la lógica simulada del inventario, los movimientos
-de existencias, las condiciones de alertas, las notificaciones,
-la generación de peticiones HTTP y la transformación de datos.
-
-Las pruebas HTTP utilizan respuestas simuladas. La integración
-con el backend real y las pruebas visuales de los componentes
-no forman parte de esta validación.
-
-Los contratos HTTP definitivos deben verificarse cuando los
-módulos del sistema se encuentren integrados.

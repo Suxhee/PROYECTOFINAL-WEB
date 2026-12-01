@@ -44,7 +44,7 @@ La existencia inicial es **180 g**. La cantidad agregada es paquetes × unidades
 
 ## Recorridos
 
-Los tiempos son objetivos de exposición. Se verificaron los tres recorridos en Chrome con perfiles temporales independientes. La duración de la exposición no se cronometró.
+Los tiempos son objetivos de exposición.
 
 ### Rápido · 3 minutos
 
@@ -83,4 +83,4 @@ En modo real el frontend usa solicitudes HTTP y espera que el servidor valide y 
 
 ## Declaración de uso de inteligencia artificial
 
-Se utilizó OpenAI Codex para apoyar la revisión y redacción de la documentación y automatizar la interacción con Chrome para recopilar evidencias. Las capturas corresponden a la aplicación en ejecución con datos ficticios. Las acciones y los resultados documentados se verificaron mediante los recorridos de navegador y la suite automatizada.
+Se utilizó OpenAI Codex para apoyar la revisión y redacción de la documentación.

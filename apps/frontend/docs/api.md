@@ -103,6 +103,7 @@ En modo real se consultan los proveedores activos e inactivos mediante los pará
 | Frontend | Backend |
 |---|---|
 | compania | name |
+| nombreContacto | contact |
 | correo | email |
 | telefono | phone |
 | direccion | address |
@@ -110,7 +111,7 @@ En modo real se consultan los proveedores activos e inactivos mediante los pará
 
 El archivo `src/api/comprasAdaptadores.js` realiza las transformaciones necesarias.
 
-El nombre de contacto se solicita únicamente en modo simulado, debido a que el contrato del backend revisado no contempla este campo.
+El nombre del contacto es obligatorio en modo simulado y en modo real. El adaptador lo envía como `contact`.
 
 Los campos NIT y NRC pueden recibirse del backend, pero su captura desde el formulario todavía no está incorporada.
 
@@ -121,6 +122,7 @@ POST `/purchases/suppliers`.
 ```json
 {
   "name": "Distribuidora de alimentos",
+  "contact": "Contacto de pedidos",
   "email": "proveedor@ejemplo.com",
   "phone": "77778888",
   "address": "San Salvador",
@@ -133,7 +135,7 @@ El estado activo se admite en la actualización de proveedores. Su tratamiento d
 ### Validaciones del frontend
 
 - Compañía obligatoria, máximo 50 caracteres.
-- Contacto obligatorio en modo simulado, máximo 50 caracteres.
+- Contacto obligatorio en ambos modos, máximo 50 caracteres.
 - Correo válido, máximo 50 caracteres.
 - Teléfono opcional de ocho dígitos.
 - Dirección opcional, máximo 100 caracteres.
@@ -308,7 +310,7 @@ GET `/purchases/payables`.
 - Las compras al contado se consideran pagadas.
 - Las compras al crédito se consideran pendientes.
 - Las compras pagadas no forman parte de la deuda.
-- El saldo pendiente corresponde al total de la factura mientras no existan abonos parciales.
+- El saldo pendiente se reduce con los pagos registrados. Sin pagos previos, equivale al total de la factura.
 - Una factura está vencida cuando su fecha límite es anterior a la fecha actual.
 - Una factura que vence el día actual todavía se considera pendiente y no vencida.
 
@@ -320,11 +322,11 @@ GET `/purchases/payables`.
 
 ### Registro de pagos
 
-El contrato del backend contempla el endpoint:
+En modo real, Cuentas por pagar permite elegir el medio y pulsar **Pagar** en la fila de una factura. La confirmación muestra el saldo que se registrará. La interfaz envía el saldo completo y actualiza la lista tras el registro. El sistema registra el pago, sin realizar transferencias externas.
 
-PATCH `/purchases/:id/pay`.
+La API admite `PATCH /purchases/:id/pay`, donde `id` identifica la compra al crédito de la sucursal consultada. El cuerpo requiere `paymentMethod` (`efectivo`, `transferencia`, `tarjeta` o `cheque`) y admite `amount` como importe positivo que no exceda el saldo. Si se omite `amount`, se registra el saldo completo. La respuesta devuelve el detalle actualizado de la compra con `{ success: true, data }`.
 
-Esta operación todavía no está incorporada a la interfaz del frontend.
+En modo simulado se pueden consultar las obligaciones, pero el servicio no admite registrar el pago.
 
 ## Manejo de respuestas y errores
 
@@ -344,8 +346,7 @@ El botón de registro permanece deshabilitado mientras se procesa la solicitud.
 - La conexión con el backend real todavía requiere validación.
 - Se utiliza provisionalmente la sucursal 1 en modo simulado.
 - El contexto de sucursal en modo real requiere confirmación.
-- No se gestionan abonos parciales.
-- No se registran pagos desde la interfaz.
+- La interfaz registra el saldo completo en modo real. Los importes parciales se admiten mediante la API.
 - No se dispone de información sobre órdenes de compra pendientes de recepción.
 - La interfaz de inicio de sesión y la protección de rutas están pendientes.
 - La persistencia local no sustituye las transacciones de SQL Server.

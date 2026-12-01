@@ -18,7 +18,7 @@ El módulo de Compras y Proveedores dispone de las siguientes funcionalidades:
 
 El frontend dispone de servicios preparados para consumir los endpoints del backend y adaptadores para transformar las estructuras de datos.
 
-La comunicación HTTP ha sido verificada mediante pruebas automatizadas con respuestas simuladas. La integración con el servidor real continúa pendiente de validación.
+Las pruebas del cliente HTTP pueden usar respuestas simuladas. En modo real, los servicios dependen del contrato del servidor.
 
 ## 2. Modos de funcionamiento
 
@@ -102,12 +102,13 @@ También normaliza las respuestas recibidas para conservar la estructura utiliza
 | Frontend | Backend |
 |---|---|
 | compania | name |
+| nombreContacto | contact |
 | correo | email |
 | telefono | phone |
 | direccion | address |
 | activo | active |
 
-El campo de nombre de contacto se mantiene disponible en modo simulado, pero no se solicita en modo real debido a que el contrato de registro de proveedores revisado no contempla su almacenamiento.
+El nombre del contacto es obligatorio al registrar o editar proveedores en ambos modos. El backend real recibe y almacena el campo `contact`.
 
 ### 5.2. Compras
 
@@ -158,6 +159,14 @@ Esta transformación conserva el importe de la compra, sujeto a las reglas de pr
 El frontend solicita una fecha límite de pago.
 
 El adaptador calcula la diferencia en días entre la fecha de compra y la fecha límite para generar el campo `creditDays` requerido por el backend.
+
+### Registro de pagos a proveedores
+
+En modo real, Cuentas por pagar permite elegir el medio y pulsar **Pagar** en la fila de una factura. La confirmación muestra el saldo que se registrará. La interfaz envía el saldo completo y actualiza la lista tras el registro. El sistema registra el pago, sin realizar transferencias externas.
+
+La API admite `PATCH /purchases/:id/pay`, donde `id` identifica la compra al crédito de la sucursal consultada. El cuerpo requiere `paymentMethod` (`efectivo`, `transferencia`, `tarjeta` o `cheque`) y admite `amount` como importe positivo que no exceda el saldo. Si se omite `amount`, se registra el saldo completo. La respuesta devuelve el detalle actualizado de la compra con `{ success: true, data }`.
+
+En modo simulado se consultan los saldos. El servicio de pago requiere el backend real.
 
 ## 6. Historial y paginación
 
@@ -267,20 +276,6 @@ node --experimental-test-module-mocks --test apps/frontend/tests/*.test.js
 
 El parámetro experimental permite simular módulos de JavaScript durante las pruebas sin modificar el código de producción.
 
-### 10.2. Resultados
-
-Fecha de verificación: 29/11/2026.
-
-Entorno: Node.js v24.20.0 y Vite v6.4.6.
-
-| Indicador | Resultado |
-|---|---:|
-| Módulos compilados | 306 |
-| Tiempo de compilación | 7.21 segundos |
-| Pruebas generales ejecutadas | 121 |
-| Pruebas aprobadas | 121 |
-| Pruebas fallidas | 0 |
-
 Las pruebas HTTP utilizan respuestas simuladas y no requieren una conexión activa con SQL Server.
 
 ## 11. Limitaciones y actividades pendientes
@@ -290,15 +285,14 @@ Las pruebas HTTP utilizan respuestas simuladas y no requieren una conexión acti
 - Integrar la interfaz visual de inicio de sesión y protección de rutas.
 - Confirmar el tratamiento de sucursales en modo real.
 - Verificar las transacciones de compras e inventario en SQL Server.
-- Incorporar el registro de pagos desde la interfaz.
-- Confirmar los requisitos relacionados con abonos parciales.
+- La interfaz registra el saldo completo en modo real. La API admite importes parciales; la pantalla no permite ingresarlos.
 - Incorporar información sobre órdenes de compra pendientes de recepción.
 - Verificar las reglas definitivas de precisión y redondeo monetario.
 - Comprobar específicamente los fallos de almacenamiento durante la edición de proveedores.
 
 El almacenamiento simulado está destinado al desarrollo y demostración. No sustituye una base de datos transaccional ni garantiza la consistencia de operaciones concurrentes entre diferentes usuarios.
 
-La comprobación con servidor real debe resolver el contrato de contacto, sucursal, conversión de paquetes y `cant_unidad`, tipos de documento, categorías e importaciones de modelos. El registro transaccional, la precisión de costo unitario, la autorización y la respuesta ante una confirmación perdida también quedan pendientes. En demostración, la recuperación de datos dañados y las escrituras concurrentes entre pestañas requieren coordinación con Inventario. [Escenario verificado en demostración](demostracion-compras.md)
+Para revisar los datos de ejemplo y los pasos de presentación, consulta la [guía de demostración](demostracion-compras.md). La integración con el servidor requiere acordar el contexto de sucursal, conversión de paquetes y `cant_unidad`, tipos de documento, categorías y precisión del costo unitario. La autorización, el registro transaccional y el manejo de respuestas perdidas pertenecen al flujo real.
 
 ## 12. Referencias históricas del repositorio
 

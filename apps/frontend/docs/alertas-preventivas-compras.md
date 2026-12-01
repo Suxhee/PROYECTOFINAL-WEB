@@ -129,26 +129,7 @@ ajustarse según las necesidades del restaurante.
 - Pruebas unitarias con node:test.
 - Aserciones con node:assert/strict.
 
-## 6. Pruebas realizadas
-
-### Pruebas manuales
-
-- Proyección de existencias.
-- Detección de exceso de inventario.
-- Detección de abastecimiento insuficiente.
-- Recomendaciones de cantidades.
-- Validación de cantidades inválidas.
-- Comparación de precios unitarios.
-- Comparación de compras históricas.
-- Actualización del historial local.
-- Detección de próximos vencimientos.
-- Ordenamiento de alertas.
-- Diseño responsivo.
-- Regresión de funcionalidades anteriores.
-
-Resultados satisfactorios según las comprobaciones manuales
-realizadas por el desarrollador.
-
+## 6. Comandos de desarrollo
 ### Pruebas automatizadas
 
 Archivo: tests/alertas-compras.test.js
@@ -157,19 +138,11 @@ Comando de ejecución:
 
     node --test tests/alertas-compras.test.js
 
-Resultado reportado:
-
-- Total: 22.
-- Aprobadas: 22.
-- Fallidas: 0.
-
 ### Compilación
 
 Comando:
 
     npm run build
-
-Resultado reportado: compilación satisfactoria.
 
 ## 7. Limitaciones actuales
 
@@ -181,7 +154,7 @@ Resultado reportado: compilación satisfactoria.
 - El umbral de exceso no representa una capacidad máxima
   real de almacenamiento.
 - No se consideran predicciones de demanda futura.
-- No se han implementado abonos parciales.
+- Cuentas por pagar registra el saldo completo desde la pantalla en modo real. La API admite abonos parciales.
 - No existe actualización automática de vencimientos al
   cambiar de día.
 - No se envían notificaciones externas.

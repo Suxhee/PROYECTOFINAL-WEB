@@ -34,7 +34,7 @@ Para utilizar el módulo se requiere:
 - Acceso a la aplicación en ejecución.
 - Disponibilidad del frontend del sistema.
 
-Durante las pruebas locales, la aplicación se encuentra disponible en:
+La dirección de acceso en desarrollo local es:
 
 http://127.0.0.1:5173
 
@@ -161,13 +161,13 @@ El formulario contiene los siguientes campos:
 | Campo | Obligatorio | Restricción |
 |---|---|---|
 | Compañía | Sí | Máximo 50 caracteres. |
-| Nombre del contacto | Solo en modo simulado | Máximo 50 caracteres. |
+| Nombre del contacto | Sí, en ambos modos | Máximo 50 caracteres. |
 | Correo electrónico | Sí | Formato válido y máximo 50 caracteres. |
 | Teléfono | No | 8 dígitos si se proporciona. |
 | Dirección | No | Máximo 100 caracteres. |
 | Proveedor activo | No | Activado de manera predeterminada. |
 
-El campo Nombre del contacto se encuentra disponible únicamente en modo de demostración, debido a que el contrato actual del backend no contempla este dato.
+Completa **Nombre del contacto** tanto en modo de demostración como en modo real.
 
 Los campos identificados con un asterisco son obligatorios.
 
@@ -454,7 +454,7 @@ Tomando como ejemplo una compra de $67.80:
 
 Si el usuario cambia la condición de Crédito a Contado antes de registrar la compra, el sistema elimina automáticamente la fecha límite ingresada.
 
-Actualmente, el módulo permite consultar las obligaciones pendientes, pero no registrar abonos parciales ni procesar pagos reales a proveedores.
+En modo real puedes registrar el pago del saldo desde **Cuentas por pagar**.
 ## 9. Historial de compras
 
 La pestaña Historial de compras permite consultar las compras registradas en el sistema, independientemente de su condición y estado de pago.
@@ -594,7 +594,7 @@ Las columnas disponibles son:
 | Saldo pendiente | Importe que permanece pendiente de pago. |
 | Estado | Indica si la factura está pendiente de pago o vencida. |
 
-En la implementación actual, el saldo pendiente de una factura no pagada corresponde al importe total de la compra, debido a que todavía no se gestionan abonos parciales.
+El **Saldo pendiente** es el importe que queda por pagar. Si aún no hay pagos, equivale al **Total de factura**.
 
 Las compras pagadas no aparecen en esta tabla.
 
@@ -623,7 +623,14 @@ Una factura cuya fecha límite corresponde al día actual todavía no se conside
 
 Las alertas de próximos vencimientos se describen en la sección 11.5 de este manual.
 
-La funcionalidad de cuentas por pagar es actualmente informativa. No permite realizar transferencias, registrar abonos parciales ni procesar pagos reales a proveedores.
+### 10.4. Registrar el pago del saldo
+
+1. En **Cuentas por pagar**, localiza la factura y comprueba el **Saldo pendiente**.
+2. En la columna **Pago**, selecciona el medio utilizado: **Efectivo**, **Transferencia**, **Tarjeta** o **Cheque**.
+3. Pulsa **Pagar**. Revisa el importe y el proveedor en la confirmación.
+4. Confirma el registro. Aparecerá el mensaje de factura pagada y la lista se actualizará. La factura saldrá de la lista cuando su saldo llegue a cero.
+
+En modo real la pantalla registra el saldo completo. Si el medio fue **Transferencia**, ese valor identifica cómo se efectuó el pago. La transferencia se realiza fuera del sistema. En modo de demostración puedes consultar los saldos.
 
 ## 11. Alertas preventivas
 
@@ -784,7 +791,7 @@ La detección de posibles compras duplicadas mediante órdenes pendientes de rec
 | Campo | Validación |
 |---|---|
 | Compañía | Obligatorio, máximo 50 caracteres. |
-| Nombre del contacto | Obligatorio únicamente en modo simulado, máximo 50 caracteres. |
+| Nombre del contacto | Obligatorio en ambos modos, máximo 50 caracteres. |
 | Correo electrónico | Obligatorio, formato válido y máximo 50 caracteres. |
 | Teléfono | Opcional; si se proporciona, debe contener ocho dígitos. |
 | Dirección | Opcional, máximo 100 caracteres. |
@@ -923,8 +930,8 @@ Como la fecha límite corresponde a los próximos cinco días, debe aparecer una
 4. Eliminar los datos del navegador puede provocar la pérdida de los registros simulados.
 5. La integración con el backend real y SQL Server requiere verificación.
 6. La sucursal utilizada en modo simulado corresponde provisionalmente al identificador 1.
-7. No se encuentra disponible el registro de abonos parciales.
-8. No se procesan pagos a proveedores desde la interfaz.
+7. La pantalla registra el saldo completo y no ofrece un campo para ingresar abonos parciales.
+8. El registro de pagos requiere modo real. La aplicación no realiza transferencias externas.
 9. No se permite editar, eliminar ni anular compras desde el historial.
 10. La detección de órdenes de compra pendientes de recepción continúa pendiente.
 11. El umbral preventivo de exceso no representa una capacidad máxima real de almacenamiento.
@@ -933,110 +940,8 @@ Como la fecha límite corresponde a los próximos cinco días, debe aparecer una
 14. Los vencimientos requieren una nueva evaluación de la pantalla al cambiar de día.
 15. La interfaz visual de inicio de sesión requiere integración adicional.
 16. La integración financiera entre compras y caja continúa pendiente.
-17. El nombre del contacto del proveedor se encuentra disponible únicamente en modo simulado.
+17. El nombre del contacto del proveedor es obligatorio en ambos modos.
 
 La versión actual permite demostrar las funcionalidades del frontend, la persistencia local y la integración simulada entre compras e inventario.
 
 El funcionamiento definitivo con la base de datos requiere pruebas conjuntas con el backend.
-
-## 15. Capturas y evidencias
-
-Las siguientes evidencias muestran las funcionalidades del módulo de compras y proveedores durante su ejecución en el entorno de demostración.
-
-Las 16 capturas se tomaron en Chrome con un perfil temporal y el diseño de B20 y las validaciones de B21. Las operaciones se realizaron con datos iniciales simulados y el proveedor ficticio de la [guía de demostración](../demostracion-compras.md).
-
-### 15.1. Listado de proveedores
-
-![Listado de proveedores](../evidencias/compras/01-proveedores.png)
-
-Figura 1. Consulta de proveedores registrados y sus estados.
-
-### 15.2. Registro de proveedores
-
-![Registro de proveedor](../evidencias/compras/02-registro-proveedor.png)
-
-Figura 2. Formulario para registrar un nuevo proveedor.
-
-### 15.3. Edición de proveedores
-
-![Edición de proveedor](../evidencias/compras/03-editar-proveedor.png)
-
-Figura 3. Formulario para actualizar la información de un proveedor existente.
-
-### 15.4. Nueva compra
-
-![Nueva compra](../evidencias/compras/04-nueva-compra.png)
-
-Figura 4. Formulario de registro de facturas de compra.
-
-### 15.5. Compra al contado
-
-![Compra al contado](../evidencias/compras/05-compra-contado.png)
-
-Figura 5. Registro de datos y cálculo de importes de una compra al contado.
-
-### 15.6. Compra al crédito
-
-![Compra al crédito](../evidencias/compras/06-compra-credito.png)
-
-Figura 6. Selección de la condición de pago al crédito y fecha límite de pago.
-
-### 15.7. Confirmación de compra
-
-![Compra registrada](../evidencias/compras/07-compra-registrada.png)
-
-Figura 7. Mensaje de confirmación del registro de una compra.
-
-### 15.8. Historial de compras
-
-![Historial de compras](../evidencias/compras/08-historial.png)
-
-Figura 8. Consulta de las facturas registradas.
-
-### 15.9. Filtros del historial
-
-![Filtros del historial](../evidencias/compras/09-filtros-historial.png)
-
-Figura 9. Aplicación de filtros por proveedor y estado de pago.
-
-### 15.10. Cuentas por pagar
-
-![Cuentas por pagar](../evidencias/compras/10-cuentas-por-pagar.png)
-
-Figura 10. Indicadores financieros y obligaciones pendientes con proveedores.
-
-### 15.11. Alertas preventivas de inventario
-
-![Alertas de inventario](../evidencias/compras/11-alertas-inventario.png)
-
-Figura 11. Advertencia preventiva relacionada con las existencias proyectadas.
-
-### 15.12. Incremento de precios
-
-![Alerta de incremento de precio](../evidencias/compras/12-alerta-precio.png)
-
-Figura 12. Advertencia generada mediante la comparación de costos unitarios históricos.
-
-### 15.13. Próximos vencimientos
-
-![Próximos vencimientos](../evidencias/compras/13-vencimientos.png)
-
-Figura 13. Alertas de facturas próximas a su fecha límite de pago.
-
-### 15.14. Validaciones del formulario
-
-![Validaciones](../evidencias/compras/14-validaciones.png)
-
-Figura 14. Mensajes de validación durante el registro de compras.
-
-### 15.15. Diseño responsivo
-
-![Diseño responsivo](../evidencias/compras/15-diseno-responsivo.png)
-
-Figura 15. Adaptación de la interfaz del módulo a dispositivos móviles.
-
-### 15.16. Protección de cambios sin guardar
-
-![Confirmación antes de descartar una factura sin guardar](../evidencias/compras/16-cambios-sin-guardar.png)
-
-Figura 16. Confirmación antes de abandonar una factura modificada al elegir otra pestaña.

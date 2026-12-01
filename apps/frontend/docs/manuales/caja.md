@@ -21,7 +21,7 @@ El módulo permite administrar la apertura y el cierre de turnos de caja y consu
 
 En la sección **Último cierre** puedes consultar el cajero responsable, la diferencia total y las observaciones registradas.
 
-## Pruebas y validaciones
+## Validaciones
 
 - Monto negativo.
 - Ausencia de cajero.

@@ -81,21 +81,8 @@ los módulos correspondientes.
 - Incorporación de una pantalla para rutas inexistentes.
 - Implementación de un componente ErrorBoundary.
 - Implementación de alertas preventivas de compras.
-- Ejecución satisfactoria de 22 pruebas automatizadas de alertas.
 - Elaboración del manual de usuario de compras y proveedores.
 - Elaboración de la documentación de arquitectura técnica.
-
-### 6.2. Actividades verificadas experimentalmente
-
-- Instalación limpia de dependencias en Windows.
-- Instalación y compilación en Linux mediante Docker.
-- Compilación de producción del frontend.
-- Distribución de archivos estáticos mediante Nginx.
-- Verificación de rutas de la SPA mediante Nginx.
-- Verificación del proxy mediante un servicio temporal de prueba.
-
-Las modificaciones experimentales de dependencias se
-realizaron en una copia independiente del repositorio.
 
 Su incorporación definitiva requiere coordinación
 y aprobación del equipo.
@@ -113,24 +100,7 @@ y aprobación del equipo.
 - Despliegue público del sistema.
 - Validación integral de la versión final.
 
-Las funcionalidades verificadas en modo de demostración
-no deben considerarse automáticamente integradas con
-el backend ni con la base de datos.
-
-## 7. Verificaciones realizadas
-
-| Verificación | Resultado |
-|---|---|
-| Estructura de carpetas | Correcta |
-| Configuración de rutas | Correcta |
-| Dependencias instaladas | Verificadas |
-| Componentes compartidos | Verificados |
-| Directorio de trabajo Git | Limpio antes de documentar |
-| Cambios acumulados | Sin errores de espacios |
-| Compilación de producción | Exitosa |
-
-La compilación se realizó con Vite 6.4.6,
-transformando 281 módulos en 4.20 segundos.
+El modo de demostración utiliza datos simulados. La integración real depende del backend y de la base de datos.
 
 ## 8. Limitaciones actuales
 
@@ -139,6 +109,3 @@ El módulo de compras funciona con datos simulados.
 La integración definitiva depende de la
 implementación del backend y de la disponibilidad
 de las ramas de los demás integrantes.
-
-La compilación exitosa no garantiza por sí sola
-el funcionamiento de todos los módulos integrados.

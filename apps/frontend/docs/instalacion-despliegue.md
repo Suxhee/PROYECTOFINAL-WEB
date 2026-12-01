@@ -2,9 +2,7 @@
 
 ## 1. Objetivo
 
-Documentar el procedimiento de instalación, compilación y despliegue local del frontend del sistema ERP/POS Restaurante Orígenes SV, garantizando su reproducibilidad en los entornos evaluados.
-
-Fecha de verificación inicial: 27 de noviembre de 2026.
+Documentar el procedimiento de instalación, compilación y despliegue local del frontend del sistema ERP/POS Restaurante Orígenes SV, para el desarrollo local.
 
 Última actualización: 29 de noviembre de 2026.
 
@@ -23,10 +21,9 @@ Fecha de verificación inicial: 27 de noviembre de 2026.
 ## 3. Requisitos del sistema
 
 - Node.js 20.19 o superior, respetando los requisitos de las dependencias.
-- Node.js v24.20.0 como versión verificada para ejecutar la compilación y las pruebas automatizadas actuales.
 - npm.
 - Git.
-- Docker Desktop para las pruebas de despliegue local.
+- Docker Desktop para el despliegue local con contenedores.
 - SQL Server para la integración con el backend real.
 
 ## 4. Instalación del proyecto
@@ -48,16 +45,7 @@ npm install
 ```
 
 Este procedimiento instala las dependencias y genera
-un nuevo archivo package-lock.json.
-
-La instalación reproducible fue verificada anteriormente
-con una configuración experimental corregida del archivo lock.
-
-Después de integrar los cambios de develop, la configuración
-definitiva de dependencias requiere una nueva revisión.
-
-La incorporación del archivo lock y cualquier modificación
-de versiones compartidas debe coordinarse con el equipo.
+un nuevo archivo package-lock.json. Coordina cualquier cambio del lockfile o de versiones compartidas con el equipo.
 
 ## 5. Variables de entorno
 
@@ -182,42 +170,9 @@ proxy_pass http://backend:3000/api/;
 
 El nombre backend debe resolverse dentro de la infraestructura de despliegue.
 
-## 10. Pruebas de despliegue con Docker
+## 10. Despliegue local con Docker y rutas SPA
 
-Se utilizó la imagen nginx:stable-alpine y una red independiente denominada origenes-prueba-net.
-
-Se crearon dos contenedores:
-
-- origenes-gateway-prueba: servidor del frontend compilado.
-- origenes-backend-prueba: servidor HTTP temporal para comprobar el proxy inverso.
-
-La configuración original de Nginx fue utilizada sin modificaciones.
-
-La aplicación se publicó localmente en el puerto 8080.
-
-El endpoint temporal /api/health respondió con HTTP 200 y contenido JSON.
-
-El backend temporal no implementa operaciones de negocio ni conexión a SQL Server.
-
-## 11. Verificación de rutas SPA
-
-| Ruta | Resultado HTTP |
-|---|---|
-| / | 200 |
-| /pos | 200 |
-| /compras | 200 |
-| /inventario | 200 |
-| /caja | 200 |
-| /rrhh | 200 |
-| /ruta-inexistente | 200 |
-| /api/health | 200 |
-| /api/ruta-inexistente | 404 |
-
-Se comprobó mediante SHA-256 que todas las rutas del frontend entregan el mismo documento HTML.
-
-También se verificó la disponibilidad de los recursos JavaScript, CSS y SVG con sus respectivos tipos de contenido.
-
-Se completaron satisfactoriamente las 12 pruebas visuales mediante Nginx, incluyendo navegación, recarga de rutas, registro de proveedores, registro de facturas, alertas preventivas, cuentas por pagar, página de error y revisión de la consola del navegador.
+La imagen `nginx:stable-alpine` puede servir el frontend compilado y compartir una red de Docker con el servicio HTTP al que reenvía `/api`. El puerto local puede publicarse en `8080`. Configura el respaldo a `index.html` para que sea posible abrir o recargar rutas del frontend como `/pos` o `/compras`. Las rutas bajo `/api` deben conservar la respuesta del servidor de destino.
 
 ## 12. Corrección de dependencias de Rollup
 
@@ -227,9 +182,7 @@ El problema impedía ejecutar la compilación del frontend.
 
 En una copia independiente del repositorio se regeneró el archivo package-lock.json incluyendo las dependencias opcionales.
 
-Posteriormente se verificó la instalación mediante npm ci tanto en Windows como en Linux.
-
-Las dependencias nativas verificadas fueron:
+Los paquetes nativos de Rollup documentados para estas plataformas son:
 
 - @rollup/rollup-win32-x64-msvc.
 - @rollup/rollup-linux-x64-gnu.
@@ -249,28 +202,7 @@ Como solución experimental se establecieron las versiones:
 
 La modificación permitió obtener un árbol de dependencias con una única versión de React.
 
-La compilación, las pruebas unitarias y las pruebas funcionales locales fueron satisfactorias.
-
 El cambio de versión requiere aprobación del equipo antes de incorporarse al repositorio compartido.
-
-## 14. Resultados multiplataforma
-
-| Comprobación | Windows | Linux |
-|---|---|---|
-| Instalación limpia | Exitosa | Exitosa |
-| Dependencia nativa de Rollup | Correcta | Correcta |
-| Compilación | Exitosa | Exitosa |
-| Tiempo de compilación registrado | 4.10 s | 5.28 s |
-| Módulos transformados | 280 | 280 |
-| JavaScript compilado | 286.26 KB | 286.26 KB |
-| CSS compilado | 231.65 KB | 231.65 KB |
-| Pruebas unitarias aprobadas | 22 | 22 |
-| Pruebas unitarias fallidas | 0 | 0 |
-| Vulnerabilidades reportadas | 0 | 0 |
-| Versión de React | 18.3.1 | 18.3.1 |
-| Versión de Rollup | 4.68.9 | 4.68.9 |
-
-Las pruebas corresponden a la configuración experimental de dependencias.
 
 ## 15. Advertencias identificadas
 
@@ -279,10 +211,6 @@ Durante la instalación se identificaron las siguientes advertencias:
 - Dependencia obsoleta dottie 2.0.7.
 - Script postinstall de esbuild pendiente de aprobación explícita.
 - Disponibilidad de una nueva versión de npm.
-
-Estas advertencias no impidieron la instalación ni la compilación en los entornos evaluados.
-
-La auditoría de npm no reportó vulnerabilidades conocidas en las comprobaciones realizadas.
 
 ## 16. Limitaciones y actividades pendientes
 
@@ -299,45 +227,9 @@ La auditoría de npm no reportó vulnerabilidades conocidas en las comprobacione
 - Configurar HTTPS para el entorno de producción.
 - Actualizar el README general con la configuración definitiva.
 
-## 17. Conclusión
+## Comandos de pruebas automatizadas
 
-Las pruebas realizadas demuestran que la configuración experimental del frontend puede instalarse y compilarse correctamente en Windows y Linux.
-
-También se verificó el funcionamiento de Nginx como servidor de archivos estáticos y proxy inverso mediante un backend temporal.
-
-Estos resultados proporcionan una base técnica para el despliegue definitivo del sistema, sujeto a la integración de los módulos y la aprobación de las dependencias compartidas.
-
-
-## 18. Verificación posterior a la integración
-
-Fecha: 29 de noviembre de 2026.
-
-Rama: feature/integracion-compras.
-
-### 18.1. Entorno verificado
-
-| Herramienta | Versión o entorno |
-|---|---|
-| Sistema operativo | Windows |
-| Terminal | Git Bash |
-| Node.js | v24.20.0 |
-| Vite | v6.4.6 |
-
-### 18.2. Resultados de compilación históricos
-
-| Indicador | Resultado |
-|---|---:|
-| Módulos transformados | 306 |
-| Tiempo de compilación | 7.21 segundos |
-| JavaScript compilado | 473.71 kB |
-| CSS compilado | 255.62 kB |
-| JavaScript comprimido con gzip | 134.55 kB |
-| CSS comprimido con gzip | 35.44 kB |
-| Estado | Exitosa |
-
-### 18.3. Pruebas automatizadas
-
-B22 volvió a comprobar la compilación del workspace y la suite de 121 pruebas. Para presentar Compras sin backend, sigue la [guía de demostración](demostracion-compras.md).
+Para presentar Compras sin backend, consulta la [guía de demostración](demostracion-compras.md).
 
 Desde la raíz del repositorio, ejecutar:
 
@@ -345,19 +237,8 @@ Desde la raíz del repositorio, ejecutar:
 node --experimental-test-module-mocks --test apps/frontend/tests/*.test.js
 ```
 
-| Indicador | Resultado |
-|---|---:|
-| Pruebas ejecutadas | 121 |
-| Pruebas aprobadas | 121 |
-| Pruebas fallidas | 0 |
-| Pruebas relacionadas con compras | 72 |
-| Porcentaje de éxito | 100 % |
-
 La simulación de módulos utiliza una funcionalidad
 experimental de Node.js.
-
-La versión utilizada para verificar estas pruebas
-fue Node.js v24.20.0.
 
 ### 18.4. Verificación conjunta
 
@@ -368,22 +249,4 @@ pruebas automatizadas:
 npm run build --workspace=origenes-sv-frontend && node --experimental-test-module-mocks --test apps/frontend/tests/*.test.js
 ```
 
-### 18.5. Alcance de los resultados
-
-Los resultados de esta sección corresponden a la versión
-posterior a la integración de compras e inventario.
-
-Las pruebas multiplataforma y de Nginx documentadas
-anteriormente corresponden a una versión experimental
-previa del frontend.
-
-La versión actual todavía requiere una nueva instalación
-limpia multiplataforma y una verificación de despliegue
-con todos los módulos integrados.
-
-Las pruebas HTTP automatizadas utilizan respuestas
-simuladas y no sustituyen la integración con el backend
-real y SQL Server.
-
-La compilación exitosa y las pruebas aprobadas no
-representan una certificación del entorno de producción.
+Las pruebas HTTP automatizadas utilizan respuestas simuladas. La integración contra el backend real requiere el servidor y SQL Server configurados.

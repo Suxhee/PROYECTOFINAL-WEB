@@ -435,7 +435,7 @@ Las operaciones implementadas incluyen:
 - Consulta de detalles de compras.
 - Consulta de cuentas por pagar.
 
-La comunicación HTTP se ha verificado mediante pruebas automatizadas con respuestas simuladas.
+El cliente HTTP admite respuestas simuladas para el desarrollo.
 
 La validación contra el servidor real y SQL Server continúa pendiente.
 
@@ -688,7 +688,7 @@ El componente presenta los saldos pendientes, la deuda total y el estado de venc
 | Caja | Relación prevista con desembolsos asociados a compras y pagos. |
 | Compras | Administración de proveedores y abastecimiento. |
 
-La integración entre compras e inventario está implementada y verificada en modo simulado.
+La integración entre Compras e Inventario está implementada en modo simulado.
 
 El formulario de compras utiliza el hook `useInsumos` para consultar el catálogo compartido de inventario.
 
@@ -723,7 +723,7 @@ incorrectos antes de solicitar una operación de registro.
 ### 13.1. Validaciones de proveedores
 
 - Compañía obligatoria.
-- Nombre del contacto obligatorio únicamente en modo simulado.
+- Nombre del contacto obligatorio en modo simulado y en modo real.
 - Longitud máxima de 50 caracteres para compañía y contacto.
 - Correo electrónico obligatorio y con formato válido.
 - Longitud máxima de 50 caracteres para el correo.
@@ -1017,52 +1017,14 @@ Nginx permite:
                 v
             SQL Server
 
-### 16.5. Verificaciones multiplataforma
+### 16.5. Compatibilidad y despliegue
 
-Se realizaron pruebas de instalación y compilación
-en Windows y en un entorno Linux mediante Docker.
-
-Durante estas pruebas se identificaron aspectos
-relacionados con las dependencias opcionales de Rollup
-y la compatibilidad entre versiones de React.
-
-Las modificaciones experimentales de dependencias
-se realizaron en una copia independiente del repositorio.
-
-Su incorporación definitiva requiere revisión
-y coordinación con el equipo.
-
-También se verificó localmente la distribución
-de archivos mediante Nginx y el comportamiento
-de las rutas de la SPA.
-
-Para comprobar el proxy se utilizó un servicio
-temporal de prueba, no el backend definitivo.
-
-Estas verificaciones no representan un despliegue
-público ni una integración completa de producción.
-
-Los procedimientos correspondientes se documentan en
-[instalacion-despliegue.md](instalacion-despliegue.md).
+La guía de [instalación y despliegue](instalacion-despliegue.md) explica las dependencias nativas de Rollup, la compatibilidad de React y la distribución de la SPA mediante Nginx.
 
 ## 17. Pruebas del frontend
 
 Las verificaciones del frontend incluyen pruebas
 funcionales manuales y pruebas automatizadas.
-
-### 17.1. Pruebas funcionales
-
-| Área | Aspectos evaluados |
-|---|---|
-| Proveedores | Registro, edición, estados y validaciones. |
-| Compras | Facturas, cantidades, costos y cálculos. |
-| Historial | Consulta de registros y filtros. |
-| Cuentas por pagar | Saldos, estados y vencimientos. |
-| Alertas preventivas | Inventario, recomendaciones y precios. |
-| Navegación | Rutas, redirecciones y enlaces activos. |
-| Diseño responsivo | Adaptación a diferentes tamaños de pantalla. |
-| Comunicación HTTP | Procesamiento de respuestas y errores. |
-| Despliegue local | Compilación, archivos estáticos y rutas. |
 
 ### 17.2. Pruebas automatizadas
 
@@ -1070,17 +1032,7 @@ El frontend utiliza el módulo node:test para ejecutar
 pruebas automatizadas de servicios, funciones auxiliares
 y reglas de negocio.
 
-Las pruebas relacionadas con compras se distribuyen
-de la siguiente manera:
-
-| Archivo | Pruebas aprobadas |
-|---|---:|
-| alertas-compras.test.js | 22 |
-| compras-adaptadores.test.js | 16 |
-| compras-api.test.js | 18 |
-| compras-mock.test.js | 14 |
-| compras-borrador.test.js | 2 |
-| Total | 72 |
+Las suites de Compras se encuentran en `tests/alertas-compras.test.js`, `tests/compras-adaptadores.test.js`, `tests/compras-api.test.js`, `tests/compras-mock.test.js` y `tests/compras-borrador.test.js`.
 
 Las pruebas verifican:
 
@@ -1095,25 +1047,10 @@ Las pruebas verifican:
 - Persistencia de compras y proveedores.
 - Manejo de errores de almacenamiento.
 
-#### Resultados generales
-
-Fecha de verificación: 29/11/2026.
-
-| Indicador | Resultado |
-|---|---:|
-| Pruebas ejecutadas | 121 |
-| Pruebas aprobadas | 121 |
-| Pruebas fallidas | 0 |
-| Porcentaje de éxito | 100 % |
-| Compilación de producción | Correcta |
-
 Comandos de verificación desde la raíz del repositorio:
 
     npm run build --workspace=origenes-sv-frontend
     node --experimental-test-module-mocks --test apps/frontend/tests/*.test.js
-
-Las pruebas fueron verificadas utilizando Node.js
-v24.20.0 y Vite v6.4.6.
 
 La simulación de módulos utiliza una funcionalidad
 experimental de Node.js.
@@ -1121,17 +1058,7 @@ experimental de Node.js.
 Las pruebas HTTP utilizan respuestas simuladas y no
 demuestran la disponibilidad efectiva del backend.
 
-Los resultados satisfactorios no representan una
-cobertura completa de todos los componentes del sistema.
-
-### 17.3. Evidencias
-
-Las capturas correspondientes al módulo de compras
-se encuentran en docs/evidencias/compras.
-
-El [manual de Compras](manuales/compras.md#15-capturas-y-evidencias) enlaza las 16 evidencias de Chrome y la [guía de demostración](demostracion-compras.md) documenta el escenario reproducible.
-
-### 17.4. Documentación de pruebas
+### Documentación de pruebas
 
 Los procedimientos y verificaciones se encuentran en:
 
@@ -1161,8 +1088,7 @@ La implementación presenta las siguientes limitaciones:
    simulado. El contexto de sucursal en modo real
    requiere confirmación.
 
-6. No se gestionan abonos parciales ni pagos a
-   proveedores desde la interfaz.
+6. Cuentas por pagar registra el saldo completo desde la interfaz en modo real. La API admite un importe explícito y no realiza transferencias externas. El modo simulado permite consultar saldos.
 
 7. No se permite editar, eliminar ni anular compras
    desde el historial.
@@ -1253,10 +1179,6 @@ directamente la estructura interna de los componentes.
 
 El cliente HTTP incorpora mecanismos de autenticación
 mediante tokens JWT.
-
-La compilación exitosa y las 121 pruebas automatizadas
-aprobadas respaldan el funcionamiento de las
-características evaluadas.
 
 La consolidación del sistema requiere completar
 la integración con el backend real, coordinar las ramas
