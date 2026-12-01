@@ -1,4 +1,5 @@
-const { query, one, id, amount, fail, ok, text } = require('../services/sql');
+const { query, one, id, amount, fail, ok, paged, text } = require('../services/sql');
+const { parsePagination } = require('../utils/pagination');
 
 const base = `SELECT i.id_insumo AS id,i.nombre AS name,i.unidad_medida AS unit,
   i.precio_unitario AS unitCost,i.cant_unidad AS unitsPerPackage,
@@ -32,15 +33,23 @@ const obtenerInsumo = async (req, res) => {
 const alertasStockBajo = async (req, res) =>
   ok(res, await query(`${base} AND s.stock_actual<=s.stock_minimo ORDER BY i.nombre`, params(req)));
 
-const listarMovimientos = async (req, res) =>
-  ok(res, await query(
-    `SELECT TOP (200) id_movimiento AS id,id_insumo AS inventoryItemId,
+async function listarMovimientos(req, res) {
+  const pagination = parsePagination(req.query);
+  const count = await one(
+    'SELECT COUNT(*) AS total FROM inventario.movimiento WHERE id_sucursal=$branch',
+    params(req),
+  );
+  const rows = await query(
+    `SELECT id_movimiento AS id,id_insumo AS inventoryItemId,
       cantidad AS quantity,motivo AS reason,referencia AS reference,fecha AS date
      FROM inventario.movimiento
      WHERE id_sucursal=$branch
-     ORDER BY fecha DESC,id_movimiento DESC`,
-    params(req),
-  ));
+     ORDER BY fecha DESC,id_movimiento DESC
+     OFFSET $offset ROWS FETCH NEXT $limit ROWS ONLY`,
+    { ...params(req), offset: pagination.offset, limit: pagination.limit },
+  );
+  return paged(res, rows, pagination, Number(count?.total ?? 0));
+}
 
 async function guardarInsumo(req, res, updating = false) {
   const body = req.body ?? {};

@@ -1,4 +1,5 @@
-const { query, one, id, amount, ok, fail, text } = require('../services/sql');
+const { query, one, id, amount, ok, paged, fail, text } = require('../services/sql');
+const { parsePagination } = require('../utils/pagination');
 
 const sales = `SELECT p.id_pedido AS id,p.fecha AS date,p.total,p.estado AS status,
   p.id_sucursal AS branchId,f.id_factura_pedido AS invoiceId,f.correlativo,
@@ -8,11 +9,24 @@ const sales = `SELECT p.id_pedido AS id,p.fecha AS date,p.total,p.estado AS stat
   LEFT JOIN ventas.factura_pedido f ON f.id_pedido=p.id_pedido
   WHERE p.id_sucursal=$branch`;
 
-const listarVentas = async (req, res) =>
-  ok(res, await query(
-    `${sales} ORDER BY p.fecha DESC,p.id_pedido DESC OFFSET 0 ROWS FETCH NEXT 200 ROWS ONLY`,
+async function listarVentas(req, res) {
+  const pagination = parsePagination(req.query);
+  const params = {
+    branch: req.user.branchId,
+    offset: pagination.offset,
+    limit: pagination.limit,
+  };
+  const count = await one(
+    'SELECT COUNT(*) AS total FROM ventas.pedido WHERE id_sucursal=$branch',
     { branch: req.user.branchId },
-  ));
+  );
+  const rows = await query(
+    `${sales} ORDER BY p.fecha DESC,p.id_pedido DESC
+     OFFSET $offset ROWS FETCH NEXT $limit ROWS ONLY`,
+    params,
+  );
+  return paged(res, rows, pagination, Number(count?.total ?? 0));
+}
 
 const obtenerVenta = async (req, res) => {
   const saleId = id(req.params.id);

@@ -1,4 +1,5 @@
-const {query,one,id,amount,fail,ok,text,actor}=require('../services/sql');
+const {query,one,id,amount,fail,ok,paged,text,actor}=require('../services/sql');
+const {parsePagination}=require('../utils/pagination');
 const base=`SELECT t.id_turno AS id,t.id_empleado AS cajeroId,e.nombre AS cajeroNombre,t.id_caja AS cajaId,t.fecha_inicio AS fechaApertura,t.fecha_cierre AS fechaCierre,t.monto_inicial AS montoInicial,t.monto_esperado AS montoEsperado,t.monto_cierre AS montoCierre,t.cierre_json AS cierreJson,COALESCE(p.efectivo,0) AS efectivo,COALESCE(p.tarjeta,0) AS tarjeta,COALESCE(p.digital,0) AS digital,COALESCE(m.neto,0) AS neto FROM caja.turno_caja t JOIN caja.caja c ON c.id_caja=t.id_caja JOIN rrhh.empleado e ON e.id_empleado=t.id_empleado OUTER APPLY (SELECT SUM(CASE WHEN metodo_pago='EFECTIVO' THEN monto_total ELSE 0 END) AS efectivo,SUM(CASE WHEN metodo_pago='TARJETA' THEN monto_total ELSE 0 END) AS tarjeta,SUM(CASE WHEN metodo_pago='DIGITAL' THEN monto_total ELSE 0 END) AS digital FROM caja.pago_caja WHERE id_turno=t.id_turno) p OUTER APPLY (SELECT SUM(CASE WHEN tipo='ingreso' THEN monto ELSE -monto END) AS neto FROM caja.movimiento_efectivo WHERE id_turno=t.id_turno) m WHERE c.id_sucursal=$branch AND (t.id_empleado=$emp OR $admin=1)`;
 const params=req=>({branch:req.user.branchId,emp:req.user.employeeId,admin: ['admin','gerente'].includes(req.user.role)?1:0});
 const round=n=>Math.round(n*100)/100;
@@ -39,21 +40,64 @@ async function cerrarCaja(req,res){
   await query('EXEC caja.sp_cerrar_turno @id_usuario=$uid,@id_turno=$turno,@monto_cierre=$efectivo,@cierre_json=$json',{uid:req.user.id,turno,efectivo,json:JSON.stringify({tarjetaContada:tarjeta,digitalContado:digital,observacion})});
   return ok(res,normalize(await one(base+' AND t.id_turno=$turno',{...params(req),turno})));
 }
-const listarCajas=async(req,res)=>ok(res,(await query(base+' ORDER BY t.id_turno DESC OFFSET 0 ROWS FETCH NEXT 200 ROWS ONLY',params(req))).map(normalize));
+async function listTurnos(req,res,condition=''){
+  const pagination=parsePagination(req.query);
+  const scope=params(req);
+  const count=await one(
+    `SELECT COUNT(*) AS total
+     FROM caja.turno_caja t
+     JOIN caja.caja c ON c.id_caja=t.id_caja
+     WHERE c.id_sucursal=$branch AND (t.id_empleado=$emp OR $admin=1)${condition}`,
+    scope,
+  );
+  const rows=await query(
+    `${base}${condition} ORDER BY t.id_turno DESC
+     OFFSET $offset ROWS FETCH NEXT $limit ROWS ONLY`,
+    {...scope,offset:pagination.offset,limit:pagination.limit},
+  );
+  return paged(res,rows.map(normalize),pagination,Number(count?.total??0));
+}
+const listarCajas=(req,res)=>listTurnos(req,res);
 const obtenerCaja=async(req,res)=>{const row=await one(base+' AND t.id_turno=$turno',{...params(req),turno:id(req.params.id)});if(!row)fail(404,'Turno no encontrado.');return ok(res,normalize(row));};
 const listarDisponibles=async(req,res)=>ok(res,await query('SELECT c.id_caja AS id,c.numero_caja AS numero FROM caja.caja c WHERE c.id_sucursal=$branch AND c.abierta=1 AND NOT EXISTS(SELECT 1 FROM caja.turno_caja t WHERE t.id_caja=c.id_caja AND t.fecha_cierre IS NULL) ORDER BY c.numero_caja',{branch:req.user.branchId}));
-const list = async (req,res,condition) => ok(res,(await query(base+condition+' ORDER BY t.id_turno DESC',params(req))).map(normalize));
-const listarActivas=(req,res)=>list(req,res,' AND t.fecha_cierre IS NULL');
-const listarCierres=(req,res)=>list(req,res,' AND t.fecha_cierre IS NOT NULL');
+const listarActivas=(req,res)=>listTurnos(req,res,' AND t.fecha_cierre IS NULL');
+const listarCierres=(req,res)=>listTurnos(req,res,' AND t.fecha_cierre IS NOT NULL');
 const movementSql=`SELECT m.id_movimiento AS id,m.id_turno AS turnoId,m.id_empleado AS cajeroId,e.nombre AS cajeroNombre,m.fecha,m.tipo,m.monto,m.concepto FROM caja.movimiento_efectivo m JOIN caja.turno_caja t ON t.id_turno=m.id_turno JOIN caja.caja c ON c.id_caja=t.id_caja JOIN rrhh.empleado e ON e.id_empleado=m.id_empleado WHERE c.id_sucursal=$branch AND (t.id_empleado=$emp OR $admin=1)`;
-const listarMovimientos=async(req,res)=>ok(res,await query(movementSql+' ORDER BY m.id_movimiento DESC',params(req)));
+async function listarMovimientos(req,res){
+  const pagination=parsePagination(req.query);
+  const scope=params(req);
+  const count=await one(
+    `SELECT COUNT(*) AS total
+     FROM caja.movimiento_efectivo m
+     JOIN caja.turno_caja t ON t.id_turno=m.id_turno
+     JOIN caja.caja c ON c.id_caja=t.id_caja
+     WHERE c.id_sucursal=$branch AND (t.id_empleado=$emp OR $admin=1)`,
+    scope,
+  );
+  const rows=await query(
+    `${movementSql} ORDER BY m.id_movimiento DESC
+     OFFSET $offset ROWS FETCH NEXT $limit ROWS ONLY`,
+    {...scope,offset:pagination.offset,limit:pagination.limit},
+  );
+  return paged(res,rows,pagination,Number(count?.total??0));
+}
 async function listarActividad(req, res) {
+  const pagination=parsePagination(req.query);
   const scope = {...params(req), turno: id(req.params.id)};
-  const rows = await query(`
+  const turno=await one(
+    `SELECT t.id_turno
+     FROM caja.turno_caja t
+     JOIN caja.caja c ON c.id_caja=t.id_caja
+     WHERE t.id_turno=$turno AND c.id_sucursal=$branch
+       AND (t.id_empleado=$emp OR $admin=1)`,
+    scope,
+  );
+  if(!turno)fail(404,'Turno no encontrado.');
+  const actividadSql=`
     SELECT actividad.*
     FROM caja.turno_caja t
     JOIN caja.caja c ON c.id_caja=t.id_caja
-    OUTER APPLY (
+    CROSS APPLY (
       SELECT p.id_pago AS id, 'cobro' AS tipo, f.correlativo AS referencia,
         p.fecha_pago AS fecha, p.metodo_pago AS metodo, p.monto_total AS importe,
         p.monto_recibido AS recibido, p.cambio, NULL AS concepto
@@ -68,10 +112,18 @@ async function listarActividad(req, res) {
       WHERE m.id_turno=t.id_turno
     ) actividad
     WHERE t.id_turno=$turno AND c.id_sucursal=$branch AND (t.id_empleado=$emp OR $admin=1)
-    ORDER BY actividad.fecha DESC, actividad.tipo, actividad.id DESC
-  `, scope);
-  if (!rows.length) fail(404, 'Turno no encontrado.');
-  return ok(res, rows.filter(row => row.id != null));
+  `;
+  const count=await one(
+    `SELECT COUNT(*) AS total FROM (${actividadSql}) AS registros`,
+    scope,
+  );
+  const rows=await query(
+    `${actividadSql}
+     ORDER BY actividad.fecha DESC, actividad.tipo, actividad.id DESC
+     OFFSET $offset ROWS FETCH NEXT $limit ROWS ONLY`,
+    {...scope,offset:pagination.offset,limit:pagination.limit},
+  );
+  return paged(res,rows,pagination,Number(count?.total??0));
 }
 async function registrarMovimiento(req,res){
   const body=req.body??{};

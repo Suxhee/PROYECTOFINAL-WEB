@@ -12,7 +12,7 @@ async function query(sql,bind){
 const mock={query,one:async(sql,bind)=>{
   if(sql.includes('WHERE dui=$dui') || sql.includes('LOWER(correo)=LOWER($correo)')) return null;
   return (await query(sql,bind))[0]||null;
-},id:Number,amount:Number,text:v=>v,ok:(res,data,status=200)=>{res.data=data;res.status=status;return res;},fail:(statusCode,message)=>{throw httpError(statusCode,message);},pending:()=>()=>{},actor:r=>({uid:r.user.id,branch:r.user.branchId,emp:r.user.employeeId})};
+},id:Number,amount:Number,text:v=>v,ok:(res,data,status=200)=>{res.data=data;res.status=status;return res;},paged:(res,data,{page,limit},total)=>{res.data=data;res.pagination={page,limit,total,pages:Math.ceil(total/limit)};return res;},fail:(statusCode,message)=>{throw httpError(statusCode,message);},pending:()=>()=>{},actor:r=>({uid:r.user.id,branch:r.user.branchId,emp:r.user.employeeId})};
 require.cache[require.resolve('../src/services/sql')]={exports:mock};
 require.cache[require.resolve('../src/config/env')]={exports:{JWT_SESSION_MINUTES:480}};
 require.cache[require.resolve('../src/services/session')]={exports:{
@@ -100,6 +100,29 @@ test('los errores inesperados y 3915 no revelan detalles internos',()=>{
   assertPublicError(Object.assign(Error('Contenido de la solicitud'),{status:400}),400,'No se pudo procesar la solicitud.');
 });
 test('inventario se limita a la sucursal autenticada',async()=>{rows=[{id:4,name:'Cafe',quantity:3}];const res={};await inv.listarInsumos(req,res);assert.equal(calls.at(-1).bind.branch,2);assert.equal(res.data[0].id,4);});
+test('inventario: paginación de movimientos fija sucursal, orden y desplazamiento',async()=>{
+ rows=[{total:251}];
+ const res={};
+ await inv.listarMovimientos({...req,query:{page:'3',limit:'25'}},res);
+ const pageQuery=calls.at(-1);
+ assert.match(pageQuery.sql,/ORDER BY fecha DESC,id_movimiento DESC\s+OFFSET \$offset ROWS FETCH NEXT \$limit ROWS ONLY/);
+ assert.deepEqual(pageQuery.bind,{branch:2,offset:50,limit:25});
+ assert.deepEqual(res.pagination,{page:3,limit:25,total:251,pages:11});
+});
+test('ventas: pagina resultados con orden estable y metadatos',async()=>{
+ rows=[{total:251}];
+ const res={};
+ await sales.listarVentas({...req,query:{page:'3',limit:'25'}},res);
+ const pageQuery=calls.at(-1);
+ assert.match(pageQuery.sql,/ORDER BY p\.fecha DESC,p\.id_pedido DESC\s+OFFSET \$offset ROWS FETCH NEXT \$limit ROWS ONLY/);
+ assert.deepEqual(pageQuery.bind,{branch:2,offset:50,limit:25});
+ assert.deepEqual(res.pagination,{page:3,limit:25,total:251,pages:11});
+});
+test('ventas: rechaza página inválida antes de consultar SQL',async()=>{
+ calls.length=0;
+ await assert.rejects(sales.listarVentas({...req,query:{page:'0'}},{}),error=>error.statusCode===400);
+ assert.equal(calls.length,0);
+});
 test('inventario: registra insumos mediante el procedimiento SQL',async()=>{rows=[{id_insumo:9},{id:9,name:'Canela'}];const res={};await inv.crearInsumo({...req,body:{name:'Canela',unit:'g'}},res);const registro=calls.findLast(call=>call.sql.includes('sp_api_guardar_insumo'));assert.equal(registro.bind.name,'Canela');assert.equal(res.status,201);});
 test('inventario: informa cuando el nombre del insumo ya existe',()=>{const res={status(code){this.statusCode=code;return this;},json(body){this.body=body;return this;}};errorHandler({original:{number:57036}}, {}, res, error=>{throw error;});assert.equal(res.statusCode,409);assert.equal(res.body.message,'Ya existe un insumo con ese nombre.');});
 test('caja cerrada conserva forma de respuesta',async()=>{rows=[];const res={};await caja.estadoCaja(req,res);assert.deepEqual(res.data,{abierta:false,caja:null,ultimoCierre:null});assert.deepEqual(calls.at(-1).bind,{branch:2,emp:8,admin:0});});
@@ -109,6 +132,14 @@ test('caja: suma fondo, ventas y movimientos en el efectivo esperado',async()=>{
  rows=[{id:7,montoInicial:50,efectivo:25,tarjeta:10,digital:3,neto:-5,fechaCierre:null}];const res={};await caja.cajaActual(req,res);assert.equal(res.data.efectivoEsperado,70);assert.equal(res.data.tarjetaEsperada,10);assert.equal(res.data.digitalEsperado,3);
 });
 test('historial y cajas activas respetan rol y sucursal',async()=>{rows=[];await caja.listarCierres({...req,user:{...req.user,role:'admin'}},{});assert.equal(calls.at(-1).bind.admin,1);assert.match(calls.at(-1).sql,/fecha_cierre IS NOT NULL/);await caja.listarActivas({...req,user:{...req.user,role:'cajero'}},{});assert.equal(calls.at(-1).bind.admin,0);assert.match(calls.at(-1).sql,/fecha_cierre IS NULL/);});
+test('actividad de turno valida acceso y pagina sin confundir una página vacía con un turno inexistente',async()=>{
+ rows=[{id_turno:17,total:1}];
+ const res={};
+ await caja.listarActividad({...req,params:{id:'17'},query:{page:'2',limit:'25'}},res);
+ assert.deepEqual(res.pagination,{page:2,limit:25,total:1,pages:1});
+ assert.match(calls.at(-1).sql,/ORDER BY actividad\.fecha DESC, actividad\.tipo, actividad\.id DESC\s+OFFSET \$offset ROWS FETCH NEXT \$limit ROWS ONLY/);
+ assert.equal(calls.at(-1).bind.offset,25);
+});
 test('movimientos: rechazo de turno ajeno y uso de procedimiento SQL',async()=>{rows=[{id:7}];await assert.rejects(caja.registrarMovimiento({...req,body:{turnoId:8,tipo:'retiro',monto:5,concepto:'Prueba'}},{}),e=>e.statusCode===409);rows=[{id:7,id_movimiento:11}];await caja.registrarMovimiento({...req,body:{turnoId:7,tipo:'ingreso',monto:5,concepto:'Prueba'}},{});assert.ok(calls.some(c=>c.sql.includes('sp_api_movimiento')&&c.bind.uid===5&&c.bind.turno===7));});
 const rrhh=require('../src/controllers/payroll.controller');
 test('RRHH: crea empleado por procedimiento y devuelve el registro de la sucursal activa',async()=>{
