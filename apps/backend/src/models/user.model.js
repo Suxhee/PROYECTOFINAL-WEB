@@ -26,6 +26,7 @@ module.exports = (sequelize, DataTypes) => {
       password_hash: { type: DataTypes.STRING(255), allowNull: false },
       rol: { type: DataTypes.STRING(20), allowNull: false, validate: { isIn: [ROLES] } },
       activo: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+      debe_cambiar_password: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
       id_sucursal: { type: DataTypes.INTEGER, allowNull: false },
       id_empleado: { type: DataTypes.INTEGER, allowNull: false },
     }, {

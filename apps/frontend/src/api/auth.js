@@ -28,6 +28,17 @@ export async function obtenerPerfil() {
   return respuesta.data;
 }
 
+export async function cambiarContrasena(currentPassword, newPassword) {
+  return post("/auth/change-password", { currentPassword, newPassword });
+}
+
+export async function restablecerContrasenaEmpleado(employeeId, temporaryPassword) {
+  return post(
+    `/auth/employees/${encodeURIComponent(employeeId)}/password`,
+    { temporaryPassword },
+  );
+}
+
 export async function cerrarSesion() {
   try { await post('/auth/logout', {}); } finally { eliminarSesion(); }
 }

@@ -43,7 +43,7 @@ function validarSesion() {
 
 // comprueba los permisos del usuario
 function validarPermisoCambio(usuario) {
-    if (usuario?.canSwitchBranch !== true) {
+    if (String(usuario?.role ?? '').toLowerCase() !== 'admin') {
         throw new Error(
             'No tienes permiso para cambiar de sucursal.'
         );

@@ -1,9 +1,9 @@
 const router = require('express').Router();// Router agrupa las rutas de este recurso
 const controlador = require('../controllers/cashRegister.controller');// Funciones que atienden cada ruta.
-const { auth: authenticate } = require('../middlewares/auth');
+const { auth: authenticate, requirePasswordChangeComplete } = require('../middlewares/auth');
 const { roles: authorize } = require('../middlewares/roles');
 
-router.use(authenticate);// Todas las rutas requieren haber iniciado sesion.
+router.use(authenticate, requirePasswordChangeComplete);// Todas las rutas requieren una sesión con contraseña actualizada.
 
 const PUEDEN_USAR_CAJA = ['admin', 'gerente', 'cajero']; // Roles que pueden usar la caja.
 

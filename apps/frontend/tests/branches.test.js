@@ -141,3 +141,18 @@ test('rotates the token while preserving the assigned branch', async () => {
   assert.equal(obtenerToken(), 'token-nuevo');
   assert.equal(obtenerSesion().user.branchId, 2);
 });
+
+test('rejects branch changes from RRHH even if a cached session says it can switch', async () => {
+  crearSesion();
+  const sesion = obtenerSesion();
+  guardarSesion({
+    ...sesion,
+    user: { ...sesion.user, role: 'rrhh', canSwitchBranch: true },
+  });
+
+  await assert.rejects(
+    cambiarSucursal(2),
+    /No tienes permiso para cambiar de sucursal/,
+  );
+  assert.equal(requests.length, 0);
+});

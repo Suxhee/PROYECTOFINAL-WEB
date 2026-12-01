@@ -1,9 +1,9 @@
 const router = require('express').Router(); // Router agrupa las rutas de este
 const controlador = require('../controllers/purchases.controller'); // Funciones que atienden cada ruta.
-const { auth: authenticate } = require('../middlewares/auth');
+const { auth: authenticate, requirePasswordChangeComplete } = require('../middlewares/auth');
 const { roles: authorize } = require('../middlewares/roles');
 
-router.use(authenticate, authorize('admin', 'gerente', 'compras')); // Todo este modulo es solo para admin y gerente.
+router.use(authenticate, requirePasswordChangeComplete, authorize('admin', 'gerente', 'compras')); // Todo este modulo es solo para admin y gerente.
 
 // --- Proveedores ---
 router.get('/suppliers', controlador.listarProveedores); // listar

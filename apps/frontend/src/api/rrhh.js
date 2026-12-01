@@ -12,6 +12,8 @@ function normalizarEmpleado(empleado) {
     salarioMensual: empleado.baseSalary ?? empleado.salarioMensual,
     fechaIngreso: empleado.hireDate ?? empleado.fechaIngreso,
     activo: empleado.active ?? empleado.activo ?? true,
+    branchId: empleado.branchId ?? empleado.id_sucursal ?? empleado.sucursalId,
+    branchName: empleado.branchName ?? empleado.sucursal ?? empleado.nombreSucursal,
   };
 }
 
@@ -24,6 +26,9 @@ function prepararEmpleado(empleado) {
     salarioMensual: empleado.salarioMensual ?? empleado.baseSalary,
     fechaIngreso: empleado.fechaIngreso ?? empleado.hireDate,
     activo: empleado.activo ?? empleado.active,
+    ...(empleado.branchId !== undefined && { branchId: empleado.branchId }),
+    ...(empleado.accessRole !== undefined && { accessRole: empleado.accessRole }),
+    ...(empleado.temporaryPassword !== undefined && { temporaryPassword: empleado.temporaryPassword }),
   };
 }
 
@@ -100,6 +105,8 @@ export const actualizarEmpleado = seleccionarApi(
 );
 // Baja lógica: desactiva al empleado sin eliminar su registro.
 export const darBajaEmpleado = id => actualizarEmpleado(id, { activo: false });
+export const restablecerContrasenaEmpleado = (id, temporaryPassword) =>
+  post(`/auth/employees/${encodeURIComponent(id)}/password`, { temporaryPassword });
 // Genera una planilla para el período seleccionado (año, mes y quincena).
 export const generarPlanilla = seleccionarApi(async datos => {
   const respuesta = await post('/payroll/periods', rangoQuincena(datos));

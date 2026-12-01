@@ -9,6 +9,11 @@ const sqlBusinessMessages = new Map([
   [56008, 'Ya existe una compra de este proveedor con ese número de factura.'],
   [56033, 'El importe supera el saldo pendiente. Actualiza la factura y revisa el monto.'],
   [57036, 'Ya existe un insumo con ese nombre.'],
+  [58105, 'La sucursal destino no existe o está inactiva.'],
+  [58106, 'El empleado tiene un turno abierto y no puede ser recolocado.'],
+  [58107, 'Ya existe un empleado con ese DUI.'],
+  [58108, 'Ya existe un empleado con ese correo.'],
+  [58109, 'El empleado no tiene una asignación activa única.'],
 ]);
 const publicMessage = Symbol('publicMessage');
 

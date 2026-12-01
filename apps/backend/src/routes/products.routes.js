@@ -1,8 +1,8 @@
 const router=require('express').Router();
-const {auth}=require('../middlewares/auth');
+const {auth,requirePasswordChangeComplete}=require('../middlewares/auth');
 const {roles}=require('../middlewares/roles');
 const c=require('../controllers/recipes.controller');
-router.use(auth);
+router.use(auth,requirePasswordChangeComplete);
 router.get('/',c.listarProductos);
 router.get('/:id',c.obtenerProducto);
 router.post('/',roles('ADMIN','GERENTE'),c.crearProducto);

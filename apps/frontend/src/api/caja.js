@@ -39,10 +39,40 @@ export const registrarVentaCajaSimulada = seleccionarApi(
 // Contratos reales; no se sustituyen errores de red por datos simulados.
 import { listarMovimientosCajaMock, listarCierresCajaMock, registrarMovimientoCajaMock } from '../mocks/caja.js';
 async function lista(path) {
-  const respuesta = await get(path);
-  const datos = respuesta?.data ?? respuesta;
-  if (!Array.isArray(datos)) throw new Error('Respuesta de caja inválida.');
-  return datos;
+  const registros = [];
+  const limite = 100;
+  let pagina = 1;
+  let paginasTotales = 1;
+
+  do {
+    const parametros = new URLSearchParams({ page: String(pagina), limit: String(limite) });
+    const respuesta = await get(`${path}?${parametros}`);
+    const datos = respuesta?.data;
+    const paginas = respuesta?.pagination?.pages;
+    const total = respuesta?.pagination?.total;
+
+    if (
+      respuesta?.success !== true ||
+      !Array.isArray(datos) ||
+      !Number.isSafeInteger(paginas) ||
+      paginas < 0 ||
+      !Number.isSafeInteger(total) ||
+      total < 0 ||
+      respuesta.pagination.page !== pagina ||
+      respuesta.pagination.limit !== limite ||
+      paginas !== Math.ceil(total / limite) ||
+      (pagina === 1 && paginas === 0 && datos.length > 0) ||
+      (datos.length === 0 && pagina < paginas)
+    ) {
+      throw new Error('La paginación de caja no es válida.');
+    }
+
+    registros.push(...datos);
+    paginasTotales = paginas;
+    pagina += 1;
+  } while (pagina <= paginasTotales);
+
+  return registros;
 }
 export const listarMovimientosCaja = seleccionarApi(() => lista('/cash-register/movements'), listarMovimientosCajaMock);
 export const listarActividadTurno = id => lista(`/cash-register/${id}/activity`);

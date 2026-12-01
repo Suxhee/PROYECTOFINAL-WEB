@@ -25,6 +25,10 @@ export default function ProtectedRoute() {
     const usuario = sesion.user;
     const rutaInicial = obtenerRutaInicial(usuario);
 
+    if (usuario.mustChangePassword && location.pathname !== '/cambiar-password') {
+        return <Navigate to="/cambiar-password" replace />;
+    }
+
     // identifica el modulo solicitado
     const modulo = '/' + location.pathname.split('/')[1];
 

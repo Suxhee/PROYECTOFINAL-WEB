@@ -1,10 +1,10 @@
 const router = require('express').Router(); // Router agrupa las rutas de este recurso.
 const controlador = require('../controllers/payroll.controller');  // Funciones que atienden cada ruta.
-const { auth: authenticate } = require('../middlewares/auth');
+const { auth: authenticate, requirePasswordChangeComplete } = require('../middlewares/auth');
 const { roles: authorize } = require('../middlewares/roles');
 
 
-router.use(authenticate, authorize('admin', 'rrhh'));// solo para admin y gerente.
+router.use(authenticate, requirePasswordChangeComplete, authorize('admin', 'rrhh'));// solo para admin y gerente.
 
 // --- Empleados ---
 router.get('/employees', controlador.listarEmpleados); // listar
