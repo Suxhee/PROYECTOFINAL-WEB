@@ -262,6 +262,27 @@ test('ORM sale registers order, stock use, invoice, payment and idempotent repla
   assert.equal(detailBulkCreateOptions.returning, false);
 });
 
+test('cash sale with insufficient change leaves the sale untouched and accepts exact payment', async () => {
+  reset();
+  prepareSaleData();
+  const request = {
+    turnoId: 7,
+    idempotencyKey: 'insufficient-change',
+    tipoComprobante: 'CF',
+    metodoPago: 'efectivo',
+    montoRecibido: 50,
+    items: [{ productId: 10, quantity: 1 }],
+  };
+
+  await assert.rejects(salesService.registerSale(request, user), /efectivo suficiente para dar el cambio/);
+  assert.equal(state.orders.length, 0);
+  assert.equal(state.payments.length, 0);
+  assert.equal(Number(state.stocks[0].stock_actual), 10);
+
+  const result = await salesService.registerSale({ ...request, montoRecibido: 1.13 }, user);
+  assert.equal(result.pago.cambio, 0);
+});
+
 test('sale idempotency rejects reuse of a key with a different request', async () => {
   reset();
   prepareSaleData();

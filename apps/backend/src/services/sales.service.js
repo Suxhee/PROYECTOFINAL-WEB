@@ -18,6 +18,7 @@ const {
 const { id, text } = require('../utils/validation');
 const { parsePagination } = require('../utils/pagination');
 const { httpError } = require('../middlewares/errorHandler');
+const { availableCashCents } = require('./cashRegister.service');
 
 const IVA_RATE = 0.13;
 const MAX_ORDER_TOTAL_CENTS = 9999999999;
@@ -455,7 +456,7 @@ async function registerSale(body = {}, user) {
     return await sequelize.transaction(
       { isolationLevel: Transaction.ISOLATION_LEVELS.SERIALIZABLE },
       async transaction => {
-        await lockOpenTurn(
+        const turn = await lockOpenTurn(
           sale.turnId,
           sale.branchId,
           sale.employeeId,
@@ -538,6 +539,15 @@ async function registerSale(body = {}, user) {
           }
         }
 
+        if (sale.receivedCents != null && sale.receivedCents < totalCents) {
+          fail(409, 'El efectivo recibido es inferior al total calculado.');
+        }
+        const receivedCents = sale.receivedCents ?? totalCents;
+        const changeCents = receivedCents - totalCents;
+        if (changeCents > 0 && changeCents > await availableCashCents(turn, transaction)) {
+          fail(409, 'La caja no tiene efectivo suficiente para dar el cambio. Ingresa el monto exacto o usa otro método de pago.');
+        }
+
         const order = await Pedido.create({
           tipo_pedido: sale.orderType,
           estado: 'PENDIENTE',
@@ -561,11 +571,6 @@ async function registerSale(body = {}, user) {
         const subtotalCents = Math.round(totalCents / (1 + IVA_RATE));
         const ivaCents = totalCents - subtotalCents;
         const total = dollars(totalCents);
-        if (sale.receivedCents != null && sale.receivedCents < totalCents) {
-          fail(409, 'El efectivo recibido es inferior al total calculado.');
-        }
-        const receivedCents = sale.receivedCents ?? totalCents;
-        const changeCents = sale.receivedCents == null ? 0 : receivedCents - totalCents;
         const sequence = await nextInvoiceNumber(transaction);
         const correlativo = `${sale.documentType}-${String(sequence).padStart(10, '0')}`;
         const invoice = await FacturaPedido.create({

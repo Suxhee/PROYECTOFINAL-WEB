@@ -55,6 +55,23 @@ function aggregateMovements(movements) {
   ), 0);
 }
 
+async function availableCashCents(turn, transaction) {
+  const [payments, movements] = await Promise.all([
+    PagoCaja.findAll({
+      attributes: ['metodo_pago', 'monto_total'],
+      where: { id_turno: turn.id_turno, metodo_pago: 'EFECTIVO' },
+      transaction,
+    }),
+    MovimientoEfectivo.findAll({
+      attributes: ['tipo', 'monto'],
+      where: { id_turno: turn.id_turno },
+      transaction,
+    }),
+  ]);
+  return cents(turn.monto_inicial) + aggregatePayments(payments).efectivo
+    + aggregateMovements(movements);
+}
+
 function normalizeTurn(turn, employeeName, payments, movements) {
   const totals = aggregatePayments(payments);
   const initial = cents(turn.monto_inicial);
@@ -585,22 +602,7 @@ async function registerMovement(body = {}, user) {
       });
       if (locked !== 1) fail(409, 'No hay turno propio vigente.');
 
-      const [payments, movements] = await Promise.all([
-        PagoCaja.findAll({
-          attributes: ['metodo_pago', 'monto_total'],
-          where: { id_turno: turnId, metodo_pago: 'EFECTIVO' },
-          transaction,
-        }),
-        MovimientoEfectivo.findAll({
-          attributes: ['tipo', 'monto'],
-          where: { id_turno: turnId },
-          transaction,
-        }),
-      ]);
-      const available = cents(turn.monto_inicial)
-        + payments.reduce((sum, payment) => sum + cents(payment.monto_total), 0)
-        + aggregateMovements(movements);
-      if (type === 'retiro' && cents(value) > available) {
+      if (type === 'retiro' && cents(value) > await availableCashCents(turn, transaction)) {
         fail(422, 'El retiro excede el efectivo disponible.');
       }
 
@@ -627,6 +629,7 @@ async function registerMovement(body = {}, user) {
 }
 
 module.exports = {
+  availableCashCents,
   getState,
   currentCash,
   listAvailable,
