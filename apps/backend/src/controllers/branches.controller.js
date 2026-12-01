@@ -9,7 +9,7 @@ const columnas = `SELECT
 FROM catalogo.sucursal`;
 
 const parametros = req => ({
-  admin: req.user.role === 'admin' ? 1 : 0,
+  admin: ['admin', 'rrhh'].includes(req.user.role) ? 1 : 0,
   assigned: req.user.assignedBranchId,
 });
 
@@ -24,7 +24,8 @@ function normalizarSucursal(row) {
 async function listarSucursales(req, res) {
   const rows = await query(
     `${columnas}
-     WHERE ($admin = 1 OR id_sucursal = $assigned)
+     WHERE activa = 1
+       AND ($admin = 1 OR id_sucursal = $assigned)
      ORDER BY nombre`,
     parametros(req)
   );
@@ -36,6 +37,7 @@ async function obtenerSucursal(req, res) {
   const row = await one(
     `${columnas}
      WHERE id_sucursal = $branch
+       AND activa = 1
        AND ($admin = 1 OR id_sucursal = $assigned)`,
     { ...parametros(req), branch: branchId }
   );

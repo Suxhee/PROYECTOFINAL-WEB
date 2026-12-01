@@ -5,7 +5,7 @@ const { roles: authorize } = require('../middlewares/roles');
 router.use(authenticate); //Se requiere haber iniciado sesion
 
 //ROLES
-const PUEDEN_CONSULTAR = ['admin', 'gerente', 'cajero', 'bodega', 'compras']; //Roles que pueden consultar las ventas
+const PUEDEN_CONSULTAR = ['admin', 'gerente', 'cajero', 'bodega', 'compras', 'rrhh']; //Roles que pueden consultar el stock
 const PUEDEN_ADMINISTRAR = ['admin', 'gerente']; //Roles que pueden administrar el inventario
 const PUEDEN_AJUSTAR = ['admin', 'gerente', 'bodega']; //Roles que pueden registrar movimientos de inventario
 

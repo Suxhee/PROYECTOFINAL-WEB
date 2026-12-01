@@ -56,7 +56,7 @@ async function loadPrincipal(uid, branchId) {
        consulta.id_sucursal AS branchId,
        consulta.nombre AS branchName,
        CAST(CASE
-         WHEN u.rol = 'ADMIN'
+         WHEN u.rol IN ('ADMIN', 'RRHH')
           AND (SELECT COUNT(*) FROM catalogo.sucursal WHERE activa = 1) > 1
          THEN 1 ELSE 0
        END AS BIT) AS canSwitchBranch
@@ -68,7 +68,7 @@ async function loadPrincipal(uid, branchId) {
        AND u.activo = 1
        AND e.activo = 1
        AND consulta.activa = 1
-       AND (u.rol = 'ADMIN' OR u.id_sucursal = consulta.id_sucursal)`,
+       AND (u.rol IN ('ADMIN', 'RRHH') OR u.id_sucursal = consulta.id_sucursal)`,
     { uid, branch: branchId }
   );
 

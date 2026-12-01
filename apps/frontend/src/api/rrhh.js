@@ -12,6 +12,8 @@ function normalizarEmpleado(empleado) {
     salarioMensual: empleado.baseSalary ?? empleado.salarioMensual,
     fechaIngreso: empleado.hireDate ?? empleado.fechaIngreso,
     activo: empleado.active ?? empleado.activo ?? true,
+    branchId: empleado.branchId ?? empleado.id_sucursal ?? empleado.sucursalId,
+    branchName: empleado.branchName ?? empleado.sucursal ?? empleado.nombreSucursal,
   };
 }
 
@@ -24,6 +26,7 @@ function prepararEmpleado(empleado) {
     salarioMensual: empleado.salarioMensual ?? empleado.baseSalary,
     fechaIngreso: empleado.fechaIngreso ?? empleado.hireDate,
     activo: empleado.activo ?? empleado.active,
+    ...(empleado.branchId !== undefined && { branchId: empleado.branchId }),
   };
 }
 

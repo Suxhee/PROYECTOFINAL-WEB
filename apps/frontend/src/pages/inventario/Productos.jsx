@@ -1,5 +1,6 @@
 import { obtenerSesion } from '../../api/session.js';
 import { puedeAdministrarProductos } from '../../utils/permisos.js';
+import useSucursal from '../../hooks/useSucursal.js';
 import { useCallback, useEffect, useState } from 'react';
 import {
     Alert, Badge, Button, Card, CardBody, FormGroup,
@@ -12,6 +13,7 @@ import {
 } from '../../api/inventario.js';
 
 export default function Productos() {
+    const { sucursalId } = useSucursal();
     // verifica si el usuario puede modificar productos y recetas
     const puedeAdministrar = puedeAdministrarProductos(obtenerSesion()?.user);
 
@@ -46,7 +48,7 @@ export default function Productos() {
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [sucursalId]);
 
     // Actualiza el catálogo cuando cambian las existencias.
     useEffect(() => {
