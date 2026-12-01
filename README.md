@@ -22,6 +22,26 @@ En `apps/backend/.env`, configura `DB_HOST`, `DB_PORT`, `DB_USER`,
 `DB_NAME=origenes_sv`. El usuario SQL debe tener acceso a esa base y pertenecer
 a `rol_aplicacion`. No publiques archivos `.env` ni secretos.
 
+Genera el secreto JWT con un generador criptográficamente seguro:
+
+Linux:
+
+```sh
+openssl rand -hex 32
+```
+
+Windows PowerShell:
+
+```powershell
+$bytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($bytes)
+-join ($bytes | ForEach-Object { $_.ToString('x2') })
+$rng.Dispose()
+```
+
+Copia el resultado en `JWT_SECRET` dentro de `apps/backend/.env`.
+
 Si la base todavía no tiene el esquema, la instalación SQL se realiza una sola
 vez con los scripts de `database/`, en este orden:
 
