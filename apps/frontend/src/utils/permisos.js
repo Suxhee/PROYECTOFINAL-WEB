@@ -8,7 +8,7 @@ export const PERMISOS_MODULOS = {
     'CAJERO',
     'BODEGA',
     'COMPRAS',
-    'RRHH'
+    //'RRHH'
   ],
 
   '/compras': ['ADMIN', 'GERENTE', 'COMPRAS'],
