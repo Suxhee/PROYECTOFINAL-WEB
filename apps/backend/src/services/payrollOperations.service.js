@@ -663,7 +663,7 @@ async function generatePayroll(body = {}, user) {
           monto_deduccion: money(row.value),
           id_configuracion: row.config.model.id_configuracion,
           id_detalle_planilla: detail.id_detalle_planilla,
-        })), { transaction });
+        })), { transaction, returning: false });
       }
       return Number(payroll.id_planilla);
     },
