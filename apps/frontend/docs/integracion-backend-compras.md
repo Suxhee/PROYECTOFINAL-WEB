@@ -89,7 +89,7 @@ Cuando existe un token disponible, el cliente HTTP incorpora el encabezado:
 
 El cliente admite los métodos GET, POST, PUT, PATCH y DELETE.
 
-La interfaz visual de inicio de sesión y la protección de rutas mediante roles todavía requieren integración.
+El inicio de sesión, la protección por rol y el contexto de sucursal están integrados en modo real. ADMIN puede cambiar el contexto sin modificar su asignación.
 
 ## 5. Adaptadores de datos
 
@@ -280,15 +280,9 @@ Las pruebas HTTP utilizan respuestas simuladas y no requieren una conexión acti
 
 ## 11. Limitaciones y actividades pendientes
 
-- Verificar los endpoints contra el backend real.
-- Comprobar la autenticación con usuarios registrados en la base de datos.
-- Integrar la interfaz visual de inicio de sesión y protección de rutas.
-- Confirmar el tratamiento de sucursales en modo real.
-- Verificar las transacciones de compras e inventario en SQL Server.
-- La interfaz registra el saldo completo en modo real. La API admite importes parciales; la pantalla no permite ingresarlos.
-- Incorporar información sobre órdenes de compra pendientes de recepción.
-- Verificar las reglas definitivas de precisión y redondeo monetario.
-- Comprobar específicamente los fallos de almacenamiento durante la edición de proveedores.
+- La interfaz registra el saldo completo. La API admite importes parciales; la pantalla no permite ingresarlos.
+- La compra se registra con recepción automática. La interfaz no gestiona una etapa independiente de órdenes pendientes de recepción.
+- Para insumos con `cant_unidad` distinto de 1, el backend multiplica los paquetes por las unidades por paquete y por `cant_unidad`. El historial y la alerta de stock solo multiplican paquetes por unidades. Los valores presentados pueden diferir del incremento aplicado a SQL Server.
 
 El almacenamiento simulado está destinado al desarrollo y demostración. No sustituye una base de datos transaccional ni garantiza la consistencia de operaciones concurrentes entre diferentes usuarios.
 
@@ -314,4 +308,4 @@ El módulo de Compras y Proveedores dispone de una implementación funcional en 
 
 Las pruebas automatizadas permiten verificar las principales reglas de negocio, transformaciones de datos y operaciones de integración.
 
-La validación definitiva del modo real requiere disponer de un backend funcional, autenticación integrada y conexión con la base de datos.
+El modo real utiliza la sesión para determinar la sucursal y ejecuta la persistencia transaccional en SQL Server. Consulta el [backend](../../backend/README.md) para los requisitos de instalación.

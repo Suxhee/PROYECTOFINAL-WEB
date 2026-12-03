@@ -330,22 +330,20 @@ combinan con la URL base configurada (`/api` por defecto).
 
 | Método | Ruta relativa | Operación | Estado del contrato |
 |---|---|---|---|
-| GET | /inventory | Consultar insumos. | Ruta conocida; implementación pendiente de verificar. |
-| POST | /inventory | Registrar insumo. | Previsto. |
-| PUT | /inventory/:id | Actualizar insumo. | Previsto. |
-| DELETE | /inventory/:id | Eliminar insumo. | Previsto. |
-| GET | /products | Consultar productos. | Propuesto. |
-| POST | /products | Registrar producto. | Propuesto. |
-| PUT | /products/:id | Actualizar producto. | Propuesto. |
-| DELETE | /products/:id | Eliminar producto. | Propuesto. |
-| GET | /recipes | Consultar recetas. | Ruta conocida; implementación pendiente de verificar. |
-| POST | /recipes | Registrar ingrediente. | Propuesto. |
-| PUT | /recipes/:id | Actualizar ingrediente. | Propuesto. |
-| DELETE | /recipes/:id | Eliminar ingrediente. | Propuesto. |
+| GET | /inventory | Consultar insumos. | Implementado. |
+| POST | /inventory | Registrar insumo. | Implementado. |
+| PUT | /inventory/:id | Actualizar insumo. | Implementado. |
+| DELETE | /inventory/:id | Eliminar insumo. | Implementado. |
+| GET | /products | Consultar productos. | Implementado. |
+| POST | /products | Registrar producto. | Implementado. |
+| PUT | /products/:id | Actualizar producto. | Implementado. |
+| DELETE | /products/:id | Eliminar producto. | Implementado. |
+| GET | /recipes | Consultar recetas. | Implementado. |
+| POST | /recipes | Registrar receta e ingredientes. | Implementado. |
+| PUT | /recipes/:id | Actualizar receta e ingredientes. | Implementado. |
+| DELETE | /recipes/:id | Desactivar receta. | Implementado. |
 
-En la revisión de `origin/develop` (d0155f2), Express registra
-`/api/inventory` y `/api/recipes`, pero no `/api/products`.
-Declarar las peticiones no implica que el servidor pueda atenderlas.
+Express expone los tres grupos de rutas en modo real. Inventario se consulta en el contexto de sucursal. Los `DELETE` de insumos, productos y recetas realizan bajas lógicas. Para roles y campos adicionales consulta el [contrato HTTP](api.md#contratos-vigentes-de-los-demás-módulos).
 
 ### Adaptación de datos
 
@@ -368,11 +366,7 @@ Los insumos se envían con su estructura interna. Las funciones
 Las consultas aceptan arreglos directos o arreglos bajo `data`
 y normalizan los campos y cantidades correspondientes.
 
-Los campos name, price y active coinciden con el modelo original
-de productos. category, type, stock e inventoryId son propuestas
-que requieren confirmación; el modelo original de recetas utilizaba
-inputName. Los valores de tipo y el formato de las respuestas
-también deben verificarse con el backend definitivo.
+El adaptador normaliza `name`, `price`, `active`, `category`, `type` y `inventoryItemId` del catálogo. Las recetas relacionan un producto con sus insumos y cantidades.
 
 Si los contratos cambian, la adaptación deberá realizarse
 principalmente en el servicio, sin reescribir la interfaz.
@@ -415,7 +409,7 @@ de formularios ni integración completa con compras y POS.
   compatibilidad de los endpoints del backend.
 - Omitir el stock no modificado al editar empacados reduce el riesgo
   de sobrescritura, pero no garantiza el control de concurrencia.
-- Las rutas y campos propuestos pueden requerir ajustes posteriores.
+- Las existencias reales se limitan a la sucursal consultada.
 
 ## 15. Alcance del módulo
 

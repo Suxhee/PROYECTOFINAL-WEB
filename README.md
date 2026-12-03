@@ -20,7 +20,7 @@ cp apps/frontend/.env.example apps/frontend/.env
 En `apps/backend/.env`, configura `DB_HOST`, `DB_PORT`, `DB_USER`,
 `DB_PASSWORD` y un `JWT_SECRET` aleatorio de al menos 32 caracteres. Conserva
 `DB_NAME=origenes_sv`. El usuario SQL debe tener acceso a esa base y pertenecer
-a `rol_aplicacion`. No publiques archivos `.env` ni secretos.
+a `rol_aplicacion` y disponer de los [permisos específicos de acceso mediante Sequelize](apps/backend/docs/permisos-sequelize.md). No publiques archivos `.env` ni secretos.
 
 Si la base todavía no tiene el esquema, la instalación SQL se realiza una sola
 vez con los scripts de `database/`, en este orden:
@@ -40,13 +40,20 @@ en una base existente con la secuencia faltante, ejecuta solo ese script.
 `01_tables.sql` usa el nombre fijo
 `origenes_sv` y solo crea la base si todavía no existe.
 
+Después de instalar el esquema, aplica [12_recolocacion_sucursales_rrhh.sql](database/12_recolocacion_sucursales_rrhh.sql) y [13_password_onboarding.sql](database/13_password_onboarding.sql), en ese orden. Para actualizar una base existente, respáldala primero y aplica solo las migraciones pendientes. Las cuentas nuevas de empleados y las restablecidas deben cambiar su contraseña antes de acceder a los módulos.
+
 Para crear cuentas locales de prueba, ejecuta `database/09_demo_users.sql`
 después de instalar el esquema. Crea un usuario para cada rol y sus registros
 de empleado/sucursal necesarios. Las cuentas usan la contraseña `123` y el
 script restablece esa contraseña para esas seis cuentas al volver a ejecutarse.
 Es solo para desarrollo local; no lo ejecutes en producción. Si también quieres
 cargar el catálogo de demostración, ejecuta `database/08_data.sql` después del
-09.
+09. Ese script también crea, si aún no existen, tres sucursales de muestra:
+Multiplaza, Metrocentro y Galerías. A cada una le agrega dos cajas y el
+inventario inicial de demostración: 5000 g de café, 20000 ml de leche y 30
+galletas; al volver a ejecutarlo no reinicia las existencias existentes.
+
+La [documentación técnica del backend](apps/backend/README.md) y la [arquitectura del frontend](apps/frontend/docs/arquitectura.md) describen la configuración y los contratos vigentes.
 
 ## Instalar y ejecutar
 

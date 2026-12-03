@@ -1,11 +1,11 @@
 const router = require('express').Router(); //Router agrupa las rutas de inventario.
 const controlador = require('../controllers/inventory.controller'); // Funciones que atienden cada ruta
-const { auth: authenticate } = require('../middlewares/auth');
+const { auth: authenticate, requirePasswordChangeComplete } = require('../middlewares/auth');
 const { roles: authorize } = require('../middlewares/roles');
-router.use(authenticate); //Se requiere haber iniciado sesion
+router.use(authenticate, requirePasswordChangeComplete); //Se requiere haber iniciado sesion y cambiado la contraseña temporal
 
 //ROLES
-const PUEDEN_CONSULTAR = ['admin', 'gerente', 'cajero', 'bodega', 'compras']; //Roles que pueden consultar las ventas
+const PUEDEN_CONSULTAR = ['admin', 'gerente', 'cajero', 'bodega', 'compras', 'rrhh']; //Roles que pueden consultar el stock
 const PUEDEN_ADMINISTRAR = ['admin', 'gerente']; //Roles que pueden administrar el inventario
 const PUEDEN_AJUSTAR = ['admin', 'gerente', 'bodega']; //Roles que pueden registrar movimientos de inventario
 

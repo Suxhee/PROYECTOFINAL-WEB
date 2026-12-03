@@ -1,9 +1,9 @@
 const router = require('express').Router(); 
 const controlador = require('../controllers/sales.controller');
-const { auth: authenticate } = require('../middlewares/auth');
+const { auth: authenticate, requirePasswordChangeComplete } = require('../middlewares/auth');
 const { roles: authorize } = require('../middlewares/roles');
 
-router.use(authenticate); //Se requiere haber iniciado sesion
+router.use(authenticate, requirePasswordChangeComplete); //Se requiere haber iniciado sesion y cambiado la contraseña temporal
 
 //ROLES
 const PUEDEN_VENDER = ['admin', 'gerente', 'cajero']; //Roles que pueden realizar operaciones de venta

@@ -435,13 +435,11 @@ Las operaciones implementadas incluyen:
 - Consulta de detalles de compras.
 - Consulta de cuentas por pagar.
 
-El cliente HTTP admite respuestas simuladas para el desarrollo.
-
-La validación contra el servidor real y SQL Server continúa pendiente.
+El modo simulado se selecciona en los servicios mediante `VITE_USE_MOCK`; el cliente HTTP no sustituye errores del sistema real por mocks. El backend real persiste las operaciones en SQL Server.
 
 ### 10.7. Autenticación
 
-El servicio `auth.js` permite realizar operaciones de inicio de sesión, consulta del perfil autenticado y cierre de sesión local.
+El servicio `auth.js` inicia y cierra la sesión en el servidor, consulta el perfil y administra el cambio de contraseña y de contexto de sucursal.
 
 El archivo `session.js` administra la información del usuario y el token mediante `sessionStorage`.
 
@@ -449,7 +447,7 @@ Cuando existe un token disponible, el cliente HTTP incorpora el encabezado:
 
 `Authorization: Bearer <token>`
 
-La interfaz visual de inicio de sesión y la protección de rutas mediante roles todavía requieren integración.
+`ProtectedRoute.jsx` protege rutas por sesión y rol. `CambiarContrasena.jsx` atiende el cambio obligatorio de una contraseña temporal. El contexto de sucursal lo comparte `useSucursal.js`; ADMIN puede cambiarlo sin modificar su asignación laboral.
 
 ### 10.8. Adaptadores de datos
 
@@ -570,7 +568,7 @@ Este diseño permite:
 
 La escritura conjunta mediante almacenamiento local no equivale a una transacción de SQL Server.
 
-La recuperación de datos dañados y la concurrencia de escrituras entre pestañas siguen pendientes de coordinación con Inventario.
+El modo mock recupera compras antiguas sin repetir movimientos y aísla el historial dañado conservando su contenido. La concurrencia de escrituras entre pestañas sigue pendiente de coordinación con Inventario.
 
 ## 12. Arquitectura del módulo de compras
 
@@ -696,7 +694,7 @@ En modo real, el backend es responsable de registrar la compra y actualizar las 
 
 El frontend emite una notificación de actualización para que los componentes puedan consultar nuevamente la información, sin generar un segundo movimiento de entrada.
 
-La integración financiera de compras con caja y la verificación de transacciones contra SQL Server continúan pendientes.
+Los pagos de proveedores quedan en Compras y no se registran como movimientos del turno POS. El backend persiste la compra, su factura, el ingreso a inventario y el pago al contado en la misma transacción.
 
 ### 12.8. Prevención de inconsistencias
 
@@ -1069,73 +1067,7 @@ Los procedimientos y verificaciones se encuentran en:
 
 ## 18. Limitaciones actuales
 
-La implementación presenta las siguientes limitaciones:
-
-1. La comunicación con el backend real todavía requiere
-   validación mediante pruebas de integración.
-
-2. La persistencia mediante localStorage está destinada
-   al desarrollo y demostración.
-
-3. El almacenamiento local no garantiza sincronización
-   entre dispositivos ni consistencia entre usuarios
-   concurrentes.
-
-4. Las transacciones reales de compras e inventario
-   deben verificarse contra SQL Server.
-
-5. Se utiliza provisionalmente la sucursal 1 en modo
-   simulado. El contexto de sucursal en modo real
-   requiere confirmación.
-
-6. Cuentas por pagar registra el saldo completo desde la interfaz en modo real. La API admite un importe explícito y no realiza transferencias externas. El modo simulado permite consultar saldos.
-
-7. No se permite editar, eliminar ni anular compras
-   desde el historial.
-
-8. No se detectan órdenes de compra pendientes
-   de recepción.
-
-9. Las alertas preventivas utilizan parámetros iniciales.
-
-10. Las recomendaciones no consideran predicciones
-    de demanda.
-
-11. Los vencimientos no generan notificaciones externas.
-
-12. Los vencimientos requieren una nueva evaluación
-    de la pantalla para reflejar un cambio de día.
-
-13. La integración definitiva de las ramas del equipo
-    continúa pendiente.
-
-14. Las modificaciones experimentales de dependencias
-    requieren revisión.
-
-15. No se ha completado un despliegue público
-    de producción.
-
-16. Las pruebas automatizadas no cubren todos los
-    componentes ni todas las condiciones posibles.
-
-17. La interfaz visual de inicio de sesión y la
-    protección de rutas requieren integración.
-
-18. La autorización real depende de los mecanismos
-    implementados en el backend.
-
-19. La simulación de módulos durante las pruebas
-    utiliza una funcionalidad experimental de Node.js.
-
-20. Las reglas definitivas de precisión y redondeo
-    monetario deben verificarse con el servidor.
-
-21. La integración financiera entre compras y caja
-    continúa pendiente.
-
-Estas limitaciones permiten distinguir las funcionalidades
-implementadas y verificadas de las actividades pendientes
-de integración y despliegue.
+Consulta las [limitaciones vigentes](documentacion-tecnica.md#limitaciones-vigentes). Cuentas por pagar registra el saldo completo desde la interfaz y la API permite un importe explícito. El historial de compras no ofrece edición, anulación ni una etapa de recepción pendiente. Las alertas preventivas usan parámetros configurados, no predicen demanda ni envían notificaciones externas. Los vencimientos se recalculan al actualizar la consulta.
 
 ## 19. Documentación relacionada
 

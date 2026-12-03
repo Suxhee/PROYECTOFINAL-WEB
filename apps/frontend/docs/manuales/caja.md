@@ -34,7 +34,7 @@ En la sección **Último cierre** puedes consultar el cajero responsable, la dif
 
 ### Modo de demostración
 
-Los datos se reinician al recargar la aplicación. El resumen de caja admite ingresos simulados; la conexión con POS está pendiente.
+En modo simulado, la persistencia depende de la configuración del navegador. En modo real, las ventas del POS se incluyen en el resumen del turno y se concilian por método de pago.
 
 ### Modo real
 

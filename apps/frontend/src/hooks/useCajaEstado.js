@@ -1,34 +1,44 @@
-// Estado compartido de Caja para que la página y el Navbar muestren la misma información.
-
 import { useEffect, useSyncExternalStore } from 'react';
 import { obtenerEstadoCaja } from '../api/caja.js';
 
-// consulta la sesion y escucha sus cambios
 import {
   obtenerSesion,
   obtenerToken,
   EVENTO_SESION_ACTUALIZADA
 } from '../api/session.js';
 
-// Almacén a nivel de módulo; todos los componentes suscritos comparten estos datos.
-let estado = { caja: null, abierta: null, ultimoCierre: null, cargando: true, error: '' };
+// Estado compartido entre Caja, Navbar y POS.
+let estado = {
+  caja: null,
+  abierta: null,
+  ultimoCierre: null,
+  turnosVenta: [],
+  turnoVenta: null,
+  turnoSeleccionadoId: null,
+  cargando: true,
+  error: ''
+};
+
 const suscriptores = new Set();
 let pendiente;
-
-// identifica las consultas de cada sesion
 let versionSesion = 0;
 
-// Actualiza el estado y notifica a los componentes suscritos.
+// Actualiza el estado compartido.
 function publicar(cambios) {
   estado = { ...estado, ...cambios };
   suscriptores.forEach(fn => fn());
 }
 
-// Registra la suscripción y devuelve la función para cancelarla.
-function suscribir(fn) { suscriptores.add(fn); return () => suscriptores.delete(fn); }
-function snapshot() { return estado; }
+function suscribir(fn) {
+  suscriptores.add(fn);
+  return () => suscriptores.delete(fn);
+}
 
-// obtiene la sucursal activa de la sesion
+function snapshot() {
+  return estado;
+}
+
+// Obtiene la sucursal activa.
 function obtenerSucursalId() {
   const usuario = obtenerSesion()?.user;
 
@@ -43,10 +53,61 @@ function obtenerSucursalId() {
     : null;
 }
 
-// Consulta el estado; reutiliza la petición si ya hay una en curso.
-export function refrescarCaja() {
+// Normaliza la información de un turno.
+function normalizarTurno(turno) {
+  if (!turno) return null;
 
-  // comprueba que exista una sesion con sucursal
+  return {
+    ...turno,
+    id: Number(turno.id ?? turno.sessionId),
+    estado: turno.estado ?? turno.status,
+    montoInicial:
+      turno.montoInicial ?? turno.openingAmount,
+    fechaApertura:
+      turno.fechaApertura ?? turno.openedAt,
+    cajeroNombre:
+      turno.cajeroNombre ?? turno.user?.name
+  };
+}
+
+// Obtiene los turnos disponibles para realizar ventas.
+export function obtenerTurnosVenta(datos) {
+  const turnos = Array.isArray(datos?.turnosVenta)
+    ? datos.turnosVenta
+    : datos?.abierta && datos?.caja
+      ? [datos.caja]
+      : [];
+
+  return turnos
+    .map(normalizarTurno)
+    .filter(turno =>
+      turno &&
+      Number.isSafeInteger(turno.id) &&
+      turno.id > 0 &&
+      String(turno.estado).toLowerCase() === 'abierta'
+    );
+}
+
+// Selecciona un turno disponible para el POS.
+export function seleccionarTurnoVenta(turnoId) {
+  if (estado.cargando || estado.error) return false;
+
+  const turno = estado.turnosVenta.find(
+    item => item.id === Number(turnoId)
+  );
+
+  if (!turno) return false;
+
+  publicar({
+    turnoSeleccionadoId: turno.id,
+    turnoVenta: turno
+  });
+
+  return true;
+}
+
+// Consulta el estado actualizado de caja.
+export function refrescarCaja() {
   const token = obtenerToken();
   const sucursalId = obtenerSucursalId();
 
@@ -55,6 +116,9 @@ export function refrescarCaja() {
       caja: null,
       abierta: null,
       ultimoCierre: null,
+      turnosVenta: [],
+      turnoVenta: null,
+      turnoSeleccionadoId: null,
       cargando: false,
       error: 'No existe una sesión con sucursal asignada.'
     });
@@ -66,7 +130,7 @@ export function refrescarCaja() {
 
   const versionActual = versionSesion;
 
-  // comprueba que la consulta pertenezca a la sesion actual
+  // Evita utilizar información de otra sesión o sucursal.
   const consultaVigente = () =>
     versionActual === versionSesion &&
     token === obtenerToken() &&
@@ -74,79 +138,126 @@ export function refrescarCaja() {
 
   publicar({ cargando: true, error: '' });
 
-  pendiente = Promise.resolve().then(() => {
+  pendiente = Promise.resolve()
 
-    // evita iniciar consultas de una sesion anterior
-    if (!consultaVigente()) return null;
+    .then(() => {
+      if (!consultaVigente()) return null;
 
-    return obtenerEstadoCaja();
+      return obtenerEstadoCaja();
+    })
 
-  }).then(respuesta => {
+    .then(respuesta => {
+      if (!consultaVigente()) return false;
 
-    // descarta respuestas de otra sesion o sucursal
-    if (!consultaVigente()) return false;
+      const datos = respuesta?.data ?? respuesta;
 
-    // Acepta respuestas directas o envueltas en data y normaliza su estructura.
-    const datos = respuesta?.data ?? respuesta;
-    const sesion = datos?.caja ?? datos?.turno ?? datos?.session ?? null;
-    const caja = sesion ? {
-      ...sesion,
-      id: sesion.id ?? sesion.sessionId,
-      estado: sesion.estado ?? sesion.status,
-      montoInicial: sesion.montoInicial ?? sesion.openingAmount,
-      fechaApertura: sesion.fechaApertura ?? sesion.openedAt,
-      cajeroNombre: sesion.cajeroNombre ?? sesion.user?.name,
-    } : null;
-    const texto = String(caja?.estado ?? datos?.estado ?? '').toLowerCase();
-    const abierta = datos?.abierta ?? datos?.isOpen ?? (['abierta','cerrada'].includes(texto) ? texto === 'abierta' : null);
+      const sesion =
+        datos?.caja ??
+        datos?.turno ??
+        datos?.session ??
+        null;
 
-    // No acepta un estado de apertura desconocido ni un turno abierto sin ID.
-    if (typeof abierta !== 'boolean' || (abierta && caja?.id == null)) throw new Error('Respuesta de estado de caja incompleta.');
+      const caja = normalizarTurno(sesion);
 
-    // verifica la sucursal si el backend envia su identificador
-    const sucursalRespuesta =
-      caja?.branchId ??
-      caja?.id_sucursal ??
-      datos?.branchId ??
-      datos?.id_sucursal;
+      const texto = String(
+        caja?.estado ?? datos?.estado ?? ''
+      ).toLowerCase();
 
-    if (
-      sucursalRespuesta != null &&
-      Number(sucursalRespuesta) !== sucursalId
-    ) {
-      throw new Error(
-        'La información de caja no corresponde a la sucursal actual.'
-      );
-    }
+      const abierta =
+        datos?.abierta ??
+        datos?.isOpen ??
+        (
+          ['abierta', 'cerrada'].includes(texto)
+            ? texto === 'abierta'
+            : null
+        );
 
-    publicar({ caja, abierta, ultimoCierre: datos?.ultimoCierre ?? null, error: '' });
-    return true;
+      if (
+        typeof abierta !== 'boolean' ||
+        (
+          abierta &&
+          (!Number.isSafeInteger(caja?.id) || caja.id <= 0)
+        )
+      ) {
+        throw new Error(
+          'Respuesta de estado de caja incompleta.'
+        );
+      }
 
-  // Si falla la consulta, se marca el estado como desconocido, no como caja cerrada.
-  }).catch(err => {
+      const sucursalRespuesta =
+        caja?.branchId ??
+        caja?.id_sucursal ??
+        datos?.branchId ??
+        datos?.id_sucursal;
 
-    // ignora errores de consultas anteriores
-    if (!consultaVigente()) return false;
+      if (
+        sucursalRespuesta != null &&
+        Number(sucursalRespuesta) !== sucursalId
+      ) {
+        throw new Error(
+          'La información de caja no corresponde a la sucursal actual.'
+        );
+      }
 
-    publicar({ caja: null, abierta: null, ultimoCierre: null, error: err.message || 'No se pudo consultar la caja.' });
-    return false;
+      const turnosVenta = obtenerTurnosVenta({
+        ...datos,
+        caja,
+        abierta
+      });
 
-  }).finally(() => {
+      // Conserva el turno seleccionado si sigue disponible.
+      let turnoVenta = turnosVenta.find(
+        turno => turno.id === estado.turnoSeleccionadoId
+      ) ?? null;
 
-    // evita modificar una consulta mas reciente
-    if (consultaVigente()) {
-      pendiente = null;
-      publicar({ cargando: false });
-    }
+      // Si solo existe un turno disponible, se selecciona.
+      if (!turnoVenta && turnosVenta.length === 1) {
+        turnoVenta = turnosVenta[0];
+      }
 
-  });
+      publicar({
+        caja,
+        abierta,
+        ultimoCierre: datos?.ultimoCierre ?? null,
+        turnosVenta,
+        turnoVenta,
+        turnoSeleccionadoId: turnoVenta?.id ?? null,
+        error: ''
+      });
+
+      return true;
+    })
+
+    .catch(err => {
+      if (!consultaVigente()) return false;
+
+      publicar({
+        caja: null,
+        abierta: null,
+        ultimoCierre: null,
+        turnosVenta: [],
+        turnoVenta: null,
+        turnoSeleccionadoId: null,
+        error:
+          err.message ||
+          'No se pudo consultar la caja.'
+      });
+
+      return false;
+    })
+
+    .finally(() => {
+      if (consultaVigente()) {
+        pendiente = null;
+        publicar({ cargando: false });
+      }
+    });
 
   return pendiente;
 }
 
-// limpia el estado de caja cuando cambia la sesion o sucursal
+// Limpia los datos al cambiar de sesión o sucursal.
 function reiniciarCaja() {
-
   versionSesion++;
   pendiente = null;
 
@@ -154,23 +265,24 @@ function reiniciarCaja() {
     caja: null,
     abierta: null,
     ultimoCierre: null,
+    turnosVenta: [],
+    turnoVenta: null,
+    turnoSeleccionadoId: null,
     cargando: false,
     error: ''
   });
 
-  // consulta nuevamente si existe una sesion activa
   if (obtenerToken() && obtenerSucursalId()) {
     refrescarCaja();
   }
 }
 
-// escucha los cambios de sesion
+// Escucha los cambios de sesión.
 window.addEventListener(
   EVENTO_SESION_ACTUALIZADA,
   reiniciarCaja
 );
 
-// elimina el evento durante las actualizaciones de vite
 if (import.meta.hot) {
   import.meta.hot.dispose(() => {
     window.removeEventListener(
@@ -182,9 +294,20 @@ if (import.meta.hot) {
   });
 }
 
-// Conecta React con el almacén externo y consulta el estado al montar.
+// Conecta los componentes con el estado compartido.
 export default function useCajaEstado() {
-  const actual = useSyncExternalStore(suscribir, snapshot);
-  useEffect(() => { refrescarCaja(); }, []);
-  return { ...actual, refrescar: refrescarCaja };
+  const actual = useSyncExternalStore(
+    suscribir,
+    snapshot
+  );
+
+  useEffect(() => {
+    refrescarCaja();
+  }, []);
+
+  return {
+    ...actual,
+    refrescar: refrescarCaja,
+    seleccionarTurnoVenta
+  };
 }

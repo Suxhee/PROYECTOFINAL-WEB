@@ -1,4 +1,9 @@
 
+export function longitudContrasenaValida(contrasena) {
+  const bytes = new TextEncoder().encode(contrasena).length;
+  return bytes >= 12 && bytes <= 72;
+}
+
 // calcular cuantas unidades se pueden vender de un producto
 export function calcularDisponibilidad(
   productoId,

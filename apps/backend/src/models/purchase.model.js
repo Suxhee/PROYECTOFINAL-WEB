@@ -34,6 +34,8 @@ module.exports = (sequelize, DataTypes) => {
     iva: { type: DataTypes.DECIMAL(14, 2), allowNull: false, validate: { min: 0 } },
     total: calculada(DataTypes.DECIMAL(14, 2)), // subtotal + iva
     numero_factura: { type: DataTypes.STRING(50), allowNull: true },
+    tipo_documento: { type: DataTypes.STRING(10), allowNull: true },
+    categoria: { type: DataTypes.STRING(10), allowNull: true },
     credito: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
     justificacion: { type: DataTypes.STRING(500), allowNull: true },
     id_sucursal: { type: DataTypes.INTEGER, allowNull: false },

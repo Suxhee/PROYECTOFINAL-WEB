@@ -25,6 +25,15 @@ const sequelize = new Sequelize(
   }
 );
 
+// SQL DATE is a calendar date. Tedious returns it at midnight UTC, so
+// formatting it in the host's timezone can shift it to the previous day.
+sequelize.connectionManager.refreshTypeParser({
+  DATEONLY: {
+    types: DataTypes.DATEONLY.types,
+    parse: value => value.toISOString().slice(0, 10),
+  },
+});
+
 const definiciones = [
   require('./user.model'),       // Sucursal, Usuario, Sesion
   require('./product.model'),    // Producto

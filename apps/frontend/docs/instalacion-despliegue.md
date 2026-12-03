@@ -89,11 +89,12 @@ una sesión válida y un token JWT.
 El cliente HTTP incorpora el token mediante el
 encabezado Authorization con el esquema Bearer.
 
-La interfaz visual de inicio de sesión y la integración
-completa con el backend todavía requieren verificación.
+El formulario de inicio de sesión y las rutas protegidas utilizan el API real. Una cuenta con contraseña temporal debe renovarla antes de acceder a los módulos.
 
 Los errores de comunicación no provocan una sustitución
 automática de los servicios reales por datos simulados.
+
+Para una instalación real, prepara primero SQL Server, aplica las migraciones 12 y 13 y configura la cuenta de servicio con los permisos específicos de Sequelize. Sigue el [procedimiento de instalación del backend](../../backend/README.md#3-instalación-y-actualización-de-sql-server).
 
 ### 5.3. Consideraciones de configuración
 

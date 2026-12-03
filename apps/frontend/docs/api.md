@@ -31,6 +31,32 @@ En modo real, los errores HTTP no provocan una sustitución automática por dato
 
 Este documento constituye una guía de integración. La disponibilidad efectiva de los endpoints depende del estado del backend.
 
+## Paginación de listados
+
+Los listados de ventas, movimientos de inventario y los endpoints `GET`
+`/cash-register`, `/cash-register/active`, `/cash-register/history`,
+`/cash-register/movements` y `/cash-register/:id/activity` aceptan los
+parámetros `page` (desde 1) y `limit` (máximo 100). Si se omiten, el servidor
+usa la página 1 con 50 registros.
+
+La respuesta mantiene `data` como arreglo y agrega `pagination`:
+
+```json
+{
+  "success": true,
+  "data": [],
+  "pagination": {
+    "page": 1,
+    "limit": 50,
+    "total": 0,
+    "pages": 0
+  }
+}
+```
+
+Los servicios de Caja recuperan las páginas sucesivas para conservar los
+filtros, exportaciones y navegación local existentes.
+
 ## Autenticación
 
 El servicio `src/api/auth.js` permite iniciar sesión, consultar el perfil autenticado y cerrar la sesión local.
@@ -72,7 +98,7 @@ Las solicitudes autenticadas incluyen el encabezado:
 
 `Authorization: Bearer <token>`
 
-La interfaz visual de autenticación y la protección de rutas todavía requieren integración.
+`Login.jsx` inicia la sesión y `ProtectedRoute.jsx` protege rutas por sesión y rol. Si `mustChangePassword` está activo, redirige a `/cambiar-password`. Para cambio de clave, restablecimiento, visibilidad de sucursales y rotación de sesión, consulta [Autenticación y sucursales](../../backend/README.md#autenticación-y-sucursales).
 
 ## Gestión de proveedores
 
@@ -348,45 +374,24 @@ El botón de registro permanece deshabilitado mientras se procesa la solicitud.
 - El contexto de sucursal en modo real requiere confirmación.
 - La interfaz registra el saldo completo en modo real. Los importes parciales se admiten mediante la API.
 - No se dispone de información sobre órdenes de compra pendientes de recepción.
-- La interfaz de inicio de sesión y la protección de rutas están pendientes.
 - La persistencia local no sustituye las transacciones de SQL Server.
 - Las reglas definitivas de precisión monetaria deben verificarse con el servidor.
 
 Para consultar información adicional sobre la implementación, las pruebas y las actividades pendientes, véase [Integración del módulo de Compras y Proveedores](integracion-backend-compras.md).
 
 
-En B21 los adaptadores incorporaron validación de fechas calendario, cantidades enteras, importes y coherencia de la paginación. El frontend envía la cantidad convertida a unidades y el costo unitario sin introducir un redondeo adicional en la conversión. La escala que acepta el servidor para decimales periódicos, el alcance de unicidad y la confirmación de inventario siguen pendientes de validación real. [Integración de Compras](integracion-backend-compras.md)
+Compras envía `quantityPackages`, `unitsPerPackage` y `packageCost`. SQL Server recibe el incremento calculado por el servicio, que multiplica además por `cant_unidad`. El historial y la alerta preventiva usan la multiplicación de paquetes por unidades. Para insumos con `cant_unidad` distinto de 1, estas cantidades pueden diferir. Consulta [Integración de Compras](integracion-backend-compras.md).
 
-## Caja y RRHH — contrato de integración propuesto
+## Contratos vigentes de los demás módulos
 
-Para Caja y RRHH, el backend actual expone GET `/cash-register/status` y
-GET `/payroll/employees` (ambas rutas responden HTTP 501). Las demás rutas y
-los formatos de datos siguientes corresponden al contrato propuesto para
-la integración y aún no están confirmados en el backend.
-La capa `src/api/mode.js` selecciona el transporte; `client.js` solo hace HTTP.
-Con `VITE_USE_MOCK=false`, un error HTTP se muestra y nunca se sustituye por mocks.
+Todas las rutas son relativas a `/api`. Con `VITE_USE_MOCK=false`, `client.js` realiza HTTP y propaga los errores al módulo.
 
-| Método | Ruta | Solicitud / respuesta esperada |
+| Módulo | Lecturas | Escrituras |
 |---|---|---|
-| GET | `/cash-register/status` | `{ abierta, caja: { id, cajeroId, cajeroNombre, estado, montoInicial, fechaApertura } o null, ultimoCierre? }` |
-| POST | `/cash-register/open` | `{ cajeroId, montoInicial }` → estado actualizado |
-| GET | `/cash-register/summary` | `{ efectivoEsperado, tarjetaEsperada, digitalEsperado }`, efectivo incluye fondo inicial |
-| POST | `/cash-register/close` | `{ turnoId, efectivoContado, tarjetaContada, digitalContado, observacion }` → cierre con diferencias calculadas por servidor |
-| GET | `/payroll/employees` | Array de empleados |
-| POST | `/payroll/employees` | `{ nombre, dui, cargo, salarioMensual, fechaIngreso, activo }` → empleado con id |
-| PUT | `/payroll/employees/:id` | Cambios de empleado; `{ activo:false }` para baja lógica (acordar si se usa PATCH) |
-| POST | `/payroll/periods` | `{ anio, mes, quincena }` → planilla completa |
-| GET | `/payroll/periods` | Array de `{ id, periodo, fechaGeneracion, totalLiquido }` |
-| GET | `/payroll/periods/:id` | Planilla completa |
+| Inventario | `GET /inventory`, `/inventory/:id`, `/inventory/alerts/low-stock`, `/inventory/movements` | `POST /inventory`, `PUT` y `DELETE /inventory/:id`, `POST /inventory/:id/adjust` |
+| Productos y recetas | `GET /products`, `/products/:id`, `/recipes`, `/recipes/:id`, `/recipes/product/:productId`, `/recipes/products` | `POST /products` y `/recipes`, `PUT` y `DELETE` por ID. `/recipes/products` también expone operaciones de catálogo. |
+| POS | `GET /sales`, `/sales/:id`, `/sales/summary/daily` | `POST /sales` registra una venta con turno, partidas, medio, comprobante e idempotencia. `PATCH /sales/:id/void` cancela pedidos que cumplen las condiciones del API. |
+| Caja | `GET /cash-register`, `/available`, `/active`, `/current`, `/status`, `/summary`, `/history`, `/movements`, `/:id`, `/:id/activity`, bajo el mismo prefijo | `POST /cash-register/open`, `/cash-register/movements`, `/cash-register/close` |
+| RRHH | `GET /payroll/employees`, `/payroll/employees/:id`, `/payroll`, `/payroll/:id`, `/payroll/periods`, `/payroll/periods/:id`, `/payroll/:id/payslip/:employeeId` | Altas, edición y baja en `/payroll/employees`. Generación con `POST /payroll/generate` o `/payroll/periods`. Pago con `PATCH /payroll/:id/pay` o `/payroll/periods/:id/pay`. Anulación con `DELETE /payroll/:id`. |
 
-Planilla completa: `{ id, periodo, fechaGeneracion, totalLiquido, empleados: [{ id, nombre, salarioQuincenal, isss, afp, renta, liquidoPagar }] }`.
-El modelo Employee del backend utiliza `branchId`, `fullName` y `active`.
-La integración requiere definir la serialización de estos campos y los restantes
-atributos del contrato, así como el contexto de sucursal, autenticación,
-autorización de RRHH, persistencia, transacciones, validación de turnos y cálculo
-definitivo de nómina.
-
-En modo real, el registro de ventas debe validar el turno y actualizar los
-ingresos de caja en la misma transacción del backend. El estado y el resumen
-se consultan nuevamente después de registrar la venta. El servicio de ingresos
-simulados no registra ventas reales ni sustituye esta transacción.
+Consulta el [README del backend](../../backend/README.md#4-seguridad-y-contratos-http) para los cuerpos, roles, respuestas y reglas transaccionales.

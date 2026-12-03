@@ -1,6 +1,9 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { Button } from 'reactstrap';
+import { obtenerSesion } from '../../api/session.js';
+import { obtenerRol } from '../../utils/permisos.js';
+import useSucursal from '../../hooks/useSucursal.js';
 
 import Insumos from './Insumos.jsx';
 import Productos from './Productos.jsx';
@@ -36,6 +39,12 @@ function Indicador({ titulo, valor, descripcion, variante = '' }) {
 }
 
 export default function Inventario() {
+    const usuario = obtenerSesion()?.user;
+    const { sucursalId } = useSucursal();
+    const soloStockRRHH = obtenerRol(usuario) === 'RRHH';
+    const seccionesDisponibles = soloStockRRHH
+        ? secciones.filter(({ id }) => ['insumos', 'alertas'].includes(id))
+        : secciones;
     const [seccionActiva, setSeccionActiva] = useState('insumos');
     const [resumen, setResumen] = useState({
         insumos: null, productos: null, alertas: null,
@@ -58,7 +67,7 @@ export default function Inventario() {
                     Number(item.quantity) <= Number(item.minimumQuantity)
                 ).length : null,
         });
-    }, []);
+    }, [sucursalId]);
 
     // Actualiza los indicadores cuando cambia el inventario.
     useEffect(() => {
@@ -75,7 +84,7 @@ export default function Inventario() {
         );
     }, [cargarResumen]);
 
-    const { Componente } = secciones.find(
+    const { Componente } = seccionesDisponibles.find(
         seccion => seccion.id === seccionActiva
     );
 
@@ -121,7 +130,7 @@ export default function Inventario() {
 
             {/* Navegación entre las secciones del inventario. */}
             <nav className="inventario-nav" aria-label="Secciones de inventario">
-                {secciones.map(({ id, nombre }) => (
+                {seccionesDisponibles.map(({ id, nombre }) => (
                     <Button
                         key={id}
                         color="light"

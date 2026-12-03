@@ -87,25 +87,10 @@ los módulos correspondientes.
 Su incorporación definitiva requiere coordinación
 y aprobación del equipo.
 
-### 6.3. Actividades pendientes
+### 6.3. Integración real
 
-- Integración con los endpoints reales del backend.
-- Actualización real del inventario mediante compras.
-- Integración de los módulos desarrollados por el equipo.
-- Verificación y resolución de conflictos entre ramas.
-- Pruebas funcionales conjuntas.
-- Consolidación de las dependencias definitivas.
-- Prueba controlada del componente ErrorBoundary.
-- Verificación de autenticación y autorización.
-- Despliegue público del sistema.
-- Validación integral de la versión final.
-
-El modo de demostración utiliza datos simulados. La integración real depende del backend y de la base de datos.
+Los módulos comparten la sesión y el contexto de sucursal. En modo real, las solicitudes se dirigen a Express y los servicios persisten los datos en SQL Server. En modo simulado, las operaciones usan el almacenamiento del navegador según el módulo. Las rutas protegidas por rol y el cambio obligatorio de contraseña se describen en el [contrato HTTP](api.md).
 
 ## 8. Limitaciones actuales
 
-El módulo de compras funciona con datos simulados.
-
-La integración definitiva depende de la
-implementación del backend y de la disponibilidad
-de las ramas de los demás integrantes.
+Consulta las [limitaciones vigentes del sistema](documentacion-tecnica.md#limitaciones-vigentes) y los [requisitos para utilizar SQL Server](../../backend/README.md#3-instalación-y-actualización-de-sql-server).

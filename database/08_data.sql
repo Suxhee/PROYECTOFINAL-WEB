@@ -4,6 +4,61 @@ SET XACT_ABORT ON;
 BEGIN TRY
     BEGIN TRANSACTION;
 
+    DECLARE @sucursales_demo TABLE
+    (
+        id_sucursal INT NULL,
+        nombre VARCHAR(50) NOT NULL,
+        direccion VARCHAR(200) NOT NULL,
+        departamento VARCHAR(20) NOT NULL,
+        correo VARCHAR(100) NOT NULL
+    );
+
+    INSERT INTO @sucursales_demo (nombre, direccion, departamento, correo)
+    VALUES
+        ('Sucursal Multiplaza', 'Centro Comercial Multiplaza, Antiguo Cuscatlan', 'La Libertad', 'multiplaza@origenes.test'),
+        ('Sucursal Metrocentro', 'Centro Comercial Metrocentro, San Salvador', 'San Salvador', 'metrocentro@origenes.test'),
+        ('Sucursal Galerias', 'Centro Comercial Galerias, San Salvador', 'San Salvador', 'galerias@origenes.test');
+
+    IF EXISTS
+    (
+        SELECT 1
+        FROM @sucursales_demo demo
+        JOIN catalogo.sucursal existente
+            ON existente.nombre = demo.nombre OR existente.correo = demo.correo
+        WHERE existente.nombre <> demo.nombre OR existente.correo <> demo.correo
+    )
+        THROW 51000, 'Una sucursal demo comparte nombre o correo con otra sucursal existente.', 1;
+
+    INSERT INTO catalogo.sucursal (nombre, direccion, departamento, correo)
+    SELECT demo.nombre, demo.direccion, demo.departamento, demo.correo
+    FROM @sucursales_demo demo
+    WHERE NOT EXISTS
+    (
+        SELECT 1
+        FROM catalogo.sucursal existente
+        WHERE existente.correo = demo.correo
+    );
+
+    UPDATE demo
+    SET id_sucursal = sucursal.id_sucursal
+    FROM @sucursales_demo demo
+    JOIN catalogo.sucursal sucursal ON sucursal.correo = demo.correo;
+
+    IF EXISTS (SELECT 1 FROM @sucursales_demo WHERE id_sucursal IS NULL)
+        THROW 51000, 'No se pudieron resolver las sucursales demo creadas.', 1;
+
+    INSERT INTO caja.caja (numero_caja, abierta, id_sucursal)
+    SELECT numeros.numero_caja, 1, demo.id_sucursal
+    FROM @sucursales_demo demo
+    CROSS JOIN (VALUES (1), (2)) numeros(numero_caja)
+    WHERE NOT EXISTS
+    (
+        SELECT 1
+        FROM caja.caja existente
+        WHERE existente.id_sucursal = demo.id_sucursal
+          AND existente.numero_caja = numeros.numero_caja
+    );
+
     -- Solo consulta un usuario existente para registrar el movimiento; nunca crea usuarios.
     DECLARE @sucursal INT, @usuario INT;
     SELECT TOP (1)
@@ -32,20 +87,28 @@ BEGIN TRY
         VALUES ('Galleta empacada demo', 1, 'unidad', 0.35, 'REVENTA');
     SELECT @galleta = id_insumo FROM catalogo.insumo WHERE nombre = 'Galleta empacada demo';
 
-    IF @sucursal IS NOT NULL
-    BEGIN
-        IF NOT EXISTS (SELECT 1 FROM inventario.sucursal_insumo WHERE id_sucursal = @sucursal AND id_insumo = @cafe)
-            INSERT INTO inventario.sucursal_insumo (stock_actual, stock_minimo, id_sucursal, id_insumo)
-            VALUES (5000, 500, @sucursal, @cafe);
-
-        IF NOT EXISTS (SELECT 1 FROM inventario.sucursal_insumo WHERE id_sucursal = @sucursal AND id_insumo = @leche)
-            INSERT INTO inventario.sucursal_insumo (stock_actual, stock_minimo, id_sucursal, id_insumo)
-            VALUES (20000, 2000, @sucursal, @leche);
-
-        IF NOT EXISTS (SELECT 1 FROM inventario.sucursal_insumo WHERE id_sucursal = @sucursal AND id_insumo = @galleta)
-            INSERT INTO inventario.sucursal_insumo (stock_actual, stock_minimo, id_sucursal, id_insumo)
-            VALUES (30, 5, @sucursal, @galleta);
-    END
+    INSERT INTO inventario.sucursal_insumo (stock_actual, stock_minimo, id_sucursal, id_insumo)
+    SELECT insumo.stock_actual, insumo.stock_minimo, objetivo.id_sucursal, insumo.id_insumo
+    FROM
+    (
+        SELECT id_sucursal FROM @sucursales_demo
+        UNION
+        SELECT @sucursal WHERE @sucursal IS NOT NULL
+    ) objetivo
+    CROSS JOIN
+    (
+        VALUES
+            (@cafe, 5000, 500),
+            (@leche, 20000, 2000),
+            (@galleta, 30, 5)
+    ) insumo(id_insumo, stock_actual, stock_minimo)
+    WHERE NOT EXISTS
+    (
+        SELECT 1
+        FROM inventario.sucursal_insumo existente
+        WHERE existente.id_sucursal = objetivo.id_sucursal
+          AND existente.id_insumo = insumo.id_insumo
+    );
 
     IF NOT EXISTS (SELECT 1 FROM catalogo.producto WHERE nombre = 'Cafe de origen demo')
         INSERT INTO catalogo.producto (nombre, tipo_producto, precio, disponible, categoria)
@@ -83,13 +146,18 @@ BEGIN TRY
         INSERT INTO nomina.configuracion_deduccion (nombre, porcentaje, limite_base, fecha_inicio, activo)
         VALUES ('RENTA Demo', 10, 0, DATEFROMPARTS(YEAR(GETDATE()), 1, 1), 1);
 
-    IF @sucursal IS NOT NULL AND @usuario IS NOT NULL
+    IF @usuario IS NOT NULL
     BEGIN
         INSERT INTO inventario.movimiento (cantidad, motivo, referencia, fecha, id_sucursal, id_insumo, usuario_id)
         SELECT si.stock_actual, 'AJUSTE', 'SEED-LOCAL', SYSDATETIME(), si.id_sucursal, si.id_insumo, @usuario
         FROM inventario.sucursal_insumo si
-        WHERE si.id_sucursal = @sucursal
+        WHERE
+          (
+              EXISTS (SELECT 1 FROM @sucursales_demo demo WHERE demo.id_sucursal = si.id_sucursal)
+              OR si.id_sucursal = @sucursal
+          )
           AND si.id_insumo IN (@cafe, @leche, @galleta)
+          AND si.stock_actual > 0
           AND NOT EXISTS (
               SELECT 1
               FROM inventario.movimiento m
